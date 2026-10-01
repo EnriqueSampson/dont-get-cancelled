@@ -159,7 +159,8 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 - **A new showrunner starts with the prototype's pool:** 14 cards, 5 sponsors, two middle rooms and three encounters.
 - **Formats:** Celebrity Season, Shoestring Season and Blood Sport.
 - **The room:** S turns to a shelf behind the chair, with a set playing your reruns and a tape for each season in the catalogue.
-- **The save** is one JSON file (`user://profile.json`). A season in progress is not saved: closing the game mid-season loses that season.
+- **The save** is one JSON file (`user://profile.json`). A season in progress is saved as each episode starts, so closing the game costs the episode you were in and no more. The Network offers to resume it, or to abandon it (it is then filed as cancelled).
+- **A new showrunner's game is the gentlest.** With only the starting pool, the cautious bot is renewed in 98 of 200 seasons and the gambler in 89; with everything unlocked it is 85 and 67. Unlocks add variety and danger, not power alone.
 
 Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
 

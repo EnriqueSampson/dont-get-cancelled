@@ -22,6 +22,8 @@ var endings: Array[String] = []
 var catalogue: Array[Dictionary] = []
 var seasons_played := 0
 var renewals := 0
+## A season left between episodes (Season.to_dict), or {} if none is under way.
+var season_in_progress := {}
 ## When rerun income was last collected (Unix seconds; 0 for never).
 var last_seen := 0
 ## The fraction of a royalty left over from the last collection.
@@ -53,6 +55,7 @@ static func load_from(save_path: String) -> Profile:
 			profile.bought.append(node_id)
 	for entry: Dictionary in data.get("catalogue", []):
 		profile.catalogue.append(entry)
+	profile.season_in_progress = data.get("season", {})
 	return profile
 
 
@@ -63,7 +66,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -177,6 +180,7 @@ func collect(now: int) -> int:
 ## Finishing The Last Broadcast is the rebel ending. Returns {royalties,
 ## trust, entry, kept}.
 func add_season(season: Season) -> Dictionary:
+	season_in_progress = {}
 	seasons_played += 1
 	if season.state == Season.State.RENEWED:
 		renewals += 1

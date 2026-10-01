@@ -90,6 +90,11 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
+	# The Network screen covers everything: no need to draw the room under it.
+	flow.network.visibility_changed.connect(func() -> void:
+		get_viewport().disable_3d = flow.network.visible
+		for monitor in _monitors:
+			monitor.set_live(not flow.network.visible and _view == 0))
 	flow.start()
 
 

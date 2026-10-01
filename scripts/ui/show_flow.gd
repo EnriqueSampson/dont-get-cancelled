@@ -85,6 +85,8 @@ func start() -> void:
 	overlay.season_over.connect(func() -> void: _open_network(_season_report))
 	encounter.chosen.connect(_on_encounter_chosen)
 	network.start_season.connect(_new_season)
+	network.resume_season.connect(_resume_season)
+	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
 	profile = Profile.load_from(save_path)
 	_open_network({})
@@ -127,9 +129,28 @@ func _new_season(format_id: String) -> void:
 	overlay.show_casting(season)
 
 
+## Picks up the season that was left between episodes, at its casting call.
+func _resume_season() -> void:
+	network.visible = false
+	season = Season.from_dict(profile.season_in_progress, profile)
+	system.say("Where were we. Episode %d. The contestants were hoping you'd forgotten." % (season.episode_index + 1))
+	overlay.show_casting(season)
+
+
+## Gives up the season that was left between episodes: it is filed with
+## the Network as cancelled, for whatever it had earned.
+func _abandon_season() -> void:
+	var abandoned := Season.from_dict(profile.season_in_progress, profile)
+	abandoned.state = Season.State.CANCELLED
+	_open_network(profile.add_season(abandoned))
+
+
 ## Starts the next episode with `picks` from the casting call (or, with
-## none, whoever is first in line).
+## none, whoever is first in line). The season is saved first, so closing
+## the game mid-episode costs that episode and no more.
 func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
+	profile.season_in_progress = season.to_dict()
+	profile.save()
 	episode = season.begin_episode(picks)
 	_selected_card = -1
 	_hovered_card = -1

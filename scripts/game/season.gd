@@ -89,6 +89,42 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
 
+## The season between episodes, for the save file: everything that isn't
+## worked out again from the profile. Take it before begin_episode().
+func to_dict() -> Dictionary:
+	var people := func(list: Array[Contestant]) -> Array:
+		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
+	return {
+		"format": format, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
+		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
+		# As text: a save file's numbers can't hold all of a 64-bit state.
+		"rng_seed": str(rng.seed), "rng_state": str(rng.state),
+	}
+
+
+## A season picked up from to_dict(), on `profile`'s Network.
+static func from_dict(data: Dictionary, profile: Profile) -> Season:
+	var season := Season.new(1, profile, str(data["format"]))
+	season.episode_index = int(data["episode_index"])
+	season.budget = int(data["budget"])
+	season.total_viewers = int(data["total_viewers"])
+	season.deaths = int(data["deaths"])
+	season.trust = int(data["trust"])
+	season.moments = int(data["moments"])
+	season.deck.assign(data["deck"])
+	season.sponsors = data["sponsors"]
+	season.rivals.assign(data["rivals"])
+	for pair: Array in [[season.cast, "cast"], [season.group, "group"], [season.candidates, "candidates"]]:
+		var list: Array[Contestant] = pair[0]
+		list.clear()
+		for saved: Dictionary in data[pair[1]]:
+			list.append(Contestant.from_dict(saved))
+	season.rng.seed = int(str(data["rng_seed"]))
+	season.rng.state = int(str(data["rng_state"]))
+	return season
+
+
 func episode_count() -> int:
 	return Content.EPISODE_TARGETS.size()
 

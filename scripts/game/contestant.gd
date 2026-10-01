@@ -66,6 +66,23 @@ func perk_name() -> String:
 	return str(Content.PERKS[perk]["name"])
 
 
+## What lasts between episodes, for the save file.
+func to_dict() -> Dictionary:
+	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance}
+
+
+static func from_dict(data: Dictionary) -> Contestant:
+	var contestant := Contestant.new()
+	contestant.display_name = str(data["name"])
+	contestant.quirk = str(data["quirk"])
+	contestant.perk = str(data["perk"])
+	contestant.max_hp = int(data["max_hp"])
+	contestant.hp = int(data["hp"])
+	contestant.fame = int(data["fame"])
+	contestant.defiance = int(data["defiance"])
+	return contestant
+
+
 func reset_for_episode() -> void:
 	chill = 0
 	bleed = 0

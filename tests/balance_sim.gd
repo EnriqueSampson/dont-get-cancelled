@@ -8,7 +8,9 @@ extends SceneTree
 ##   butcher   hits the weakest contestant as hard as it can.
 ## The gambler should out-earn the cautious bot, and the butcher should get
 ## cancelled. None of them heals.
-##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons]
+##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh]
+## With "fresh", every season is a new showrunner's: only the starting pool,
+## no Network perks. Without it, everything is unlocked.
 
 const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
 ## Roughly what a living contestant brings in per later episode, in viewers.
@@ -17,11 +19,14 @@ const FUTURE_WORTH := 40000.0
 
 ## Episodes still to come after the one being played.
 var _episodes_left := 0
+## Whether seasons are played from a new profile.
+var _fresh := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := int(args[0]) if not args.is_empty() else 200
+	_fresh = args.has("fresh")
 	for bot in BOTS:
 		_run(bot, seasons)
 	quit()
@@ -37,7 +42,7 @@ func _run(bot: String, seasons: int) -> void:
 	var deaths := 0
 	var episodes := 0
 	for seed_value in range(1, seasons + 1):
-		var season := Season.new(seed_value)
+		var season := Season.new(seed_value, Profile.new() if _fresh else null)
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 50:
 			guard += 1

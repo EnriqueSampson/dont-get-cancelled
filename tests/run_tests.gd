@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -636,6 +636,34 @@ func _test_reruns() -> void:
 	counted.group[1].hp = 1
 	counted.end_episode()
 	_check(counted.moments == 2, "a season remembers how many it left at exactly 1 HP")
+	_finished = true
+
+
+func _test_season_save() -> void:
+	var profile := Profile.new()
+	profile.royalties = 200
+	profile.buy("budget1")
+	profile.buy("precision")
+	var season := Season.new(71, profile)
+	season.begin_episode()
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 4
+	season.end_episode()
+	season.buy_card("tack")
+	season.casting_call()
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
+	var resumed := Season.from_dict(saved, profile)
+	var same := resumed.episode_index == 1 and resumed.budget == season.budget and resumed.total_viewers == season.total_viewers and resumed.deck == season.deck and resumed.trust == season.trust
+	same = same and resumed.cast.size() == season.cast.size() and resumed.candidates.size() == season.candidates.size() and resumed.group.size() == Content.GROUP_SIZE
+	same = same and resumed.group[0].display_name == season.group[0].display_name and resumed.group[0].hp == season.group[0].hp and resumed.group[0].fame == 1
+	same = same and resumed.desks_running() == season.desks_running() and resumed.my_rank() == season.my_rank() and resumed.pool_ids(Content.CARDS).has("tack")
+	_check(same, "a season saved between episodes comes back as it was")
+	_check(resumed.rng.randi() == season.rng.randi() and resumed.begin_episode().rooms == season.begin_episode().rooms, "down to what it will roll next")
+	profile.season_in_progress = saved
+	season.state = Season.State.CANCELLED
+	profile.add_season(season)
+	_check(profile.season_in_progress.is_empty(), "filing a season clears the one in progress")
 	_finished = true
 
 

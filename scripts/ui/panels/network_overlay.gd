@@ -7,6 +7,10 @@ extends ColorRect
 ## resistance's root, a second tab shows that tree and the trust it costs.
 
 signal start_season(format_id: String)
+## The player wants the season they left between episodes back, or wants
+## to give it up (it is then filed as cancelled).
+signal resume_season
+signal abandon_season
 
 const NODE_SIZE := Vector2(144, 54)
 const COLUMN_STEP := 152.0
@@ -29,11 +33,12 @@ var _info: Label
 var _catalogue: Label
 var _formats: HBoxContainer
 var _start: Button
+var _abandon: Button
 
 
 func _init() -> void:
 	theme = BroadcastTheme.build()
-	color = Color(0.03, 0.02, 0.06, 0.96)
+	color = Color(0.03, 0.02, 0.06, 1.0)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var margin := MarginContainer.new()
@@ -97,11 +102,22 @@ func _init() -> void:
 	_formats = HBoxContainer.new()
 	_formats.add_theme_constant_override("separation", 6)
 	right.add_child(_formats)
+	_abandon = Button.new()
+	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
+	_abandon.add_theme_font_size_override("font_size", 12)
+	_abandon.focus_mode = Control.FOCUS_NONE
+	_abandon.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_abandon.pressed.connect(func() -> void: abandon_season.emit())
+	right.add_child(_abandon)
 	_start = Button.new()
 	_start.custom_minimum_size = Vector2(0, 58)
 	_start.add_theme_font_size_override("font_size", 26)
 	_start.focus_mode = Control.FOCUS_NONE
-	_start.pressed.connect(func() -> void: start_season.emit(_format))
+	_start.pressed.connect(func() -> void:
+		if _profile.season_in_progress.is_empty():
+			start_season.emit(_format)
+		else:
+			resume_season.emit())
 	right.add_child(_start)
 
 
@@ -163,7 +179,10 @@ func _refresh() -> void:
 	if _profile.catalogue.is_empty():
 		lines.append("Nothing on the shelves yet.")
 	_catalogue.text = "\n".join(lines)
-	_start.text = "START SEASON %d ▶" % (_profile.seasons_played + 1)
+	var under_way := not _profile.season_in_progress.is_empty()
+	_abandon.visible = under_way
+	_formats.visible = _formats.visible and not under_way
+	_start.text = "RESUME SEASON %d  ·  EPISODE %d ▶" % [_profile.seasons_played + 1, int(_profile.season_in_progress["episode_index"]) + 1] if under_way else "START SEASON %d ▶" % (_profile.seasons_played + 1)
 
 
 func _rebuild_tree() -> void:
