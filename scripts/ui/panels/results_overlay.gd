@@ -11,6 +11,8 @@ signal next_episode(picks: Array[Contestant])
 signal season_over
 
 var _box: VBoxContainer
+## The page scrolls if it ever gets taller than the window.
+var _scroll: ScrollContainer
 var _season: Season
 ## Where the shop is rebuilt after a reroll or a cut.
 var _shop: VBoxContainer
@@ -19,6 +21,10 @@ var _picks: Array[Contestant] = []
 ## the deck index of the card being kept in a stitch (-1 until it's chosen).
 var _deck_mode := "cut"
 var _stitch_host := -1
+## What the shop has for sale on this visit, and which of its cards have
+## been bought. They change only when the player pays for new offers.
+var _offers := {}
+var _bought: Array[int] = []
 
 
 func _init() -> void:
@@ -32,9 +38,19 @@ func _init() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(860, 0)
 	center.add_child(panel)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(_scroll)
 	_box = VBoxContainer.new()
+	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 8)
-	panel.add_child(_box)
+	_scroll.add_child(_box)
+
+
+## Keeps the page as tall as what's on it, up to the height of the window.
+func _process(_delta: float) -> void:
+	if visible:
+		_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, get_viewport_rect().size.y - 70.0)
 
 
 ## Shows the episode `results` (from Season.end_episode) and, depending on
@@ -80,6 +96,7 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_shop = VBoxContainer.new()
 		_shop.add_theme_constant_override("separation", 6)
 		_box.add_child(_shop)
+		_roll_offers()
 		_build_shop()
 		if not note.is_empty():
 			_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
@@ -111,6 +128,11 @@ func show_casting(season: Season) -> void:
 
 # --- The shop ----------------------------------------------------------------------
 
+func _roll_offers() -> void:
+	_offers = _season.shop_offers()
+	_bought.clear()
+
+
 func _build_shop() -> void:
 	for child in _shop.get_children():
 		_shop.remove_child(child)
@@ -119,34 +141,36 @@ func _build_shop() -> void:
 	heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget
 	BroadcastTheme.headline(heading, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
 	_shop.add_child(heading)
-	var offers := _season.shop_offers()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_shop.add_child(row)
-	for card_id: String in offers["cards"]:
+	var cards: Array = _offers["cards"]
+	for index in range(cards.size()):
+		var card_id := str(cards[index])
 		var data: Dictionary = Content.card(card_id)
 		var button := _tile(row, "%s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
-		button.disabled = _season.budget < int(data["price"])
+		if _bought.has(index):
+			button.text = "BOUGHT\n" + str(data["name"])
+		button.disabled = _bought.has(index) or _season.budget < int(data["price"])
 		button.pressed.connect(func() -> void:
 			if _season.buy_card(card_id):
-				button.disabled = true
-				button.text = "BOUGHT\n" + str(data["name"])
-				heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget)
-	var sponsor_id := str(offers["sponsor"])
+				_bought.append(index)
+				_build_shop())
+	var sponsor_id := str(_offers["sponsor"])
 	if not sponsor_id.is_empty():
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
-		var button := _tile(row, "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
-		button.disabled = _season.budget < int(data["price"]) or _season.sponsors.size() >= _season.sponsor_slots
+		var signed := _season.sponsors.has(sponsor_id)
+		var button := _tile(row, "SIGNED\n" + str(data["name"]) if signed else "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
+		button.disabled = signed or _season.budget < int(data["price"]) or _season.sponsors.size() >= _season.sponsor_slots
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
-				button.disabled = true
-				button.text = "SIGNED\n" + str(data["name"])
-				heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget)
+				_build_shop())
 	var reroll := _tile(row, "NEW OFFERS\n$%d" % _season.reroll_price(), Vector2(96, 92))
 	reroll.size_flags_horizontal = Control.SIZE_SHRINK_END
 	reroll.disabled = _season.budget < _season.reroll_price()
 	reroll.pressed.connect(func() -> void:
 		if _season.reroll():
+			_roll_offers()
 			_build_shop())
 	_build_deck()
 

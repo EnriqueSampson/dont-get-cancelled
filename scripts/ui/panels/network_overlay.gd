@@ -17,6 +17,8 @@ const COLUMN_STEP := 152.0
 const ROW_STEP := 68.0
 ## The resistance tree is small: its columns sit wider apart, in the middle.
 const RESISTANCE_STEP := 220.0
+## How many catalogue entries are listed by name.
+const CATALOGUE_LINES := 4
 ## Where the first column and the first row of nodes start in the tree.
 const ORIGIN := Vector2(8, 24)
 
@@ -174,8 +176,12 @@ func _refresh() -> void:
 	_rebuild_formats()
 	_show_format()
 	var lines := PackedStringArray(["BACK CATALOGUE  ·  %d of %d shelves  ·  %s royalties an hour, for up to %d hours away" % [_profile.catalogue.size(), _profile.rerun_slots(), VitalsPanel.number(snappedf(_profile.rerun_rate(), 0.1)), roundi(_profile.idle_hours())]])
-	for entry in _profile.catalogue:
+	# The best few; a long shelf is summed up rather than pushing the
+	# buttons off the screen.
+	for entry in _profile.catalogue.slice(0, CATALOGUE_LINES):
 		lines.append("%s%s   %s viewers over %d episode%s   %s an hour" % [entry["title"], "  ★ renewed" if entry.get("renewed", false) else "", LiveBadge.format_count(int(entry.get("viewers", 0))), int(entry.get("episodes", 0)), "" if int(entry.get("episodes", 0)) == 1 else "s", VitalsPanel.number(snappedf(float(entry["rate"]), 0.1))])
+	if _profile.catalogue.size() > CATALOGUE_LINES:
+		lines.append("and %d more" % (_profile.catalogue.size() - CATALOGUE_LINES))
 	if _profile.catalogue.is_empty():
 		lines.append("Nothing on the shelves yet.")
 	_catalogue.text = "\n".join(lines)

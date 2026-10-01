@@ -155,6 +155,7 @@ func _run(path: String) -> void:
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
+		var offers: Dictionary = _flow.overlay.get("_offers").duplicate(true)
 		_flow.overlay.set("_deck_mode", "stitch")
 		_flow.overlay.call("_on_deck_card", 0)
 		_flow.overlay.call("_on_deck_card", 1)
@@ -162,6 +163,7 @@ func _run(path: String) -> void:
 		_flow.overlay.set("_deck_mode", "cut")
 		_flow.overlay.call("_on_deck_card", 8)
 		_check(_flow.season.deck.size() == 8, "and cuts one")
+		_check(_flow.overlay.get("_offers") == offers, "without the offers changing for free")
 		_flow.overlay.call("_show_casting")
 		await process_frame
 		_flow.call("_start_episode")
