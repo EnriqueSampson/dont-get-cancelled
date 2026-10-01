@@ -9,6 +9,8 @@ var _slots: Array[Label] = []
 ## What each sponsor does, under its name (only when built `detailed`).
 var _texts: Array[Label] = []
 var _ids: Array = []
+## What a sponsor wants from this episode, and whether it has it yet.
+var _demand: Label
 
 
 ## `detailed` spells out what each sponsor does under its name, for the
@@ -33,14 +35,25 @@ func _init(detailed := false) -> void:
 		if detailed:
 			var text := Label.new()
 			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			text.add_theme_font_size_override("font_size", 12)
+			text.add_theme_font_size_override("font_size", 11)
 			text.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 			column.add_child(text)
 			_texts.append(text)
 
+	_demand = Label.new()
+	_demand.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_demand.add_theme_font_size_override("font_size", 11)
+	_demand.visible = false
+	column.add_child(_demand)
 
 func show_season(season: Season) -> void:
 	_ids = season.sponsors
+	var episode := season.episode
+	_demand.visible = episode != null and not episode.demand.is_empty() and season.state == Season.State.PLAYING
+	if _demand.visible:
+		var met := episode.demand_met()
+		_demand.text = "%s WANTS: %s  +$%d  %s" % [episode.demand_sponsor.to_upper(), Content.DEMANDS[episode.demand]["text"], episode.demand_pays(), "(SO FAR, YES)" if met else "(NOT YET)"]
+		_demand.add_theme_color_override("font_color", BroadcastTheme.SAFE if met else BroadcastTheme.GOLD)
 	_header.text = "SPONSORS  ·  BUDGET $%d" % season.budget
 	for slot in range(_slots.size()):
 		var label := _slots[slot]

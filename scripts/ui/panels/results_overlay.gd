@@ -64,6 +64,9 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_line("The audience's favourite died   x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)
 	if float(results["order_factor"]) < 1.0:
 		_line("Executive order broken   x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
+	if not season.episode.demand.is_empty():
+		var met: bool = results.get("demand_met", false)
+		_line("%s wanted: %s   %s" % [season.episode.demand_sponsor, Content.DEMANDS[season.episode.demand]["text"], "+$%d" % season.episode.demand_pays() if met else "not this time"], BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
 	var target := Content.EPISODE_TARGETS[mini(season.episode_index - (1 if season.state == Season.State.PLAYING else 0), season.episode_count() - 1)]
 	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
 	if results.get("broken", false):

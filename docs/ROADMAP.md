@@ -129,6 +129,7 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 **Added later (October 1, 2026):**
 
 - **Stitching.** The shop will sew two cards from your deck together for $40: the second is destroyed and what it leaves on its target (chill, bleed, wet, terror, shock, a spotlight, lowest-or-highest rolls) goes into the first. A card can be stitched once.
+- **Sponsor demands.** If you have a sponsor, one of them wants something each episode (no healing, a 1 HP finish, nobody dying, one hit of 8 or more, everyone hurt) and pays $20 to $30 into the budget if it gets it. The sponsor monitor shows the demand and whether it is met so far.
 - **The audience's favourite.** Each episode one contestant is the favourite: their hits count 30% more, and if they die the episode loses 25% of its viewers. The targets went up a little with it (75,000, 140,000, 240,000 and 380,000 from episode 2).
 
 **Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
@@ -219,7 +220,6 @@ Still to do: everything that needs ears, and most of the art. The sounds are sti
 
 Ideas without a phase yet:
 
-- Sponsor demands: product-placement goals for bonus budget ("no healing this episode").
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
 - Trading with colleagues: a card, a contestant, a favour.

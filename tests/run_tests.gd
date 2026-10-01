@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -289,6 +289,8 @@ func _test_new_sponsors() -> void:
 	var season := Season.new(11)
 	season.sponsors = ["gym", "obituary"]
 	season.begin_episode()
+	# This is about those two sponsors, not whatever one of them asks for.
+	season.episode.demand = ""
 	season.group[0].hp = 1
 	season.group[1].hp = 0
 	for contestant in season.group:
@@ -660,6 +662,38 @@ func _test_stitching() -> void:
 	_check(not season.stitch(0, 2) and season.budget == 100 and season.stitch(0, 1) and season.budget == 100 - Content.STITCH_PRICE and season.deck.size() == 9 and Content.card(season.deck[0]).has("stitched"), "the shop stitches two cards in the deck into one, for a price")
 	var resumed := Season.from_dict(JSON.parse_string(JSON.stringify(season.to_dict())), null)
 	_check(resumed.deck == season.deck and int(Content.card(resumed.deck[0])["bleed"]) == 1, "and a stitched card survives a save")
+	_finished = true
+
+
+func _test_demands() -> void:
+	var first := _contestant("plain", 20)
+	var second := _contestant("plain", 3)
+	var episode := _episode([first, second], ["wrecking", "laser", "bandage"], [], [], 9, {"demand": "everyone", "demand_sponsor": "Splat Energy Slurry"})
+	_check(not episode.demand_met() and episode.demand_pays() == 25, "a sponsor's demand starts unmet")
+	_play(episode, "wrecking", 0)
+	_play(episode, "laser", 1)
+	_check(episode.demand_met(), "hurting everyone meets a demand to hurt everyone")
+	episode.demand = "bighit"
+	_check(episode.demand_met() == (20 - first.hp >= 8), "a big hit is 8 or more")
+	episode.demand = "closeup"
+	_check(episode.demand_met() and second.hp == 1, "a close-up wants someone at exactly 1 HP")
+	episode.demand = "noheal"
+	var before := episode.demand_met()
+	_play(episode, "bandage", 0)
+	_check(before and not episode.demand_met(), "one heal card breaks a no-healing demand")
+	episode.demand = "clean"
+	_check(episode.demand_met() and not _episode([first], [], [], []).demand_met(), "nobody dying meets a clean show; no demand is never met")
+	var season := Season.new(101)
+	season.sponsors = ["splat"]
+	season.begin_episode()
+	season.episode.demand = "clean"
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 5
+	var viewers := int(season.episode.results()["total"])
+	var results := season.end_episode()
+	_check(not season.episode.demand_sponsor.is_empty() and results["demand_met"] and int(results["budget_earned"]) == roundi(viewers / 1000.0) + 20, "a season's sponsor asks for something each episode and pays for it")
+	_check(Season.new(102).begin_episode().demand.is_empty(), "no sponsors, no demand")
 	_finished = true
 
 

@@ -27,6 +27,14 @@ var gasp_bonus := 0.0
 var death_bonus := 0.0
 ## The executive order in force this episode (Content.ORDERS), or "".
 var order := ""
+## What a sponsor wants from this episode (Content.DEMANDS) and which
+## sponsor is asking, or "" for no demand.
+var demand := ""
+var demand_sponsor := ""
+## What has happened so far that a demand might care about.
+var _heals_played := 0
+var _biggest_hit := 0
+var _hurt := {}
 ## The audience's favourite this episode, or null: worth more to hurt, and
 ## costly to kill.
 var favourite: Contestant
@@ -70,7 +78,8 @@ var _rng: RandomNumberGenerator
 ## cards in the opening hand), "friendly_acts" (defiant contestants never
 ## act against your hand, airtime or cameras), "escape_pay" (what an
 ## escaped contestant's spectacle is multiplied by) and "favourite"
-## (whether the audience picks one).
+## (whether the audience picks one), and "demand" with "demand_sponsor"
+## (what a sponsor wants this episode, and which one).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -91,6 +100,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		contestant.reset_for_episode()
 	if order_data().has("protect") and not contestants.is_empty():
 		contestants[_rng.randi_range(0, contestants.size() - 1)].protected = true
+	demand = str(setup.get("demand", ""))
+	demand_sponsor = str(setup.get("demand_sponsor", ""))
 	if setup.get("favourite", false) and not contestants.is_empty():
 		favourite = contestants[_rng.randi_range(0, contestants.size() - 1)]
 	draw_pile = deck.duplicate()
@@ -205,6 +216,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s is in the spotlight" % target.display_name})
 		if data.has("heal_min"):
 			events.append_array(_heal(target, _rng.randi_range(int(data["heal_min"]), int(data["heal_max"]))))
+			_heals_played += 1
 			# A kindness, however small, takes the edge off.
 			target.defiance = maxi(0, target.defiance - 1)
 		var rolls := _rolls(data, target)
@@ -380,6 +392,27 @@ func results() -> Dictionary:
 	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers) * factor)}
 
 
+## Whether the sponsor's demand is met as things stand (false with no demand).
+func demand_met() -> bool:
+	match demand:
+		"noheal":
+			return _heals_played == 0
+		"closeup":
+			return alive().any(func(contestant: Contestant) -> bool: return contestant.hp == 1)
+		"clean":
+			return deaths_here == 0
+		"bighit":
+			return _biggest_hit >= 8
+		"everyone":
+			return contestants.all(func(contestant: Contestant) -> bool: return _hurt.has(contestant))
+	return false
+
+
+## What meeting the demand pays into the budget, or 0 with no demand.
+func demand_pays() -> int:
+	return int(Content.DEMANDS[demand]["pays"]) if not demand.is_empty() else 0
+
+
 ## The share of the episode's viewers left once the audience has had its
 ## say: 1 unless their favourite is dead.
 func favourite_factor() -> float:
@@ -548,6 +581,9 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		return events
 	target.spectacle += damage * spectacle_weight(target) * weight
 	target.hp -= damage
+	_hurt[target] = true
+	if kind == "hit":
+		_biggest_hit = maxi(_biggest_hit, damage)
 	events.append({"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage})
 	if not target.is_alive():
 		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus)

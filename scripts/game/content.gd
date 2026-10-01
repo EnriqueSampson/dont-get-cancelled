@@ -222,6 +222,16 @@ const ENCOUNTERS := {
 	]},
 }
 
+## Sponsor demands: each episode, if you have a sponsor, one of them wants
+## something from the show and pays "pays" into the budget if it gets it.
+const DEMANDS := {
+	"noheal": {"text": "No healing on air.", "pays": 25},
+	"closeup": {"text": "End with someone at exactly 1 HP.", "pays": 30},
+	"clean": {"text": "Nobody dies.", "pays": 20},
+	"bighit": {"text": "Land one hit of 8 or more.", "pays": 20},
+	"everyone": {"text": "Hurt every contestant at least once.", "pays": 25},
+}
+
 ## Perks shape how a contestant takes damage. Weights pick them for the cast.
 const PERKS := {
 	"plain": {"name": "", "weight": 6, "text": ""},
