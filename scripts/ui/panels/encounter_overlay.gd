@@ -35,7 +35,7 @@ func show_encounter(episode: Episode) -> void:
 	for child in _box.get_children():
 		_box.remove_child(child)
 		child.queue_free()
-	var data: Dictionary = Content.ENCOUNTERS[episode.pending_encounter()]
+	var data := episode.encounter_story()
 	var where := Label.new()
 	where.text = "IN THE CORRIDOR"
 	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

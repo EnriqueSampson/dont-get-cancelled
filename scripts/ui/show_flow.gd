@@ -212,8 +212,11 @@ func _on_next_pressed() -> void:
 	if not episode.pending_encounter().is_empty():
 		_refresh()
 		programme.stage.show_encounter(episode.pending_encounter())
-		programme.corridor(str(Content.ENCOUNTERS[episode.pending_encounter()]["name"]))
+		programme.corridor(str(episode.encounter_story()["name"]))
 		encounter.show_encounter(episode)
+		if episode.encounter_subject() != null:
+			system.say(SystemVoice.line("showdown", [episode.encounter_subject().display_name], _rng))
+			programme.stage.stare(2.5)
 		sound.play("click")
 		return
 	_enter_next_room()
@@ -222,7 +225,7 @@ func _on_next_pressed() -> void:
 ## The player answered the corridor's encounter: show what it did, then
 ## carry on into the room.
 func _on_encounter_chosen(option: int) -> void:
-	var label := str(Content.ENCOUNTERS[episode.pending_encounter()]["options"][option]["label"])
+	var label := str(episode.encounter_options()[option]["label"])
 	var events := episode.resolve_encounter(option)
 	encounter.visible = false
 	_busy = true

@@ -227,6 +227,22 @@ const ENCOUNTERS := {
 	]},
 }
 
+## The showdown: in a season's last episode, the angriest star stops the
+## group in the corridor before the Finale Stage, in place of whatever
+## encounter was waiting there. It works like an encounter about one
+## contestant ({name} in the text), with effects of its own:
+## "subject_defiance" (-99 clears it), "subject_damage" ([least, most]: a
+## hit on them alone, which pays a gasp if it could have killed and didn't)
+## and "subject_spotlight" (added to their spotlight in the next room).
+const SHOWDOWN := "showdown"
+const SPECIAL_ENCOUNTERS := {
+	"showdown": {"name": "THE SHOWDOWN", "text": "{name} has stopped walking, and the group has stopped with them. They want the microphone. The nation is watching the back of their head.", "options": [
+		{"label": "GIVE THEM THE MIC", "text": "{name}'s defiance drops to 0 and everyone else's falls by 1. 1 less airtime on the Finale Stage.", "defiance": -1, "subject_defiance": -99, "airtime": -1, "trust": 2},
+		{"label": "SETTLE IT ON AIR", "text": "{name} takes 4-8 damage. +30,000 viewers.", "subject_damage": [4, 8], "viewers": 30000},
+		{"label": "CUT THEIR MIC", "text": "{name}'s hits count double on the Finale Stage. Their defiance rises by 2.", "subject_spotlight": 1.0, "subject_defiance": 2, "trust": -1},
+	]},
+}
+
 ## Backstage: before the casting call for the episodes in BACKSTAGE_EPISODES
 ## (counted from 0) something comes up behind the scenes, and the showrunner
 ## picks one option. An event with a "subject" is about one survivor ("famous":
@@ -323,6 +339,11 @@ const STITCHABLE := {
 ## (Season.stitch), and sit here so every lookup can find them.
 static var stitched := {}
 static var _stitch_count := 0
+
+
+## An encounter's data: one drawn for a corridor, or a special one.
+static func encounter(encounter_id: String) -> Dictionary:
+	return SPECIAL_ENCOUNTERS[encounter_id] if SPECIAL_ENCOUNTERS.has(encounter_id) else ENCOUNTERS[encounter_id]
 
 
 ## A card's data: one of CARDS, or a stitched card.

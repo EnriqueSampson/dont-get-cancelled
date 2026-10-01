@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -991,6 +991,61 @@ func _test_cut_in() -> void:
 	var empty := _episode([gone], [], [], [], 9, {"cut_in": {"desk": 1, "room": 1, "card": "pit"}})
 	gone.hp = 0
 	_check(empty.next_room().size() == 1 and not empty.cut_in_pending(), "with nobody standing, the cut-in has nobody to land on")
+	_finished = true
+
+
+func _test_showdown() -> void:
+	var season := Season.new(97)
+	_check(not season.begin_episode().showdown, "an ordinary episode has no showdown")
+	season.episode_index = season.episode_count() - 1
+	_check(season.begin_episode().showdown, "the season's last episode can have one")
+	var star := _contestant("plain", 20)
+	star.display_name = "Morag Pew"
+	star.fame = 3
+	star.defiance = 3
+	var rookie := _contestant("plain", 20)
+	rookie.defiance = 5
+	var episode := _episode([star, rookie], [], [], [], 9, {"showdown": true, "encounters": {2: "door"}})
+	_check(episode.pending_encounter().is_empty() and episode.showdown_star() == star, "nothing happens before the last corridor; the angriest star is the one who will call it")
+	episode.next_room()
+	episode.next_room()
+	star.defiance = 3
+	rookie.defiance = 5
+	rookie.refusing = false
+	rookie.running = false
+	_check(episode.pending_encounter() == Content.SHOWDOWN and episode.encounter_subject() == star, "before the last room, the showdown takes the corridor from whatever was there")
+	_check(str(episode.encounter_story()["text"]).begins_with("Morag Pew has stopped") and str(episode.encounter_options()[0]["text"]).begins_with("Morag Pew's defiance") and (episode.encounter_options()[1]["risk"] as PackedStringArray).is_empty(), "it names the star, and a star with health to spare isn't at risk")
+	star.hp = 6
+	_check(episode.encounter_options()[1]["risk"] == PackedStringArray(["Morag Pew"]), "a duel that could kill them says so")
+	var events := episode.resolve_encounter(1)
+	var gasped := events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "gasp")
+	_check(episode.bonus_viewers == 30000 and star.hp < 6 and (not star.is_alive() or (gasped and is_equal_approx(star.gasp, Content.GASP_PER_KILL_CHANCE * 0.6))), "settling it on air hits the star alone, for viewers, and a survivor is paid a gasp")
+	_check(episode.pending_encounter().is_empty(), "and the corridor is clear")
+	var calm := _contestant("plain", 20)
+	calm.fame = 2
+	calm.defiance = 4
+	var other := _contestant("plain", 20)
+	other.defiance = 2
+	var mercy := _episode([calm, other], [], [], [], 9, {"showdown": true})
+	mercy.room = 2
+	mercy.resolve_encounter(0)
+	_check(calm.defiance == 0 and other.defiance == 1 and mercy.trust == 2, "giving them the mic calms the star and the group, and earns trust")
+	mercy.next_room()
+	_check(mercy.airtime_notes.has("-1 the corridor"), "at the cost of airtime on the Finale Stage")
+	var lit := _contestant("plain", 20)
+	lit.fame = 2
+	lit.defiance = 2
+	var cut := _episode([lit], [], [], [], 9, {"showdown": true})
+	cut.room = 2
+	cut.resolve_encounter(2)
+	_check(lit.defiance == 4 and is_equal_approx(lit.spotlight, 1.0), "cutting their mic makes them angrier")
+	cut.next_room()
+	_check(is_equal_approx(lit.spotlight, 2.0), "and puts them in the spotlight in the last room")
+	var nobody := _contestant("plain", 20)
+	nobody.defiance = 6
+	var quiet := _episode([nobody], [], [], [], 9, {"showdown": true, "encounters": {2: "door"}})
+	quiet.room = 2
+	_check(quiet.pending_encounter() == "door", "with no defiant star, the corridor is an ordinary one")
 	_finished = true
 
 

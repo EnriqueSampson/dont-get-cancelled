@@ -47,6 +47,11 @@ var cut_in := {}
 var _cut_in_target: Contestant
 ## Encounter ids (Content.ENCOUNTERS), keyed by the room the group is leaving.
 var encounters := {}
+## The season's last episode: a defiant star may call a showdown before the
+## last room (Content.SHOWDOWN).
+var showdown := false
+## Spotlight promised to contestants for the next room.
+var _next_spotlight := {}
 ## Fresh contestants an encounter can bring in.
 var spares: Array[Contestant] = []
 ## Contestants who died and were then replaced. They still pay their shock.
@@ -89,8 +94,9 @@ var _rng: RandomNumberGenerator
 ## escaped contestant's spectacle is multiplied by) and "favourite"
 ## (whether the audience picks one), and "demand" with "demand_sponsor"
 ## (what a sponsor wants this episode, and which one), "head_start"
-## (viewers already watching when it opens) and "cut_in" (another desk's
-## hazard: {desk, room, card}).
+## (viewers already watching when it opens), "cut_in" (another desk's
+## hazard: {desk, room, card}) and "showdown" (a star may call one before
+## the last room).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -106,6 +112,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_escape_pay = float(setup.get("escape_pay", 1.0))
 	head_start = int(setup.get("head_start", 0))
 	cut_in = setup.get("cut_in", {})
+	showdown = bool(setup.get("showdown", false))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -565,6 +572,11 @@ func _enter_room() -> Array[Dictionary]:
 		contestant.fainted = false
 		contestant.hidden = false
 		contestant.refusing = false
+	for promised: Contestant in _next_spotlight:
+		if promised.is_alive():
+			promised.spotlight += float(_next_spotlight[promised])
+			events.append({"kind": "bonus", "who": promised, "amount": 0, "text": "%s is in the spotlight" % promised.display_name})
+	_next_spotlight.clear()
 	for contestant in alive():
 		if contestant.bleed > 0:
 			events.append_array(_wound(contestant, contestant.bleed, "bleed", 3.0 if sponsors.has("carpet") else 1.0))
@@ -824,9 +836,40 @@ func _defiant_acts() -> Array[Dictionary]:
 # --- Encounters ------------------------------------------------------------------
 
 ## The encounter waiting in the corridor out of this room, or "" if there is
-## none or it has been dealt with.
+## none or it has been dealt with. Before the last room of a season's last
+## episode, a defiant star's showdown takes the corridor.
 func pending_encounter() -> String:
-	return "" if _encounter_done or is_last_room() else str(encounters.get(room, ""))
+	if _encounter_done or is_last_room():
+		return ""
+	if showdown and room == room_count() - 2 and showdown_star() != null:
+		return Content.SHOWDOWN
+	return str(encounters.get(room, ""))
+
+
+## Who would call the showdown: the angriest living star with enough
+## defiance to act, or null.
+func showdown_star() -> Contestant:
+	var star: Contestant = null
+	for contestant in alive():
+		if contestant.is_star() and contestant.defiance >= Content.DEFIANCE_TO_ACT and (star == null or contestant.defiance > star.defiance):
+			star = contestant
+	return star
+
+
+## The contestant the pending encounter is about, or null.
+func encounter_subject() -> Contestant:
+	return showdown_star() if pending_encounter() == Content.SHOWDOWN else null
+
+
+## The pending encounter's name and story, with its subject's name filled in.
+func encounter_story() -> Dictionary:
+	var data := Content.encounter(pending_encounter())
+	return {"name": str(data["name"]), "text": _named(str(data["text"]))}
+
+
+func _named(text: String) -> String:
+	var subject := encounter_subject()
+	return text.replace("{name}", subject.display_name) if subject != null else text
 
 
 ## The pending encounter's options, as {label, text, enabled, risk}. `risk`
@@ -836,7 +879,8 @@ func encounter_options() -> Array[Dictionary]:
 	var id := pending_encounter()
 	if id.is_empty():
 		return out
-	for option: Dictionary in Content.ENCOUNTERS[id]["options"]:
+	var subject := encounter_subject()
+	for option: Dictionary in Content.encounter(id)["options"]:
 		var enabled := true
 		if option.has("trade"):
 			enabled = not spares.is_empty() and not alive().is_empty()
@@ -851,7 +895,9 @@ func encounter_options() -> Array[Dictionary]:
 			for contestant in standing():
 				if int(effects["damage"][1]) >= contestant.hp and not risk.has(contestant.display_name):
 					risk.append(contestant.display_name)
-		out.append({"label": option["label"], "text": option["text"], "enabled": enabled, "risk": risk})
+		if option.has("subject_damage") and subject != null and int(option["subject_damage"][1]) >= subject.hp:
+			risk.append(subject.display_name)
+		out.append({"label": option["label"], "text": _named(str(option["text"])), "enabled": enabled, "risk": risk})
 	return out
 
 
@@ -860,16 +906,19 @@ func resolve_encounter(option_index: int) -> Array[Dictionary]:
 	var options := encounter_options()
 	if option_index < 0 or option_index >= options.size() or not options[option_index]["enabled"]:
 		return []
-	var effects: Dictionary = Content.ENCOUNTERS[pending_encounter()]["options"][option_index]
+	var effects: Dictionary = Content.encounter(pending_encounter())["options"][option_index]
+	var subject := encounter_subject()
 	_encounter_done = true
-	return _apply_effects(effects)
+	return _apply_effects(effects, subject)
 
 
-func _apply_effects(effects: Dictionary) -> Array[Dictionary]:
+## Applies an encounter option's effects. `subject` is who the encounter is
+## about, if it is about anyone.
+func _apply_effects(effects: Dictionary, subject: Contestant = null) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if effects.has("coin"):
 		var sides: Array = effects["coin"]
-		return _apply_effects(sides[_rng.randi_range(0, sides.size() - 1)])
+		return _apply_effects(sides[_rng.randi_range(0, sides.size() - 1)], subject)
 	trust += int(effects.get("trust", 0))
 	if effects.has("viewers"):
 		bonus_viewers += int(effects["viewers"])
@@ -889,6 +938,20 @@ func _apply_effects(effects: Dictionary) -> Array[Dictionary]:
 	if effects.has("defiance"):
 		for contestant in alive():
 			contestant.defiance = maxi(0, contestant.defiance + int(effects["defiance"]))
+	if subject != null:
+		subject.defiance = maxi(0, subject.defiance + int(effects.get("subject_defiance", 0)))
+		if effects.has("subject_spotlight"):
+			_next_spotlight[subject] = float(_next_spotlight.get(subject, 0.0)) + float(effects["subject_spotlight"])
+		if effects.has("subject_damage") and subject.is_alive():
+			var span: Array = effects["subject_damage"]
+			var deadly := 0
+			for damage in range(int(span[0]), int(span[1]) + 1):
+				if damage >= subject.hp:
+					deadly += 1
+			# Ogre-Shield would catch it, so there is nothing to gasp at.
+			var risk := 0.0 if sponsors.has("ogre") and not _ogre_used else deadly / float(int(span[1]) - int(span[0]) + 1)
+			events.append_array(_wound(subject, _rng.randi_range(int(span[0]), int(span[1])), "hit"))
+			events.append_array(_gasp(subject, risk))
 	if effects.has("airtime"):
 		_airtime_shift += int(effects["airtime"])
 	if effects.has("card") and hand.size() < Content.MAX_HAND:

@@ -45,6 +45,10 @@ const LINES := {
 	"escaped": [
 		"%s got out. Security is embarrassed. So am I.",
 	],
+	"showdown": [
+		"%s wants the microphone. I made them a star and this is the thanks.",
+		"%s has stopped the show. My show. Deal with it, showrunner, the nation is watching.",
+	],
 	"cutin": [
 		"Desk %s is borrowing your feed. I allowed it. Competition is healthy.",
 		"That's Desk %s, playing with your contestants. Don't look at me. Their numbers are good.",

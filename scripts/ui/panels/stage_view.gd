@@ -516,6 +516,12 @@ func _draw_room(room_id: String, offset: float) -> void:
 					draw_circle(far + Vector2(12.0, -18.0), 7.0, shade)
 				"door":
 					draw_rect(Rect2(far.x - 18.0, ground - height * 0.5, 30.0, height * 0.5), Color(1.0, 0.95, 0.7, 0.75 + 0.2 * sin(_time * 3.0)))
+				"showdown":
+					# A microphone on a stand, in a pool of light.
+					var foot := Vector2(width * 0.5, ground)
+					draw_colored_polygon(PackedVector2Array([Vector2(width * 0.5, 0.0), foot - Vector2(width * 0.09, 0.0), foot + Vector2(width * 0.09, 0.0)]), Color(1.0, 0.95, 0.7, 0.12))
+					draw_line(foot, foot - Vector2(0.0, height * 0.42), shade.lightened(0.3), 2.0)
+					draw_circle(foot - Vector2(0.0, height * 0.45), 5.0, shade.lightened(0.5))
 				"blindspot":
 					draw_circle(far - Vector2(4.0, height * 0.75), 8.0, shade)
 					draw_line(far - Vector2(16.0, height * 0.75 + 12.0), far - Vector2(-8.0, height * 0.75 - 12.0), BroadcastTheme.DANGER, 3.0)
