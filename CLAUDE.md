@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tests one question: is pushing someone to 1 HP thrilling? Keep it small and disposable until it answers that.
+Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tests one question: is pushing someone to 1 HP thrilling? Keep it small and disposable until it answers that. The concept, what's decided, the planned layers and the open questions are in `docs/DESIGN.md`: read it before design work.
 
 ## Commands
 
