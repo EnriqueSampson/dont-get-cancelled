@@ -5,7 +5,8 @@ extends Node3D
 ## monitors show the same panels as the flat screen (scripts/ui/panels/) and
 ## ShowFlow runs the game.
 ##
-## You stay seated. A and D (or the arrow keys) look down the hall and back,
+## You stay seated, until an ending gets you up from the desk
+## (scripts/room/ending_walk.gd). A and D (or the arrow keys) look down the hall and back,
 ## and S turns to your corner behind you (scripts/room/corner.gd), where your
 ## back catalogue sits and the trees put what they buy; the game is played
 ## facing the wall. F3 shows the frame rate.
@@ -57,6 +58,8 @@ var _camera: Camera3D
 var _view := 0
 ## Your corner, behind the chair: the reruns and what the trees put there.
 var _corner: Corner
+## Getting up from the desk when an ending comes, and the exit door.
+var _ending: EndingWalk
 ## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks.
 var _wendell: Label3D
 var _dana: Label3D
@@ -66,6 +69,8 @@ var _programme: Monitor
 var _desk: Desk3D
 var _board: Label3D
 var _hint: Label
+## The line of keys along the top of the screen.
+var _help: Label
 ## What the hint is to say, before it is wrapped to fit the bubble.
 var _hint_source := ""
 var _bubble: PanelContainer
@@ -101,6 +106,8 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
 	flow.channel_tuned.connect(func(on: bool, title: String) -> void: _corner.tune(on, title))
+	flow.play_ending = _play_ending
+	flow.ending_over.connect(_after_ending)
 	flow.plug_pulled.connect(func() -> void:
 		for monitor in _monitors:
 			monitor.glitch(ShowFlow.PLUG_SECONDS))
@@ -141,7 +148,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _built:
+	# While an ending walks you out, the room isn't yours to work.
+	if not _built or _ending.playing:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
@@ -344,6 +352,46 @@ func _update_colleagues() -> void:
 		label.text = Story.colleague_line(str(pair[1]), flow.profile) if here else ""
 
 
+## Whether Wendell has gone for good: he held the doors on the last
+## broadcast, and his chair has been empty since.
+func _wendell_gone() -> bool:
+	return flow.profile != null and flow.profile.endings.has("rebel")
+
+
+func _show_wendell(here: bool) -> void:
+	for part: Node3D in _rival_sets[2]["parts"]:
+		part.visible = here
+
+
+# --- Getting up from the desk -------------------------------------------------------------
+
+## Plays an ending out before its note (ShowFlow awaits it). On the way out
+## to the rebel ending Wendell's chair is already empty: he is at the doors.
+func _play_ending(ending: String) -> void:
+	_desk.pointer_left()
+	_bubble.visible = false
+	_view = 0
+	# Their lines face your chair: from the aisle they'd read backwards.
+	for line: Label3D in [_wendell, _dana]:
+		line.visible = false
+	_help.visible = false
+	if ending == "rebel":
+		_show_wendell(false)
+	await _ending.play(ending)
+
+
+## The ending's note is put away: back in your chair, facing the wall.
+func _after_ending() -> void:
+	_ending.reset()
+	_view = 0
+	_set_monitors_live(true)
+	for line: Label3D in [_wendell, _dana]:
+		line.visible = true
+	_help.visible = true
+	_show_wendell(not _wendell_gone())
+	_update_colleagues()
+
+
 # --- Your corner and the state of your sets ---------------------------------------------
 
 func _build_corner() -> void:
@@ -379,7 +427,7 @@ func _update_hall() -> void:
 		rows.append({"name": "DESK %02d" % int(rival["desk"]), "total": int(rival["total"]), "alive": rival["alive"]})
 		var desk: Dictionary = _rival_sets[int(rival["desk"])]
 		for part: Node3D in desk["parts"]:
-			part.visible = rival["alive"]
+			part.visible = rival["alive"] and not (int(rival["desk"]) == 2 and _wendell_gone())
 		(desk["light"] as OmniLight3D).visible = rival["alive"]
 		(desk["plate"] as Label3D).modulate.a = 1.0 if rival["alive"] else 0.3
 		(desk["glow"] as ShaderMaterial).set_shader_parameter("tint", desk["tint"] if rival["alive"] else Color(0.03, 0.03, 0.04))
@@ -519,7 +567,9 @@ func _build_hall() -> void:
 		add_child(on_air)
 	_wendell = _speech(RIVAL_DESKS[1], PI * 0.5)
 	_dana = _speech(RIVAL_DESKS[3], -PI * 0.5)
-	_box(Vector3(0.06, 2.1, 0.95), Vector3(HALL_RIGHT - 0.09, 1.05, 0.6), Color("120a0d"))
+	# The exit door, which an ending can open.
+	_ending = EndingWalk.new(_camera, flow, HALL_RIGHT, EYE, SHOWRUNNERS["generic"])
+	add_child(_ending)
 	var exit := Label3D.new()
 	exit.font = BroadcastTheme.HEADLINE_FONT
 	exit.font_size = 64
@@ -593,6 +643,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
+	_help = help
 	# One quiet line along the top of the wall, clear of the desk.
 	help.text = "H  handbook      Esc  menu      A / D  look around      S  your corner      right-click  put a card back"
 	help.add_theme_font_size_override("font_size", 11)
@@ -620,6 +671,8 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override("font_size", 14)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.add_child(_hint)
+	# An ending fades out under whatever page comes up next.
+	root.add_child(_ending.fade)
 	flow.encounter = EncounterOverlay.new()
 	root.add_child(flow.encounter)
 	flow.overlay = ResultsOverlay.new()

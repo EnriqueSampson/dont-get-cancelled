@@ -191,6 +191,30 @@ func _run() -> void:
 			await _shoot("%s/controlroom_channel13.png" % folder)
 			flow.story.visible = false
 			await _shoot("%s/controlroom_corner_13.png" % folder)
+			# Getting up from the desk: the rebel walk at the open door, and the
+			# loyal walk looking back at someone new in your chair.
+			flow.story.visible = false
+			flow.ending_over.emit()
+			var walk: EndingWalk = screen.get("_ending")
+			for ending: String in ["rebel", "loyal"]:
+				flow.set("_skip", false)
+				screen.call("_play_ending", ending)
+				var frames := 0
+				while walk.playing and frames < 3000:
+					frames += 1
+					await process_frame
+					var ready := walk.door_open() if ending == "rebel" else walk.fade.color.a > 0.0
+					if ready:
+						# The door the rest of the way open.
+						for settle in range(30 if ending == "rebel" else 0):
+							await process_frame
+						root.get_texture().get_image().save_png("%s/controlroom_walk_%s.png" % [folder, ending])
+						break
+				flow.set("_skip", true)
+				while walk.playing:
+					await process_frame
+				flow.set("_skip", false)
+				flow.ending_over.emit()
 		screen.free()
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))

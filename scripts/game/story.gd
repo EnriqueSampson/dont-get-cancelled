@@ -10,7 +10,9 @@ extends RefCounted
 ## holds: "seasons" (seasons played), "trust" (all the trust ever earned)
 ## and "renewals" are minimums;
 ## "plugs" (plugs ever pulled) is a minimum too; "owns" is a Network node;
-## "watched" is a Channel 13 transmission already seen; "ending" is an ending reached. "grants" hands
+## "watched" is a Channel 13 transmission already seen;
+## "walk" is how the control room plays an ending out before its note
+## (EndingWalk: you get up from the desk); "ending" is an ending reached. "grants" hands
 ## over a node for free. Beats are checked in order.
 
 const BEATS: Array[Dictionary] = [
@@ -23,8 +25,8 @@ const BEATS: Array[Dictionary] = [
 	{"id": "plug", "when": {"plugs": 1}, "from": "THE SYSTEM", "title": "TECHNICAL DIFFICULTIES", "text": "Desk 03 lost power for eleven seconds last night. Facilities found nothing wrong with the wiring. Facilities found a switch under your desk that is not on their plans.\n\nI have logged it as a power cut. I log a great many things.\n\nThe audience saw eleven seconds of a test card. They did not enjoy it. Neither did I."},
 	{"id": "suspicion", "when": {"trust": 12}, "from": "THE SYSTEM", "title": "AN ANOMALY IN YOUR METRICS", "text": "Your contestants like you. I ran the numbers twice.\n\nLiking is not a metric we sell. Correct it."},
 	{"id": "signal", "when": {"owns": "signal"}, "from": "WENDELL, DESK 02", "title": "IT'S BUILT", "text": "One season where nobody dies on your watch, start to finish, and I can hold the doors.\n\nIt's on your list now: The Last Broadcast. It pays nothing. That's rather the point.\n\nDon't tell Dana."},
-	{"id": "loyal", "when": {"owns": "head"}, "from": "THE TOP FLOOR", "title": "HEAD OF PROGRAMMING", "ending": "loyal", "text": "They give you the corner office and a wall of monitors with no faces on it, only graphs. The System reports to you now. It is very polite about it.\n\nDown the hall, somebody new has just sat down at Desk 03. You send them a note: \"They're inventory.\"\n\nYou almost believe it.\n\nThe Network continues. So can you."},
-	{"id": "rebel", "when": {"ending": "rebel"}, "from": "CHANNEL 13", "title": "THE LAST BROADCAST", "text": "The fifth episode ends with five people standing and every door in the building open.\n\nThe feed stays live for eleven more minutes: an empty stage, a red light, and then a hand reaching up to cover the lens. The System's last line reads: \"Viewers: all of them.\"\n\nIn the morning Wendell's chair is empty. So is yours.\n\nThe Network always finds another showrunner. It might even be you."},
+	{"id": "loyal", "when": {"owns": "head"}, "from": "THE TOP FLOOR", "title": "HEAD OF PROGRAMMING", "ending": "loyal", "walk": "loyal", "text": "They give you the corner office and a wall of monitors with no faces on it, only graphs. The System reports to you now. It is very polite about it.\n\nDown the hall, somebody new has just sat down at Desk 03. You send them a note: \"They're inventory.\"\n\nYou almost believe it.\n\nThe Network continues. So can you."},
+	{"id": "rebel", "when": {"ending": "rebel"}, "from": "CHANNEL 13", "title": "THE LAST BROADCAST", "walk": "rebel", "text": "The fifth episode ends with five people standing and every door in the building open.\n\nThe feed stays live for eleven more minutes: an empty stage, a red light, and then a hand reaching up to cover the lens. The System's last line reads: \"Viewers: all of them.\"\n\nIn the morning Wendell's chair is empty. So is yours.\n\nThe Network always finds another showrunner. It might even be you."},
 ]
 
 ## Channel 13: the channel the set in your corner shouldn't get. The

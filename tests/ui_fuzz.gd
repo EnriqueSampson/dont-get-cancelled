@@ -123,6 +123,8 @@ func _step() -> void:
 		_flow.story.put_away()
 	elif _flow.story.visible:
 		_note("story")
+		if (_flow.story.get("_close") as Button).text.begins_with("THE END"):
+			_note("ending")
 		_flow.story.visible = false
 		_flow.story.closed.emit()
 	elif _flow.network.visible:

@@ -14,6 +14,17 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Getting up from the desk (October 1, 2026)
+
+The last item in phase 6: "eventually getting up from the desk". Free walking around the room stays in the parking lot. This is the moment it was written for: the endings.
+
+- **The rebel ending** (finishing The Last Broadcast). When the Network comes up with the ending due, it gives way to the room instead. You stand up from the chair and turn to the hall, and walk down it past Desks 04 to 06. Wendell's chair is already empty, because he's at the doors. The EXIT door swings open on daylight, you step towards it, and the screen fades to white. Then "THE LAST BROADCAST" note comes up. Wendell's chair stays empty for good after that.
+- **The loyal ending** (buying Head of Programming). You stand and walk the other way down the hall, past Wendell, then stop and look back. Someone new is sitting in your chair under a DESK 03 sign, at your wall of sets, with your corner behind them. The screen fades to black, and then "HEAD OF PROGRAMMING" comes up.
+- A click skips to the end of either walk. Putting the note away puts you back in the chair, facing the wall: play carries on after both endings, as before. The help line and the colleagues' speech lines are hidden during the walk, since the lines face your chair and would read backwards from the aisle.
+- **The flat screen** has no room to walk out of, so the note just comes up there.
+- It's data: a beat with a `"walk"` (both ending beats in `Story.BEATS`) is played out by `scripts/room/ending_walk.gd` before its note. That script also owns the exit door now.
+- `tests/ui_shots.gd` shoots the rebel walk at the open door and the loyal walk looking back.
+
 ## Channel 13 (October 1, 2026)
 
 Phase 6's "a channel that shouldn't exist". Its question is "do you want to know what the System is hiding?", so this is the first place the game starts answering it.
@@ -343,7 +354,9 @@ Not built: a better seat. The tree's unlocks are otherwise content, numbers and 
 - **The kill switch** (added later, see above): once an episode, the plug can be pulled on a fatal roll before it airs.
 - **Channel 13** (added later, see above): the set in your corner gets a channel that shouldn't exist, where the contestants tell you what the System is hiding.
 
-Not built: getting up from the desk, which now waits on walking around the room (see the parking lot).
+- **Getting up from the desk** (added later, see above): each ending walks you out of your chair before its note.
+
+Phase 6 is built. Walking around the room freely is in the parking lot.
 
 - The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
 - **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.

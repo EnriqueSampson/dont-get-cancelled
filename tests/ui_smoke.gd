@@ -8,6 +8,8 @@ extends SceneTree
 
 const SCENES: Array[String] = ["res://scenes/Main.tscn", "res://scenes/ControlRoom.tscn"]
 const SETTLE_FRAMES := 240
+## Where the control room's camera sits when you are in your chair.
+const CHAIR_EYE := Vector3(0.0, 1.25, 0.0)
 
 var _checks := 0
 var _failures := 0
@@ -350,6 +352,34 @@ func _run(path: String) -> void:
 			_flow.story.put_away()
 			camera.rotation.y = 0.0
 			screen.set("_view", 0)
+			# The rebel ending gets you up from the desk before its note.
+			var walk: EndingWalk = screen.get("_ending")
+			for beat in Story.BEATS:
+				if str(beat["id"]) != "rebel" and not _flow.profile.seen.has(str(beat["id"])):
+					_flow.profile.seen.append(str(beat["id"]))
+			_flow.profile.endings.append("rebel")
+			_flow.call("_open_network", {})
+			await process_frame
+			_check(walk.playing and not _flow.network.visible and not _flow.story.visible and _flow.get("_busy"), "the rebel ending walks you out before its note")
+			for frame in range(SETTLE_FRAMES):
+				if not walk.playing:
+					break
+				_flow.set("_skip", true)
+				await process_frame
+			_check(walk.door_open() and _flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST" and not _flow.get("_busy"), "a click skips to the open door, and the note comes up")
+			(_flow.story.get("_close") as Button).pressed.emit()
+			await process_frame
+			var wendell: Array = (screen.get("_rival_sets") as Dictionary)[2]["parts"]
+			_check(camera.position == CHAIR_EYE and camera.rotation == Vector3.ZERO and not walk.door_open() and not (wendell[0] as Node3D).visible and _flow.network.visible, "putting it away puts you back in your chair, and Wendell's stays empty")
+			screen.call("_play_ending", "loyal")
+			for frame in range(SETTLE_FRAMES):
+				if not walk.playing:
+					break
+				_flow.set("_skip", true)
+				await process_frame
+			_check(walk.replaced() and walk.fade.color.a > 0.9, "the loyal ending looks back at someone new in your chair")
+			_flow.ending_over.emit()
+			_check(not walk.replaced() and is_zero_approx(walk.fade.color.a), "and play carries on from the chair")
 		else:
 			_flow.story.visible = false
 			_flow.profile.seen.append("channel")
@@ -360,6 +390,13 @@ func _run(path: String) -> void:
 			_check(_flow.story.visible and _flow.story.transmission, "and it opens there")
 			_flow.story.put_away()
 			_check(not _flow.story.visible or not _flow.story.transmission, "and closes")
+			# The flat screen has no room to walk out of: the note just comes up.
+			for beat in Story.BEATS:
+				if str(beat["id"]) != "rebel" and not _flow.profile.seen.has(str(beat["id"])):
+					_flow.profile.seen.append(str(beat["id"]))
+			_flow.profile.endings.append("rebel")
+			_flow.call("_open_network", {})
+			_check(_flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST", "on the flat screen an ending's note comes straight up")
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])

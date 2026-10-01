@@ -19,6 +19,9 @@ signal plug_pulled
 ## Channel 13 has come on (true) or gone off (false). `title` is what it is
 ## showing.
 signal channel_tuned(on: bool, title: String)
+## An ending's note has been put away after play_ending walked you out: the
+## screen puts you back in your chair.
+signal ending_over
 
 const SLOT_COUNT := 5
 const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
@@ -67,6 +70,10 @@ var handbook: HandbookOverlay
 ## The title screen and the pause menu.
 var menu: MenuOverlay
 var sound: SoundBoard
+## How the screen plays an ending out before its note, called with the
+## beat's "walk" and awaited: the control room gets you up from the desk.
+## Left empty, the note just comes up.
+var play_ending := Callable()
 
 var _selected_card := -1
 var _hovered_card := -1
@@ -204,16 +211,37 @@ func _open_network(report: Dictionary) -> void:
 	_show_next_beat()
 
 
-## Shows the next story beat that has come due, if there is one.
+## Shows the next story beat that has come due, if there is one. An ending
+## is played out first, if the screen has a way to: the Network goes away
+## and a click skips it.
 func _show_next_beat() -> void:
 	_beat = Story.next_beat(profile)
-	if not _beat.is_empty():
-		story.show_beat(_beat)
+	if _beat.is_empty():
+		return
+	if _beat.has("walk") and play_ending.is_valid():
+		network.visible = false
+		_busy = true
+		_skip = false
+		await play_ending.call(str(_beat["walk"]))
+		_busy = false
+		_skip = false
+		# Gone to the title screen meanwhile: the note waits for next time.
+		if menu.visible and menu.title:
+			return
+	story.show_beat(_beat)
+
+
+## Whether the player has clicked to skip what is playing out.
+func skipping() -> bool:
+	return _skip
 
 
 func _on_beat_closed() -> void:
 	if _beat.is_empty():
 		return
+	if _beat.has("walk") and play_ending.is_valid():
+		network.visible = true
+		ending_over.emit()
 	Story.settle(_beat, profile)
 	network.refresh()
 	profile_changed.emit()
