@@ -15,6 +15,13 @@ godot --headless --path . --import                             # after adding a 
 
 This project treats "type inferred from a Variant" as an error: give such variables explicit types.
 
+## Tooling
+
+- **Godot AI MCP** (`godot-ai` in `.mcp.json`): drives the Godot editor (scenes, nodes, screenshots, running the game). It needs the editor open on *this* project: start it with `godot-dgc` (`~/.local/bin/godot-dgc`), which puts `uv` on PATH and turns telemetry off. Launching Godot from Finder breaks the server. The plugin uses ports 8000 and 9500, so only one Godot editor can use it at a time: close the tower defense editor (`godot-td`) first. The editor plugin is vendored in `addons/godot_ai/` (do not edit it) and adds the `_mcp_game_helper` autoload.
+- **GDScript language server** (`gdscript@claude-code-gdscript`, enabled in `.claude/settings.json`): attaches to the running editor (`GODOT_LSP_MODE=attach` in the git-ignored `.claude/settings.local.json`), so diagnostics describe whichever project that editor has open. If they complain that this project's classes don't exist, the editor is on another project.
+- **Blender MCP** (`blender` in `.mcp.json`): needs Blender 4.5 LTS running (`/Applications/Blender.app`; its MCP add-on listens on port 9876). 4.5 is the last Intel-Mac release.
+- **Model pipeline:** write a script on top of `tools/blender/placeholder_common.py` (primitives, sRGB materials, keyframed actions, one merged vertex-coloured mesh per moving part, `.glb` export to `assets/models/`), run it with `blender -b --python tools/blender/<model>.py`, then `--import`. Load models with `ActorModel.instantiate()` (`scripts/models/actor_model.gd`): Godot's glTF import doesn't enable vertex colours, and that helper does, plus animation, bounds and tint helpers. Don't export with `--factory-startup` on this Mac (it skips the numpy fix Blender needs here).
+
 ## Layout
 
 - `scripts/game/` holds the rules, with no UI:
@@ -25,6 +32,7 @@ This project treats "type inferred from a Variant" as an error: give such variab
   - `season.gd`: episodes, targets, budget and shop;
   - `system_voice.gd`: the System's lines.
 - `scripts/ui/main.gd` builds the whole screen in code.
+- `scripts/models/actor_model.gd` and `tools/blender/` are the 3D model pipeline (unused by the 2D prototype so far).
 - `scripts/ui/broadcast/` holds the broadcast look (theme, studio backdrop, LIVE badge, System lower third). It's copied from the tower defense project at `~/tower-defense-roguelike`, so changes here don't flow back.
 
 ## Tone and content rules

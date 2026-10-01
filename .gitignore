@@ -1,3 +1,13 @@
+# Godot 4+ specific ignores
 .godot/
 *.tmp
-builds/
+/builds/
+
+# Godot AI self-update backups
+addons/.godot_ai_update/
+
+# Machine-specific Claude Code settings
+.claude/settings.local.json
+
+# Python bytecode (Blender tool scripts)
+__pycache__/
