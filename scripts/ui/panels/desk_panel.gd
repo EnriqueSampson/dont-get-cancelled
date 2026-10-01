@@ -15,6 +15,28 @@ var _hand: HBoxContainer
 var _next: Button
 
 
+## A card's mark: a glyph and a colour for the kind of card it is, as
+## {glyph, color}. Both desks put it on the card.
+static func mark(data: Dictionary) -> Dictionary:
+	if data.has("heal_min"):
+		return {"glyph": "✚", "color": BroadcastTheme.SAFE}
+	if data.has("shock"):
+		return {"glyph": "⚡", "color": Color("ffe14a")}
+	if data.has("wet"):
+		return {"glyph": "≈", "color": Color("4fb4ff")}
+	if data.has("bleed"):
+		return {"glyph": "♦", "color": BroadcastTheme.DANGER}
+	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear"):
+		return {"glyph": "★", "color": BroadcastTheme.GOLD}
+	if data.has("coin") or data.has("extremes") or int(data.get("max", 0)) - int(data.get("min", 0)) >= 8:
+		return {"glyph": "?", "color": BroadcastTheme.MAGENTA}
+	if data.has("half") or int(data.get("min", 0)) == int(data.get("max", 1)):
+		return {"glyph": "◎", "color": BroadcastTheme.CYAN}
+	if str(data["target"]) == "all":
+		return {"glyph": "✱", "color": Color("ff9a3d")}
+	return {"glyph": "▲", "color": BroadcastTheme.TEXT}
+
+
 func _init() -> void:
 	add_theme_constant_override("separation", 14)
 	var left := VBoxContainer.new()
@@ -73,7 +95,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 			style.content_margin_right = 8
 			button.add_theme_stylebox_override(state, style)
 		var reason := episode.blocked_reason(hand_index)
-		button.text = "%s\n%s\n%s" % [str(data["name"]).to_upper(), "●".repeat(cost) if cost > 0 else "FREE", data["text"] if reason.is_empty() else "— %s —" % reason]
+		button.text = "%s %s\n%s\n%s" % [mark(data)["glyph"], str(data["name"]).to_upper(), "●".repeat(cost) if cost > 0 else "FREE", data["text"] if reason.is_empty() else "— %s —" % reason]
 		button.tooltip_text = str(data["text"])
 		button.disabled = locked or not reason.is_empty()
 		button.focus_mode = Control.FOCUS_NONE

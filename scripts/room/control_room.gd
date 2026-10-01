@@ -228,13 +228,14 @@ func _set_monitors_live(live: bool) -> void:
 func _speech(x: float, facing: float) -> Label3D:
 	var label := Label3D.new()
 	label.font_size = 40
-	label.pixel_size = 0.0022
+	label.pixel_size = 0.0016
 	label.outline_size = 8
 	label.shaded = false
 	label.modulate = BroadcastTheme.TEXT
 	label.width = 520.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.position = Vector3(x, 2.05, 0.1)
+	# Out on the open floor beside their chair, clear of the row of heads.
+	label.position = Vector3(x, 1.75, 0.9)
 	label.rotation.y = facing
 	add_child(label)
 	return label
@@ -345,6 +346,7 @@ func _update_hall() -> void:
 		for part: Node3D in desk["parts"]:
 			part.visible = rival["alive"]
 		(desk["light"] as OmniLight3D).visible = rival["alive"]
+		(desk["plate"] as Label3D).modulate.a = 1.0 if rival["alive"] else 0.3
 		(desk["glow"] as ShaderMaterial).set_shader_parameter("tint", desk["tint"] if rival["alive"] else Color(0.03, 0.03, 0.04))
 	rows.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
 		if first["alive"] != second["alive"]:
@@ -448,7 +450,7 @@ func _build_hall() -> void:
 	for index in range(RIVAL_DESKS.size()):
 		# Desks are numbered along the hall, with yours in the middle.
 		var desk := index + 1 if index + 1 < Season.MY_DESK else index + 2
-		_rival_sets[desk] = _build_rival(RIVAL_DESKS[index], RIVAL_TINTS[index], index + 1.0)
+		_rival_sets[desk] = _build_rival(RIVAL_DESKS[index], RIVAL_TINTS[index], index + 1.0, desk)
 	_box(Vector3(0.06, 2.0, 2.9), Vector3(HALL_LEFT + 0.09, 1.75, BOARD_Z), Color("09080d"))
 	_board = Label3D.new()
 	_board.font = BroadcastTheme.HEADLINE_FONT
@@ -461,6 +463,25 @@ func _build_hall() -> void:
 	_board.position = Vector3(HALL_LEFT + 0.13, 1.75, BOARD_Z)
 	_board.rotation.y = PI * 0.5
 	add_child(_board)
+	# Strip lights along the ceiling, kept dim, and the sign every studio has.
+	var strip := HALL_LEFT + BAY * 0.5
+	while strip < HALL_RIGHT:
+		var tube := _box(Vector3(0.9, 0.02, 0.07), Vector3(strip, 2.985, 0.5), Color("3d3760"))
+		(tube.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		strip += BAY
+	for side: float in [-1.25, 1.25]:
+		var lamp := _box(Vector3(0.56, 0.18, 0.04), Vector3(side, 2.45, WALL_Z - 0.06), BroadcastTheme.LIVE_RED.darkened(0.35))
+		(lamp.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var on_air := Label3D.new()
+		on_air.font = BroadcastTheme.HEADLINE_FONT
+		on_air.font_size = 48
+		on_air.pixel_size = 0.0022
+		on_air.outline_size = 0
+		on_air.shaded = false
+		on_air.modulate = Color("ffe9ea")
+		on_air.text = "ON AIR"
+		on_air.position = Vector3(side, 2.45, WALL_Z - 0.035)
+		add_child(on_air)
 	_wendell = _speech(RIVAL_DESKS[1], PI * 0.5)
 	_dana = _speech(RIVAL_DESKS[3], -PI * 0.5)
 	_box(Vector3(0.06, 2.1, 0.95), Vector3(HALL_RIGHT - 0.09, 1.05, 0.6), Color("120a0d"))
@@ -479,7 +500,7 @@ func _build_hall() -> void:
 
 ## Another showrunner: a desk, a figure in a chair and the glow of their wall.
 ## Returns what to switch off when their desk is cancelled.
-func _build_rival(x: float, tint: Color, seed_value: float) -> Dictionary:
+func _build_rival(x: float, tint: Color, seed_value: float, desk: int) -> Dictionary:
 	_box(Vector3(2.0, 0.05, 1.0), Vector3(x, 0.715, -0.95), FURNITURE)
 	_box(Vector3(2.0, 0.7, 0.05), Vector3(x, 0.35, -0.47), FURNITURE)
 	_box(Vector3(0.5, 0.95, 0.08), Vector3(x, 0.75, 0.22), SILHOUETTE)
@@ -488,8 +509,14 @@ func _build_rival(x: float, tint: Color, seed_value: float) -> Dictionary:
 	body_mesh.height = 0.8
 	var body := MeshInstance3D.new()
 	body.mesh = body_mesh
-	body.material_override = _matte(SILHOUETTE)
+	# Two of them you know: Wendell (Desk 02) in his cardigan, hunched over
+	# thirty-one years of this, and Dana (Desk 05), upright, sharp haircut.
+	var wendell := desk == 2
+	var dana := desk == 5
+	body.material_override = _matte(Color("4d6247") if wendell else (Color("6a2750") if dana else SILHOUETTE))
 	body.position = Vector3(x, 0.98, -0.02)
+	if wendell:
+		body.rotation.x = -0.3
 	add_child(body)
 	var parts: Array[Node3D] = [body]
 	var head_mesh := SphereMesh.new()
@@ -497,10 +524,28 @@ func _build_rival(x: float, tint: Color, seed_value: float) -> Dictionary:
 	head_mesh.height = 0.22
 	var head := MeshInstance3D.new()
 	head.mesh = head_mesh
-	head.material_override = _matte(SILHOUETTE)
-	head.position = Vector3(x, 1.5, -0.05)
+	head.material_override = _matte(Color("c9a58a") if wendell else (Color("dbb393") if dana else SILHOUETTE))
+	head.position = Vector3(x, 1.44, -0.2) if wendell else Vector3(x, 1.5, -0.05)
 	add_child(head)
 	parts.append(head)
+	if dana:
+		parts.append(_box(Vector3(0.25, 0.14, 0.25), Vector3(x, 1.57, -0.03), Color("20121a")))
+	# The back of their monitor wall, so the feeds don't float.
+	_box(Vector3(2.0, 1.12, 0.05), Vector3(x, 1.42, WALL_Z - 0.04), Color("0b0a10"))
+	# A sign over the desk, turned to face yours.
+	var toward := PI * 0.5 if x < 0.0 else -PI * 0.5
+	_box(Vector3(0.02, 0.24, 0.66), Vector3(x, 2.2, 0.35), Color("0b0a10"))
+	var plate := Label3D.new()
+	plate.font = BroadcastTheme.HEADLINE_FONT
+	plate.font_size = 48
+	plate.pixel_size = 0.0017
+	plate.outline_size = 0
+	plate.shaded = false
+	plate.modulate = BroadcastTheme.GOLD if wendell or dana else BroadcastTheme.MUTED
+	plate.text = "DESK %02d%s" % [desk, "\nWENDELL" if wendell else ("\nDANA" if dana else "")]
+	plate.position = Vector3(x + (0.015 if x < 0.0 else -0.015), 2.2, 0.35)
+	plate.rotation.y = toward
+	add_child(plate)
 	var glow := ShaderMaterial.new()
 	glow.shader = FEED_SHADER
 	glow.set_shader_parameter("tint", tint)
@@ -510,7 +555,7 @@ func _build_rival(x: float, tint: Color, seed_value: float) -> Dictionary:
 	_feed(Vector2(0.42, 0.42), Vector3(x + 0.72, 1.63, WALL_Z), glow)
 	for slot in range(5):
 		_feed(Vector2(0.36, 0.44), Vector3(x - 0.76 + slot * 0.38, 1.15, WALL_Z), glow)
-	return {"parts": parts, "light": _light(Vector3(x, 1.35, -0.75), tint, 0.5, 1.9), "glow": glow, "tint": tint}
+	return {"parts": parts, "light": _light(Vector3(x, 1.35, -0.75), tint, 0.5, 1.9), "glow": glow, "tint": tint, "plate": plate}
 
 
 func _build_hud() -> void:

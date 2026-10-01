@@ -97,6 +97,55 @@ static func suit_of(contestant: Contestant) -> Color:
 	return SUITS[absi(contestant.display_name.hash()) % SUITS.size()]
 
 
+## How a contestant looks, worked out from their name so it never changes:
+## {suit, skin, hair, style, phase}.
+static func look_of(contestant: Contestant) -> Dictionary:
+	var seed_value := absi(contestant.display_name.hash())
+	return {"suit": suit_of(contestant), "skin": SKINS[(seed_value / 7) % SKINS.size()], "hair": HAIRS[(seed_value / 31) % HAIRS.size()], "style": (seed_value / 131) % 4, "phase": (seed_value % 628) / 100.0}
+
+
+## Draws a head (12 units across at its widest) centred on `head`, on any
+## canvas that is being drawn. `face` is "calm", "low", "scared", "stare",
+## "out" (unconscious) or "dead".
+static func draw_head(canvas: CanvasItem, head: Vector2, skin: Color, hair: Color, hair_style: int, face: String) -> void:
+	if hair_style == 2:
+		canvas.draw_rect(Rect2(head.x - 13.0, head.y - 6.0, 26.0, 24.0), hair)
+	canvas.draw_circle(head, 12.0, skin)
+	match hair_style:
+		0:
+			canvas.draw_rect(Rect2(head.x - 12.0, head.y - 13.0, 24.0, 8.0), hair)
+		1:
+			canvas.draw_circle(head + Vector2(0.0, -13.0), 6.0, hair)
+			canvas.draw_rect(Rect2(head.x - 11.0, head.y - 12.0, 22.0, 6.0), hair)
+		2:
+			canvas.draw_rect(Rect2(head.x - 12.0, head.y - 13.0, 24.0, 7.0), hair)
+	var ink := Color("07060c")
+	match face:
+		"dead":
+			for eye: float in [-5.0, 5.0]:
+				canvas.draw_line(head + Vector2(eye - 2.0, -4.0), head + Vector2(eye + 2.0, 0.0), ink, 1.5)
+				canvas.draw_line(head + Vector2(eye - 2.0, 0.0), head + Vector2(eye + 2.0, -4.0), ink, 1.5)
+			return
+		"out":
+			canvas.draw_line(head + Vector2(-7.0, -2.0), head + Vector2(-3.0, -2.0), ink, 1.5)
+			canvas.draw_line(head + Vector2(3.0, -2.0), head + Vector2(7.0, -2.0), ink, 1.5)
+			return
+	var wide := 2.8 if face == "scared" else 1.8
+	if face == "stare":
+		# Looking at you: wide white eyes, small pupils dead centre.
+		canvas.draw_circle(head + Vector2(-5.0, -2.0), 3.6, Color.WHITE)
+		canvas.draw_circle(head + Vector2(5.0, -2.0), 3.6, Color.WHITE)
+		wide = 1.4
+	canvas.draw_circle(head + Vector2(-5.0, -2.0), wide, ink)
+	canvas.draw_circle(head + Vector2(5.0, -2.0), wide, ink)
+	if face == "scared":
+		canvas.draw_circle(head + Vector2(0.0, 6.0), 2.6, ink)
+	elif face == "low":
+		canvas.draw_line(head + Vector2(-4.0, 7.0), head + Vector2(4.0, 5.0), ink, 1.5)
+	else:
+		canvas.draw_line(head + Vector2(-3.5, 6.0), head + Vector2(3.5, 6.0), ink, 1.5)
+
+
 ## How a card's hit is drawn: "zap", "fire", "splash" or "slash".
 static func style_of(card_id: String) -> String:
 	var data: Dictionary = Content.CARDS[card_id]
@@ -142,13 +191,13 @@ func show_encounter(encounter_id: String) -> void:
 
 func _cast(contestant: Contestant) -> Actor:
 	var actor := Actor.new()
-	var seed_value := absi(contestant.display_name.hash())
+	var look := look_of(contestant)
 	actor.contestant = contestant
-	actor.suit = suit_of(contestant)
-	actor.skin = SKINS[(seed_value / 7) % SKINS.size()]
-	actor.hair = HAIRS[(seed_value / 31) % HAIRS.size()]
-	actor.hair_style = (seed_value / 131) % 4
-	actor.phase = (seed_value % 628) / 100.0
+	actor.suit = look["suit"]
+	actor.skin = look["skin"]
+	actor.hair = look["hair"]
+	actor.hair_style = int(look["style"])
+	actor.phase = float(look["phase"])
 	return actor
 
 
@@ -548,41 +597,18 @@ func _draw_actor(slot: int) -> void:
 	draw_rect(Rect2(-13.0, waist - 40.0, 26.0, 40.0), suit)
 	draw_rect(Rect2(-7.0, waist - 32.0, 14.0, 13.0), _tint(actor, Color("f4ecff"), grey))
 	draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(-7.0, waist - 21.0), str(slot + 1), HORIZONTAL_ALIGNMENT_CENTER, 14.0, 12, Color("07060c"))
-	var head := Vector2(0.0, waist - 53.0)
-	if actor.hair_style == 2:
-		draw_rect(Rect2(-13.0, head.y - 6.0, 26.0, 24.0), hair)
-	draw_circle(head, 12.0, skin)
-	match actor.hair_style:
-		0:
-			draw_rect(Rect2(-12.0, head.y - 13.0, 24.0, 8.0), hair)
-		1:
-			draw_circle(head + Vector2(0.0, -13.0), 6.0, hair)
-			draw_rect(Rect2(-11.0, head.y - 12.0, 22.0, 6.0), hair)
-		2:
-			draw_rect(Rect2(-12.0, head.y - 13.0, 24.0, 7.0), hair)
-	var ink := Color("07060c")
+	var face := "calm"
 	if not alive:
-		for eye: float in [-5.0, 5.0]:
-			draw_line(head + Vector2(eye - 2.0, -4.0), head + Vector2(eye + 2.0, 0.0), ink, 1.5)
-			draw_line(head + Vector2(eye - 2.0, 0.0), head + Vector2(eye + 2.0, -4.0), ink, 1.5)
+		face = "dead"
 	elif actor.fainted:
-		draw_line(head + Vector2(-7.0, -2.0), head + Vector2(-3.0, -2.0), ink, 1.5)
-		draw_line(head + Vector2(3.0, -2.0), head + Vector2(7.0, -2.0), ink, 1.5)
-	else:
-		var wide := 2.8 if actor.terrified or actor.braced or brink else 1.8
-		if _stare > 0.0:
-			# Looking at you: wide white eyes, small pupils dead centre.
-			draw_circle(head + Vector2(-5.0, -2.0), 3.6, Color.WHITE)
-			draw_circle(head + Vector2(5.0, -2.0), 3.6, Color.WHITE)
-			wide = 1.4
-		draw_circle(head + Vector2(-5.0, -2.0), wide, ink)
-		draw_circle(head + Vector2(5.0, -2.0), wide, ink)
-		if actor.knock > 0.2 or brink or actor.terrified:
-			draw_circle(head + Vector2(0.0, 6.0), 2.6, ink)
-		elif low:
-			draw_line(head + Vector2(-4.0, 7.0), head + Vector2(4.0, 5.0), ink, 1.5)
-		else:
-			draw_line(head + Vector2(-3.5, 6.0), head + Vector2(3.5, 6.0), ink, 1.5)
+		face = "out"
+	elif _stare > 0.0:
+		face = "stare"
+	elif actor.knock > 0.2 or brink or actor.terrified or actor.braced:
+		face = "scared"
+	elif low:
+		face = "low"
+	draw_head(self, Vector2(0.0, waist - 53.0), skin, hair, actor.hair_style, face)
 	if actor.shielded and alive:
 		draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
 	# Everything from here is drawn upright, in stage space.

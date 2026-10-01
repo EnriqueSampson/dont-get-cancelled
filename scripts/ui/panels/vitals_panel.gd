@@ -6,14 +6,52 @@ extends PanelContainer
 
 signal picked
 
+## The contestant's head and shoulders, drawn as their figure on the stage
+## is, with their number on their chest.
+class Portrait:
+	extends Control
+	var contestant: Contestant
+	var number := 1
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(30, 34)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if contestant == null:
+			return
+		var look := StageView.look_of(contestant)
+		var gone := not contestant.is_alive()
+		var suit: Color = look["suit"]
+		var skin: Color = look["skin"]
+		var hair: Color = look["hair"]
+		if gone:
+			suit = Color(suit.v * 0.5, suit.v * 0.5, suit.v * 0.5)
+			skin = Color(skin.v * 0.6, skin.v * 0.6, skin.v * 0.6)
+			hair = Color(hair.v * 0.6, hair.v * 0.6, hair.v * 0.6)
+		draw_rect(Rect2(1.0, 24.0, 28.0, 10.0), suit)
+		draw_rect(Rect2(10.0, 25.0, 10.0, 9.0), Color("f4ecff"))
+		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(10.0, 33.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, 10.0, 9, Color("07060c"))
+		var face := "calm"
+		if contestant.escaped:
+			face = "calm"
+		elif gone:
+			face = "dead"
+		elif contestant.fainted:
+			face = "out"
+		elif contestant.hp == 1:
+			face = "scared"
+		elif float(contestant.hp) / contestant.max_hp <= 0.3:
+			face = "low"
+		StageView.draw_head(self, Vector2(15.0, 14.0), skin, hair, int(look["style"]), face)
+
 const DRAIN_SECONDS := 0.35
 
 var _contestant: Contestant
 ## Their camera is covered: the monitor has nothing to show.
 var no_signal := false
-## The contestant's number in their suit colour, matching their figure on
-## the stage.
-var _chip: Label
+## Their face and number, matching their figure on the stage.
+var _chip: Portrait
 var _name: Label
 var _quirk: Label
 var _perk: Label
@@ -44,8 +82,8 @@ func _init() -> void:
 	title.add_theme_constant_override("separation", 8)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(title)
-	_chip = _label(title, 22, BroadcastTheme.TEXT, true)
-	_chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_chip = Portrait.new()
+	title.add_child(_chip)
 	_name = _label(title, 22, BroadcastTheme.TEXT, true)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var about := HBoxContainer.new()
@@ -96,9 +134,12 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	if contestant == null:
 		return
 	var sponsors := episode.sponsors
-	_chip.text = str(episode.contestants.find(contestant) + 1)
-	_chip.add_theme_color_override("font_color", StageView.suit_of(contestant))
+	_chip.contestant = contestant
+	_chip.number = episode.contestants.find(contestant) + 1
+	_chip.queue_redraw()
 	_name.text = contestant.display_name.to_upper()
+	# A long name is set smaller so it stays on one line beside the portrait.
+	_name.add_theme_font_size_override("font_size", 17 if contestant.display_name.length() > 15 else 22)
 	# A defiant contestant's grudge matters more than what they do for a living.
 	var restless := contestant.defiance > 0 and contestant.is_alive()
 	_quirk.text = "DEFIANCE %s%s" % ["●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk

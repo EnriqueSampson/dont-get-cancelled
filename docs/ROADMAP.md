@@ -195,6 +195,15 @@ Not built: a channel that shouldn't exist, getting up from the desk, and any cho
 
 ### 7. The studio
 
+**Status (October 1, 2026):** a first slice, the parts that could be checked by looking.
+
+- **Portraits.** Each contestant's monitor shows their face and number, drawn as their figure on the stage is, and it changes with their health.
+- **Card marks.** Every card carries a coloured band and a glyph for its kind: plain hit, exact damage, wide roll, hit-everyone, heal, shock, water, bleed, or a card that changes the room.
+- **The hall.** Wendell and Dana are now recognisable figures, every desk has a sign, the rival walls have backs, and there are strip lights and ON AIR signs.
+- **Frame rate** with all of it, in a 1278 by 799 window: 64 frames a second facing the wall, 128 looking down the hall.
+
+Still to do: everything that needs ears or real art. The sounds are still synthesised placeholders nobody has listened to, there is no music, and nothing has been modelled in Blender: the room is primitives and the stage is drawn shapes.
+
 - 3D rooms, contestants and hazards inside the feeds, through the Blender pipeline. CCTV is forgiving: fixed cameras, low resolution and a low frame rate suit placeholder models and this Mac's GPU.
 - The control room's art pass: the greybox becomes a place, and colleagues become characters you can recognise.
 - Card art, contestant portraits, music and the full sound pass (phase 1 only adds the sounds the roll needs).

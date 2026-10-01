@@ -98,7 +98,14 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		var body := BroadcastTheme.STUDIO_LIGHT if enabled else BroadcastTheme.STUDIO
 		card.add_child(_slab(CARD_SIZE, 0.0, _flat(BroadcastTheme.MAGENTA.darkened(0.25) if hand_index == selected else body)))
 		var label := _text("%s\n%s\n%s" % [str(data["name"]).to_upper(), "●".repeat(cost) if cost > 0 else "FREE", data["text"]], 28, BroadcastTheme.TEXT if enabled else BroadcastTheme.MUTED.darkened(0.3), CARD_SIZE.x * 0.88)
-		label.position.z = 0.0035
+		label.position = Vector3(0.0, -0.006, 0.0035)
+		# A band along the top in the colour of the card's kind, with its glyph.
+		var mark := DeskPanel.mark(data)
+		var kind: Color = mark["color"]
+		card.add_child(_slab(Vector2(CARD_SIZE.x, 0.013), 0.003, _flat(kind if enabled else kind.darkened(0.6)), CARD_SIZE.y * 0.5 - 0.0065))
+		var glyph := _text(str(mark["glyph"]), 26, Color("07060c"), CARD_SIZE.x)
+		glyph.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.0065, 0.006)
+		card.add_child(glyph)
 		card.add_child(label)
 		# A card that can't be played says why, in a band along its foot.
 		var reason := episode.blocked_reason(hand_index)
