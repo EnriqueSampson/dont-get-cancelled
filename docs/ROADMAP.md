@@ -309,6 +309,8 @@ Not built: a channel that shouldn't exist, getting up from the desk, and any cho
 
 Still to do: everything that needs ears, and most of the art. The sounds are still synthesised placeholders nobody has listened to and there is no music. The room itself is still primitives and the stage is drawn shapes.
 
+**Next (October 1, 2026):** the developer wants to fill this phase with free assets rather than make everything. `docs/ASSETS.md` is the list: which packs, their licences, what each is for, what nothing free covers, and the order to bring them in. Nothing from it is in the project yet.
+
 - 3D rooms, contestants and hazards inside the feeds, through the Blender pipeline. CCTV is forgiving: fixed cameras, low resolution and a low frame rate suit placeholder models and this Mac's GPU.
 - The control room's art pass: the greybox becomes a place, and colleagues become characters you can recognise.
 - Card art, contestant portraits, music and the full sound pass (phase 1 only adds the sounds the roll needs).
