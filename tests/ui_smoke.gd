@@ -128,7 +128,7 @@ func _run(path: String) -> void:
 	var caption: Label = _flow.programme.get("_caption")
 	_check(not episode.cut_in_pending() and not _flow.get("_busy") and caption.text.contains("CUTS IN"), "and plays out as a roll of its own")
 	episode.contestants[2].hidden = true
-	episode.contestants[3].refusing = true
+	episode.contestants[3].on_segment = true
 	episode.contestants[4].defiance = 5
 	episode.contestants[4].running = true
 	episode.airtime_notes.append("-1 mic stolen")
@@ -178,9 +178,13 @@ func _run(path: String) -> void:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
 		var offers: Dictionary = _flow.overlay.get("_offers").duplicate(true)
+		_flow.season.can_cut = true
+		_flow.season.can_stitch = true
 		_flow.overlay.set("_deck_mode", "stitch")
 		_flow.overlay.call("_on_deck_card", 0)
 		_flow.overlay.call("_on_deck_card", 1)
+		_check(_flow.season.deck.size() == 10 and int(_flow.overlay.get("_stitch_donor")) == 1, "the shop shows what two cards would make before it sews them")
+		_flow.overlay.call("_confirm_stitch")
 		_check(_flow.season.deck.size() == 9 and Content.card(_flow.season.deck[0]).has("stitched"), "the shop stitches two cards together")
 		_flow.overlay.set("_deck_mode", "cut")
 		_flow.overlay.call("_on_deck_card", 8)

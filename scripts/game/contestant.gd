@@ -39,8 +39,8 @@ var shock_scale := 1.0
 var hidden := false
 ## An executive order says this one must survive the episode.
 var protected := false
-## Sitting in protest this room: nothing can be aimed at them.
-var refusing := false
+## Away filming a sponsor's segment this room: nothing can be aimed at them.
+var on_segment := false
 ## Making a run for it: unless a hit lands on them this room, they escape
 ## when the group moves on.
 var running := false
@@ -53,9 +53,9 @@ func is_alive() -> bool:
 	return hp > 0 and not escaped
 
 
-## Whether a card can reach them: in the show, conscious and not sitting in.
+## Whether a card can reach them: in the show, conscious and on the floor.
 func can_be_hit() -> bool:
-	return is_alive() and not fainted and not refusing
+	return is_alive() and not fainted and not on_segment
 
 
 func is_star() -> bool:
@@ -97,5 +97,5 @@ func reset_for_episode() -> void:
 	shock_scale = 1.0
 	hidden = false
 	protected = false
-	refusing = false
+	on_segment = false
 	running = false

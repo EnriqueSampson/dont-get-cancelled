@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
-## "rally", "camera", "joined", "sitin", "run", "escaped", "unrest",
+## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
 ## "mutiny", "cutin".
 
 var contestants: Array[Contestant] = []
@@ -384,6 +384,7 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 		if angriest != null:
 			angriest.defiance -= 1
 			events.append({"kind": "bonus", "who": null, "amount": 0, "text": "Good Cop Coffee Co.: %s calms down a little" % angriest.display_name})
+	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
 	if not cut_in.is_empty() and int(cut_in["room"]) == room and not standing().is_empty():
@@ -463,6 +464,41 @@ func resolve_cut_in() -> Array[Dictionary]:
 	var rolls := _rolls(data, target)
 	events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
 	events.append_array(_gasp(target, risk))
+	return events
+
+
+## How well known a contestant is to the audience: the episodes they have
+## survived, and more if they are this episode's favourite.
+func popularity(contestant: Contestant) -> int:
+	return contestant.fame + (Content.FAVOURITE_POPULARITY if contestant == favourite else 0)
+
+
+## A contestant's chance of being borrowed for a sponsor's segment on the
+## way into a room: 0 with no sponsor to borrow them.
+func segment_chance(contestant: Contestant) -> float:
+	if sponsors.is_empty():
+		return 0.0
+	return minf(Content.MAX_SEGMENT_CHANCE, Content.SEGMENT_CHANCE * popularity(contestant))
+
+
+## A sponsor may borrow one popular contestant for a segment: they are off
+## the floor for this room, so nothing can be aimed at them, and the sponsor
+## pays for the time. Never in the last room, and one contestant at most:
+## the most popular is asked first.
+func _sponsor_segment() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if sponsors.is_empty() or is_last_room():
+		return events
+	var wanted := alive()
+	wanted.sort_custom(func(first: Contestant, second: Contestant) -> bool: return popularity(first) > popularity(second))
+	for contestant in wanted:
+		if _rng.randf() >= segment_chance(contestant):
+			continue
+		contestant.on_segment = true
+		budget_bonus += Content.SEGMENT_PAY
+		var sponsor := str(Content.SPONSORS[sponsors[_rng.randi_range(0, sponsors.size() - 1)]]["name"])
+		events.append({"kind": "segment", "who": contestant, "amount": Content.SEGMENT_PAY, "text": "%s is away filming a segment for %s: they can't be targeted in this room. +$%d" % [contestant.display_name, sponsor, Content.SEGMENT_PAY]})
+		break
 	return events
 
 
@@ -591,7 +627,7 @@ func _enter_room() -> Array[Dictionary]:
 		contestant.fear = false
 		contestant.fainted = false
 		contestant.hidden = false
-		contestant.refusing = false
+		contestant.on_segment = false
 	for promised: Contestant in _next_spotlight:
 		if promised.is_alive():
 			promised.spotlight += float(_next_spotlight[promised])
@@ -693,7 +729,9 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 		target.shielded = false
 		return [{"kind": "blocked", "who": target, "amount": 0, "text": "Shielded by a fellow contestant!"}]
 	if target.perk == "lucky" and _rng.randf() < Content.LUCKY_DODGE_CHANCE:
-		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky)"}]
+		# The crowd loves a near miss: part of the hit counts anyway.
+		target.spectacle += _modified(rolled, target, data) * Content.LUCKY_DODGE_SPECTACLE * spectacle_weight(target)
+		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky) The crowd loved it."}]
 	var damage := _modified(rolled, target, data)
 	if not data.has("half"):
 		target.chill = 0
@@ -814,12 +852,14 @@ func _mutiny() -> Array[Dictionary]:
 func _defiant_acts() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for rebel in alive():
-		if _rng.randf() >= act_chance(rebel):
+		# Someone away on a sponsor's segment isn't here to make trouble.
+		if rebel.on_segment or _rng.randf() >= act_chance(rebel):
 			continue
 		var act := Content.DEFIANT_ACTS[_rng.randi_range(0, Content.DEFIANT_ACTS.size() - 1)]
-		# Nobody runs without the nerve for it, or from the last room: they sit in.
+		# Nobody runs without the nerve for it, or from the last room: they
+		# stand in front of somebody instead.
 		if act == "run" and (rebel.defiance < Content.ESCAPE_DEFIANCE or is_last_room()):
-			act = "sitin"
+			act = "shield"
 		# With friends in the green room, nobody goes after the showrunner.
 		if _friendly_acts and ["sabotage", "mic", "camera"].has(act):
 			act = "rally"
@@ -847,9 +887,6 @@ func _defiant_acts() -> Array[Dictionary]:
 				var unseen: Contestant = living[_rng.randi_range(0, living.size() - 1)]
 				unseen.hidden = true
 				events.append({"kind": "camera", "who": unseen, "amount": 0, "text": "%s covered the camera on %s" % [rebel.display_name, unseen.display_name]})
-			"sitin":
-				rebel.refusing = true
-				events.append({"kind": "sitin", "who": rebel, "amount": 0, "text": "%s is sitting in: nothing can be aimed at them in this room" % rebel.display_name})
 			"run":
 				rebel.running = true
 				events.append({"kind": "run", "who": rebel, "amount": 0, "text": "%s is making a run for it: land a hit on them in this room, or they're gone" % rebel.display_name})

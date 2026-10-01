@@ -44,7 +44,8 @@ class Actor:
 	var max_hp := 1
 	var fainted := false
 	var hidden := false
-	var refusing := false
+	## Off the floor, filming a sponsor's segment.
+	var away := false
 	var running := false
 	var escaped := false
 	var defiance := 0
@@ -223,7 +224,7 @@ func sync(slot: int) -> void:
 	actor.max_hp = contestant.max_hp
 	actor.fainted = contestant.fainted
 	actor.hidden = contestant.hidden
-	actor.refusing = contestant.refusing
+	actor.away = contestant.on_segment
 	actor.running = contestant.running
 	actor.escaped = contestant.escaped
 	actor.defiance = contestant.defiance
@@ -290,8 +291,8 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			actor.knock = 1.4
 		"shield":
 			_float(slot, "SHIELDED", BroadcastTheme.CYAN)
-		"sitin":
-			_float(slot, "SIT-IN", BroadcastTheme.MAGENTA)
+		"segment":
+			_float(slot, "AD BREAK", BroadcastTheme.GOLD)
 		"run":
 			_float(slot, "RUNNING!", BroadcastTheme.MAGENTA)
 		"escaped":
@@ -588,13 +589,16 @@ func _draw_actor(slot: int) -> void:
 	elif alive and not lying and _stare <= 0.0:
 		lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
 	draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
+	# The dead are greyed out, and so, less, is anyone away on a segment.
 	var grey := 0.0 if alive else 0.65
+	if alive and actor.away:
+		grey = 0.45
 	var suit := _tint(actor, actor.suit, grey)
 	var skin := _tint(actor, actor.skin, grey)
 	var hair := _tint(actor, actor.hair, grey)
 	var dark := _tint(actor, actor.suit.darkened(0.45), grey)
-	# On their knees at 1 HP; sat down, for a sit-in.
-	var legs := 16.0 if brink or actor.refusing else 30.0
+	# On their knees at 1 HP.
+	var legs := 16.0 if brink else 30.0
 	var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
 	draw_rect(Rect2(-10.0 + stride, -legs, 8.0, legs), dark)
 	draw_rect(Rect2(2.0 - stride, -legs, 8.0, legs), dark)
@@ -626,10 +630,10 @@ func _draw_actor(slot: int) -> void:
 		# Defiance shows over their head, a mark for each point.
 		for mark in range(mini(actor.defiance, 6)):
 			draw_rect(Rect2(at.x - mini(actor.defiance, 6) * 3.5 + mark * 7.0, top - 9.0, 5.0, 5.0), BroadcastTheme.MAGENTA)
-		if actor.refusing:
-			draw_line(Vector2(at.x + 20.0 * scale_by, ground - 4.0), Vector2(at.x + 20.0 * scale_by, top + 6.0), Color("c9b79a"), 2.0)
-			draw_rect(Rect2(at.x + 8.0 * scale_by, top - 6.0, 26.0, 16.0), Color("f4ecff"))
-			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x + 8.0 * scale_by, top + 7.0), "NO", HORIZONTAL_ALIGNMENT_CENTER, 26.0, 12, Color("07060c"))
+		if actor.away:
+			# A sponsor's board in front of them: they are on an ad break.
+			draw_rect(Rect2(at.x - 21.0 * scale_by, ground - 34.0 * scale_by, 42.0 * scale_by, 24.0 * scale_by), BroadcastTheme.GOLD)
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x - 21.0 * scale_by, ground - 16.0 * scale_by), "AD BREAK", HORIZONTAL_ALIGNMENT_CENTER, 42.0 * scale_by, roundi(10 * scale_by), Color("07060c"))
 		if actor.favourite:
 			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x + 8.0, top - 4.0), "♥", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, BroadcastTheme.MAGENTA)
 		if actor.star:

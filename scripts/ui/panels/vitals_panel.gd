@@ -146,12 +146,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	_quirk.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25) if restless else BroadcastTheme.MUTED)
 	_perk.text = contestant.perk_name()
 	_perk.visible = contestant.perk != "plain"
-	tooltip_text = str(Content.PERKS[contestant.perk]["text"])
-	if contestant.defiance > 0:
-		tooltip_text += "  Defiance %d: from %d, each point is a %d%% chance per room that they act against the show." % [contestant.defiance, Content.DEFIANCE_TO_ACT, roundi(Content.DEFIANCE_ACT_CHANCE * 100.0)]
-	if contestant == episode.favourite:
-		tooltip_text += "  The audience's favourite this episode: their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)]
-	tooltip_text = tooltip_text.strip_edges()
+	tooltip_text = about(contestant, episode)
 	var hp := maxi(0, contestant.hp)
 	_bar.max_value = contestant.max_hp
 	if _bar_tween != null:
@@ -195,8 +190,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("★ STAR")
 	if contestant.running:
 		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
-	if contestant.refusing:
-		status.append("SIT-IN")
+	if contestant.on_segment:
+		status.append("ON A SPONSOR SEGMENT")
 	if contestant.fainted:
 		status.append("OUT COLD")
 	if contestant.shielded:
@@ -215,6 +210,44 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	modulate = Color(1, 1, 1, 1) if contestant.is_alive() else Color(0.55, 0.5, 0.6, 0.85)
 
 
+## Everything worth knowing about `contestant` right now, a line for each
+## thing: who they are, their perk, and what each mark on their monitor
+## means. It is the monitor's tooltip, and the control room shows it under
+## the wall while the pointer is on the monitor.
+static func about(contestant: Contestant, episode: Episode) -> String:
+	var lines := PackedStringArray(["%s  ·  %s" % [contestant.display_name.to_upper(), contestant.quirk]])
+	lines.append("%s.  %s" % [contestant.perk_name().to_upper(), Content.PERKS[contestant.perk]["text"]] if contestant.perk != "plain" else "No perk: they take hits as rolled.")
+	if not contestant.is_alive():
+		return "\n".join(lines)
+	if contestant.fame > 0:
+		lines.append("%s.  Survived %d episode%s, so their hits count %d%% more." % ["STAR" if contestant.is_star() else "KNOWN TO THE AUDIENCE", contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)])
+	if contestant == episode.favourite:
+		lines.append("AUDIENCE FAVOURITE.  Their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)])
+	if contestant.defiance > 0:
+		lines.append("DEFIANCE %d.  %s" % [contestant.defiance, "A %d%% chance on entering each room that they act against the show." % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else "At %d they may start acting against the show." % Content.DEFIANCE_TO_ACT])
+	if contestant.on_segment:
+		lines.append("ON A SPONSOR SEGMENT.  A sponsor has borrowed them: nothing can be aimed at them in this room.")
+	elif episode.segment_chance(contestant) > 0.0 and not episode.is_last_room():
+		lines.append("A sponsor may borrow them for a segment: a %d%% chance on entering a room, and they can't be targeted there." % roundi(episode.segment_chance(contestant) * 100.0))
+	if contestant.protected:
+		lines.append("MUST SURVIVE.  The executive order is about them.")
+	if contestant.running:
+		lines.append("RUNNING.  Land a hit on them in this room or they leave the show alive.")
+	if contestant.fainted:
+		lines.append("OUT COLD.  Nothing can hit them for the rest of the room.")
+	if contestant.shielded:
+		lines.append("SHIELDED.  Another contestant will take their next hit: it does nothing.")
+	if contestant.bleed > 0:
+		lines.append("BLEEDING %d.  They take that much on entering each room. A heal stops it." % contestant.bleed)
+	if contestant.wet:
+		lines.append("WET.  Their next shock hit is doubled.")
+	if episode.is_terrified(contestant):
+		lines.append("TERRIFIED.  Hits on them roll only the lowest or the highest number.")
+	if contestant.chill > 0:
+		lines.append("CHILLED.  Their next hit deals %d more." % contestant.chill)
+	return "\n".join(lines)
+
+
 ## Shows what `card_id` would do to this contestant. `selectable` lights the
 ## rim: the card is chosen and waiting for a target.
 func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
@@ -231,8 +264,8 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	if _contestant.fainted:
 		_set_preview("OUT COLD  ·  CAN'T BE REACHED", BroadcastTheme.MUTED)
 		return
-	if _contestant.refusing:
-		_set_preview("SITTING IN  ·  CAN'T BE TARGETED", BroadcastTheme.MUTED)
+	if _contestant.on_segment:
+		_set_preview("AWAY ON A SPONSOR SEGMENT  ·  CAN'T BE TARGETED", BroadcastTheme.MUTED)
 		return
 	if no_signal:
 		_set_preview("NO SIGNAL  ·  YOU'D BE ROLLING BLIND", BroadcastTheme.MUTED)

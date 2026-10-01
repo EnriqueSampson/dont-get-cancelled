@@ -33,6 +33,10 @@ const BOARD_Z := 1.7
 ## Width of one stretch of floor and wall (see _build_shell).
 const BAY := 2.4
 const BEHIND := 2
+## The bubble that describes a contestant: how wide it is, and how far
+## below the middle of their monitors its top sits (in metres on the wall).
+const BUBBLE_WIDTH := 640.0
+const BUBBLE_DROP := 0.275
 ## Where the shelf of tapes starts, behind the chair, and the gap between tapes.
 const SHELF_AT := Vector3(0.62, 1.02, 1.62)
 const TAPE_STEP := 0.085
@@ -159,14 +163,40 @@ func _point(at: Vector2) -> void:
 		return
 	var ray := _ray(at)
 	_desk.pointer_moved(ray[0], ray[1])
-	# A contestant's monitor explains their perk, where a tooltip would.
+	# A contestant's monitor explains who they are and what every mark on
+	# it means, where a tooltip would.
 	var hint := ""
 	for monitor in _vitals_monitors:
 		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
 			hint = monitor.panel.tooltip_text
-	_hint.text = hint
-	_bubble.visible = not hint.is_empty()
-	_bubble.reset_size()
+	_show_hint(hint)
+
+
+## Puts `text` in the bubble under the wall, or hides the bubble if there is
+## nothing to say. The bubble has a fixed width and grows upward, a line at
+## a time, so a long description wraps and never runs off the screen.
+func _show_hint(text: String) -> void:
+	_bubble.visible = not text.is_empty()
+	if text == _hint.text:
+		return
+	_hint.text = text
+	_fit_bubble()
+
+
+## Sizes the bubble to its text and keeps it centred over the desk.
+func _fit_bubble() -> void:
+	var visible := get_viewport().get_visible_rect().size
+	var width := minf(BUBBLE_WIDTH, visible.x - 40.0)
+	_hint.custom_minimum_size.x = width
+	var height := _hint.get_theme_font("font").get_multiline_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, width, _hint.get_theme_font_size("font_size")).y
+	var extent := Vector2(width + 24.0, height + 22.0)
+	# Its top sits just under the contestants' monitors, and it grows down
+	# over the desk: with the pointer on a monitor, nobody is reading cards.
+	var half_height := tan(deg_to_rad(_camera.fov * 0.5)) * visible.y / visible.x
+	var below := (EYE.y - (BOTTOM_ROW - BUBBLE_DROP)) / absf(WALL_Z - EYE.z)
+	var top := (0.5 + below / half_height * 0.5) * visible.y
+	_bubble.size = extent
+	_bubble.position = Vector2((visible.x - extent.x) * 0.5, minf(top, visible.y - extent.y - 6.0))
 
 
 func _press(at: Vector2) -> void:
@@ -584,13 +614,13 @@ func _build_hud() -> void:
 	_bubble = PanelContainer.new()
 	_bubble.visible = false
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble.add_theme_stylebox_override("panel", BroadcastTheme.panel_style(8))
+	var bubble_style := BroadcastTheme.panel_style(10)
+	bubble_style.bg_color.a = 0.96
+	_bubble.add_theme_stylebox_override("panel", bubble_style)
 	# Just under the contestants' monitors, clear of the stage and the cards.
-	_bubble.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 176)
-	_bubble.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_bubble.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	root.add_child(_bubble)
 	_hint = Label.new()
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.add_theme_font_size_override("font_size", 14)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.add_child(_hint)

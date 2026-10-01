@@ -30,7 +30,18 @@ const DEFIANCE_ACT_CHANCE := 0.2
 const MAX_ACT_CHANCE := 0.8
 const ESCAPE_DEFIANCE := 4
 ## What a defiant contestant may do (see Episode._defiant_acts).
-const DEFIANT_ACTS: Array[String] = ["sabotage", "shield", "rally", "mic", "camera", "sitin", "run"]
+const DEFIANT_ACTS: Array[String] = ["sabotage", "shield", "rally", "mic", "camera", "run"]
+## A sponsor may borrow a popular contestant for a segment: on the way into
+## a room (never the last), one contestant at most is taken off the floor
+## and can't be targeted there, and the sponsor pays SEGMENT_PAY for the
+## time. It needs a sponsor. The chance is SEGMENT_CHANCE for each point of
+## popularity (episodes survived, plus FAVOURITE_POPULARITY for the
+## audience's favourite), up to MAX_SEGMENT_CHANCE; the most popular is
+## asked first.
+const SEGMENT_CHANCE := 0.06
+const MAX_SEGMENT_CHANCE := 0.3
+const FAVOURITE_POPULARITY := 2
+const SEGMENT_PAY := 10
 ## Unrest is the group's defiance added up. It is named by the highest of
 ## these it has reached, and at the last of them the group mutinies (once an
 ## episode): one of MUTINIES happens, and everyone's defiance drops by
@@ -49,15 +60,23 @@ const SHOCK_MULTIPLIER := 1.5
 ## pays for itself this episode up to a two-in-three kill chance and is worth
 ## most at one in three. What a death costs in later episodes is on top.
 const GASP_PER_KILL_CHANCE := 3.0
-## Share of hits a Lucky contestant dodges.
+## Share of hits a Lucky contestant dodges, and the share of the dodged
+## hit's damage that still counts as spectacle: the crowd loves a near miss.
 const LUCKY_DODGE_CHANCE := 0.25
+const LUCKY_DODGE_SPECTACLE := 0.5
 ## At this HP or less a Pleader begs and a Jumpy contestant panics.
 const NERVE_HP := 5
 ## A hit that leaves a Fainter at this HP or less knocks them out for the room.
 const FAINT_HP := 3
 ## Budget earned per 1,000 viewers.
 const BUDGET_PER_K_VIEWERS := 1.0
-const SPONSOR_SLOTS := 3
+## Ad slots: a new showrunner's season holds SPONSOR_SLOTS sponsors and the
+## Network's sales branch adds the rest, up to MAX_SPONSOR_SLOTS. A season
+## made without a profile (today's broadcast, the tests, the sim) has
+## OPEN_SPONSOR_SLOTS.
+const SPONSOR_SLOTS := 1
+const OPEN_SPONSOR_SLOTS := 3
+const MAX_SPONSOR_SLOTS := 4
 ## Each episode survived makes a contestant's hits count this much more: the
 ## audience knows them now.
 const FAME_BONUS := 0.2
@@ -331,7 +350,7 @@ const PERKS := {
 	"plain": {"name": "", "weight": 6, "text": ""},
 	"tough": {"name": "Tough", "weight": 2, "text": "Takes 1 less damage per hit."},
 	"fragile": {"name": "Fragile", "weight": 2, "text": "Takes 1 more damage per hit."},
-	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits."},
+	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits. The crowd loves a near miss: a dodge still earns half the hit's spectacle."},
 	"dramatic": {"name": "Dramatic", "weight": 2, "text": "Their spectacle counts 50% more."},
 	"pleader": {"name": "Pleader", "weight": 1, "text": "Begs at 5 HP or less: their hits count double."},
 	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room."},
@@ -339,16 +358,20 @@ const PERKS := {
 }
 
 
-## What one card can pass to another when the two are stitched together in
-## the shop: what it leaves on its target, and how it rolls.
+## Stitching, in the shop: two cards from the deck become one. The second
+## is destroyed and the first, the one kept, gains from it: STITCH_DAMAGE
+## more damage if both deal damage, and whatever the second leaves on its
+## target or does to the roll (the keys below, with how each is worded on
+## the new card). A card can be part of one stitch only.
+const STITCH_DAMAGE := 1
 const STITCHABLE := {
-	"chill": "Their next hit deals +%d.",
-	"bleed": "They bleed %d entering each room.",
-	"wet": "They're wet.",
-	"fear": "Terrified this room.",
-	"shock": "Shock: double on the wet.",
-	"spotlight": "Their hits this room count +%d%%.",
-	"extremes": "Rolls only its lowest or highest.",
+	"chill": "their next hit deals +%d",
+	"bleed": "they bleed %d entering each room",
+	"wet": "they're wet",
+	"fear": "terrified this room",
+	"shock": "shock, double on the wet",
+	"spotlight": "their hits this room count +%d%%",
+	"extremes": "rolls only its lowest or highest",
 }
 ## Cards made by stitching, by id. They belong to the season that made them
 ## (Season.stitch), and sit here so every lookup can find them.
@@ -366,47 +389,90 @@ static func card(card_id: String) -> Dictionary:
 	return stitched[card_id] if stitched.has(card_id) else CARDS[card_id]
 
 
-## What `donor` would give `host` if they were stitched, as a list of
-## STITCHABLE keys. Empty if they can't be: the host has to be aimed at
-## contestants and not already stitched, and the donor has to have
-## something the host lacks (or more of it).
+## What `donor` would give `host` if they were stitched: "damage"
+## (STITCH_DAMAGE more, when both deal damage) and any STITCHABLE keys the
+## donor has that the host lacks (or can take more of). Empty if they can't
+## be stitched: see stitch_refusal().
 static func grafts(host: Dictionary, donor: Dictionary) -> Array[String]:
 	var keys: Array[String] = []
-	if host.has("stitched") or str(host["target"]) == "none":
+	if host.has("stitched") or donor.has("stitched") or str(host["target"]) == "none":
 		return keys
+	if host.has("min") and (donor.has("min") or donor.has("coin") or donor.has("half")):
+		keys.append("damage")
 	for key: String in STITCHABLE:
 		if donor.has(key) and (not host.has(key) or key in ["chill", "bleed", "spotlight"]):
 			keys.append(key)
 	return keys
 
 
-## Sews `donor_id`'s effects into a copy of `host_id` and registers the new
-## card. Returns its id, or "" if the two can't be stitched.
-static func stitch(host_id: String, donor_id: String) -> String:
+## Why `donor` can't be sewn into `host`, in a few words, or "" if it can.
+## With no donor ({}), why `host` can't be the card that is kept.
+static func stitch_refusal(host: Dictionary, donor: Dictionary = {}) -> String:
+	if host.has("stitched"):
+		return "Already stitched: a card can be stitched once."
+	if str(host["target"]) == "none":
+		return "It plays on the room, not on a contestant, so there is nothing to sew onto."
+	if donor.is_empty():
+		return ""
+	if donor.has("stitched"):
+		return "Already stitched: a card can be stitched once."
+	if grafts(host, donor).is_empty():
+		return "Nothing to add: it leaves nothing new on its target%s." % ("" if host.has("min") else ", and %s deals no rolled damage to add to" % host["name"])
+	return ""
+
+
+## What stitching `donor` into `host` would add, as phrases for the new
+## card ("+1 damage", "their next hit deals +3"). Empty if they can't be.
+static func graft_phrases(host: Dictionary, donor: Dictionary) -> PackedStringArray:
+	var phrases := PackedStringArray()
+	for key in grafts(host, donor):
+		match key:
+			"damage":
+				phrases.append("+%d damage" % STITCH_DAMAGE)
+			"chill", "bleed":
+				phrases.append(str(STITCHABLE[key]) % int(donor[key]))
+			"spotlight":
+				phrases.append(str(STITCHABLE[key]) % roundi(float(donor[key]) * 100.0))
+			_:
+				phrases.append(str(STITCHABLE[key]))
+	return phrases
+
+
+## The card stitching `donor_id` into `host_id` would make, without making
+## it: for the shop to show before the player pays. {} if they can't be.
+static func stitch_preview(host_id: String, donor_id: String) -> Dictionary:
 	var host := card(host_id)
 	var donor := card(donor_id)
 	var keys := grafts(host, donor)
 	if keys.is_empty():
-		return ""
+		return {}
 	var made := host.duplicate()
-	var added := PackedStringArray()
 	for key in keys:
 		match key:
+			"damage":
+				made["min"] = int(host["min"]) + STITCH_DAMAGE
+				made["max"] = int(host["max"]) + STITCH_DAMAGE
 			"chill", "bleed":
 				made[key] = int(host.get(key, 0)) + int(donor[key])
-				added.append(str(STITCHABLE[key]) % int(donor[key]))
 			"spotlight":
 				made[key] = float(host.get(key, 0.0)) + float(donor[key])
-				added.append(str(STITCHABLE[key]) % roundi(float(donor[key]) * 100.0))
 			_:
 				made[key] = true
-				added.append(str(STITCHABLE[key]))
 	made["name"] = "%s +" % host["name"]
-	made["text"] = "%s %s" % [host["text"], " ".join(added)]
+	made["text"] = "%s Sewn in: %s." % [host["text"], ", ".join(graft_phrases(host, donor))]
 	# A heavy donor makes the card dearer to play.
 	made["cost"] = int(host["cost"]) + (1 if int(donor["cost"]) >= 2 else 0)
 	made["stitched"] = true
 	made["tier"] = 0
+	return made
+
+
+## Sews `donor_id` into a copy of `host_id` and registers the new card.
+## Returns its id, or "" if the two can't be stitched.
+static func stitch(host_id: String, donor_id: String) -> String:
+	var made := stitch_preview(host_id, donor_id)
+	if made.is_empty():
+		return ""
 	_stitch_count += 1
 	var id := "stitch_%d" % _stitch_count
 	stitched[id] = made

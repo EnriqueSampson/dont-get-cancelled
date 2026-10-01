@@ -22,6 +22,9 @@ var _picks: Array[Contestant] = []
 ## the deck index of the card being kept in a stitch (-1 until it's chosen).
 var _deck_mode := "cut"
 var _stitch_host := -1
+## The deck index of the card to be sewn into it and destroyed (-1 until
+## it's chosen). With both chosen, the shop shows what they would make.
+var _stitch_donor := -1
 ## What the shop has for sale on this visit, and which of its cards have
 ## been bought. They change only when the player pays for new offers.
 var _offers := {}
@@ -61,6 +64,7 @@ func _process(_delta: float) -> void:
 func show_results(season: Season, results: Dictionary, report: Dictionary = {}, note := "") -> void:
 	_season = season
 	_stitch_host = -1
+	_stitch_donor = -1
 	_clear()
 	match season.state:
 		Season.State.CANCELLED:
@@ -172,8 +176,13 @@ func _build_shop() -> void:
 	if not sponsor_id.is_empty():
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
 		var signed := _season.sponsors.has(sponsor_id)
+		var full := _season.sponsors.size() >= _season.sponsor_slots
 		var button := _tile(row, "SIGNED\n" + str(data["name"]) if signed else "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
-		button.disabled = signed or _season.budget < int(data["price"]) or _season.sponsors.size() >= _season.sponsor_slots
+		button.disabled = signed or full or _season.budget < int(data["price"])
+		if full and not signed:
+			# Say why on the tile itself: nobody hovers a button that's greyed out.
+			button.text = "SPONSOR: %s\nNO FREE AD SLOT: YOU HAVE %d OF %d.\n%s" % [str(data["name"]).to_upper(), _season.sponsors.size(), _season.sponsor_slots, "The Network's sales branch adds slots." if _season.sponsor_slots < Content.MAX_SPONSOR_SLOTS and not _season.everything else "That is every slot there is."]
+			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Buy Regional Sales, National Sales and A Fourth Ad Slot on the Network's tree for more." if not _season.everything else ""]
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				_build_shop())
@@ -187,13 +196,20 @@ func _build_shop() -> void:
 	_build_deck()
 
 
-## The deck, card by card, with the shop's two services on it: cut a card,
-## or stitch two together.
+## The deck, card by card, with whichever of the shop's two services the
+## Network has unlocked: cut a card, or stitch two together.
 func _build_deck() -> void:
+	var modes: Array[String] = []
+	if _season.can_cut:
+		modes.append("cut")
+	if _season.can_stitch:
+		modes.append("stitch")
+	if not modes.has(_deck_mode):
+		_deck_mode = modes[0] if not modes.is_empty() else ""
 	var services := HBoxContainer.new()
 	services.add_theme_constant_override("separation", 6)
 	_shop.add_child(services)
-	for mode: String in ["cut", "stitch"]:
+	for mode in modes:
 		var toggle := Button.new()
 		toggle.text = "CUT A CARD  $%d" % Content.CUT_PRICE if mode == "cut" else "STITCH TWO CARDS  $%d" % Content.STITCH_PRICE
 		toggle.toggle_mode = true
@@ -203,23 +219,30 @@ func _build_deck() -> void:
 		toggle.pressed.connect(func() -> void:
 			_deck_mode = mode
 			_stitch_host = -1
+			_stitch_donor = -1
 			_build_shop())
 		services.add_child(toggle)
 	var hint := Label.new()
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	services.add_child(hint)
 	var price := Content.CUT_PRICE if _deck_mode == "cut" else Content.STITCH_PRICE
-	var can_pay := _season.budget >= price and _season.deck.size() > Content.MIN_DECK
-	if _deck_mode == "cut":
-		hint.text = "Click a card to take it out of the deck for good.  %d cards." % _season.deck.size()
+	var can_pay := not _deck_mode.is_empty() and _season.budget >= price and _season.deck.size() > Content.MIN_DECK
+	var host: Dictionary = Content.card(_season.deck[_stitch_host]) if _stitch_host >= 0 else {}
+	if _deck_mode.is_empty():
+		hint.text = "YOUR DECK  ·  %d cards.  This shop can't cut or stitch cards yet: the Network's craft branch adds The Cutting Room and Wardrobe." % _season.deck.size()
+	elif _deck_mode == "cut":
+		hint.text = "Click a card to take it out of the deck for good: a thinner deck draws its best cards more often.  %d cards." % _season.deck.size()
 	elif _stitch_host < 0:
-		hint.text = "Click the card to keep, then the card to sew into it. The second is destroyed."
+		hint.text = "Stitching sews two of your cards into one. First, click the card to keep."
+	elif _stitch_donor < 0:
+		hint.text = "Now click the card to sew into %s. That card is destroyed, and %s gains what is written under it." % [host["name"], host["name"]]
 	else:
-		hint.text = "Now the card to sew into %s. It has to leave something on its target." % Content.card(_season.deck[_stitch_host])["name"]
-	if not can_pay:
-		hint.text = "Not enough budget." if _season.budget < price else "The deck can't go below %d cards." % Content.MIN_DECK
+		hint.text = "Check the new card below, then sew them together."
+	if not _deck_mode.is_empty() and not can_pay:
+		hint.text = "Not enough budget: it costs $%d." % price if _season.budget < price else "The deck can't go below %d cards." % Content.MIN_DECK
 	var deck := HFlowContainer.new()
 	deck.add_theme_constant_override("h_separation", 4)
 	deck.add_theme_constant_override("v_separation", 4)
@@ -234,25 +257,70 @@ func _build_deck() -> void:
 		chip.add_theme_font_size_override("font_size", 12)
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.disabled = not can_pay
-		if index == _stitch_host:
+		if _deck_mode == "stitch" and can_pay:
+			# Why a card can't be picked is its tooltip; what a card would add
+			# is written on it.
+			var refusal := Content.stitch_refusal(data) if _stitch_host < 0 else ("" if index == _stitch_host else Content.stitch_refusal(host, data))
+			chip.disabled = not refusal.is_empty()
+			if not refusal.is_empty():
+				chip.tooltip_text = refusal
+			elif index == _stitch_host:
+				chip.text = "KEEPING: %s" % data["name"]
+				chip.tooltip_text = "Click again to pick a different card to keep."
+			elif _stitch_host >= 0:
+				chip.text = "%s\n%s" % [data["name"], ", ".join(Content.graft_phrases(host, data))]
+		if index == _stitch_host or index == _stitch_donor:
 			chip.toggle_mode = true
 			chip.button_pressed = true
-		elif _deck_mode == "stitch" and _stitch_host >= 0 and Content.grafts(Content.card(_season.deck[_stitch_host]), data).is_empty():
-			chip.disabled = true
-		elif _deck_mode == "stitch" and _stitch_host < 0 and (data.has("stitched") or str(data["target"]) == "none"):
-			chip.disabled = true
 		chip.pressed.connect(_on_deck_card.bind(index))
 		deck.add_child(chip)
+	if _deck_mode == "stitch" and _stitch_host >= 0 and _stitch_donor >= 0:
+		_build_stitch_preview()
+
+
+## What the two chosen cards would become, and the button that pays for it.
+func _build_stitch_preview() -> void:
+	var made := Content.stitch_preview(_season.deck[_stitch_host], _season.deck[_stitch_donor])
+	var donor := Content.card(_season.deck[_stitch_donor])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_shop.add_child(row)
+	var about := Label.new()
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.add_theme_font_size_override("font_size", 14)
+	about.add_theme_color_override("font_color", BroadcastTheme.GOLD)
+	about.text = "YOU GET  %s  ·  %s airtime\n%s\n%s is destroyed." % [str(made["name"]).to_upper(), "no" if int(made["cost"]) == 0 else str(int(made["cost"])), made["text"], donor["name"]]
+	row.add_child(about)
+	var sew := _chip(row, "SEW THEM TOGETHER  $%d" % Content.STITCH_PRICE)
+	sew.add_theme_font_size_override("font_size", 15)
+	sew.pressed.connect(_confirm_stitch)
+	var again := _chip(row, "PICK AGAIN")
+	again.pressed.connect(func() -> void:
+		_stitch_donor = -1
+		_build_shop())
 
 
 func _on_deck_card(index: int) -> void:
 	if _deck_mode == "cut":
 		_season.cut_card(_season.deck[index])
-	elif _stitch_host < 0 or index == _stitch_host:
-		_stitch_host = -1 if index == _stitch_host else index
-	else:
-		_season.stitch(_stitch_host, index)
-		_stitch_host = -1
+	elif _deck_mode == "stitch":
+		if index == _stitch_host:
+			_stitch_host = -1
+			_stitch_donor = -1
+		elif _stitch_host < 0:
+			_stitch_host = index
+		else:
+			_stitch_donor = -1 if index == _stitch_donor else index
+	_build_shop()
+
+
+## Pays for the stitch the player has lined up.
+func _confirm_stitch() -> void:
+	if _stitch_host >= 0 and _stitch_donor >= 0:
+		_season.stitch(_stitch_host, _stitch_donor)
+	_stitch_host = -1
+	_stitch_donor = -1
 	_build_shop()
 
 

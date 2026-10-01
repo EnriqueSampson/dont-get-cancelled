@@ -131,7 +131,8 @@ func unlocks() -> Array[String]:
 
 
 ## The owned nodes' total for a perk: "budget", "casting_extra", "hand",
-## "heal", "shop_cards", "sponsor_slots", "rerun_slots", "idle_hours",
+## "heal", "shop_cards", "shop_cut", "shop_stitch", "sponsor_slots",
+## "rerun_slots", "idle_hours",
 ## "royalty_bonus", and the resistance's "friendly_acts", "bonus_bandage",
 ## "calm" and "escape_pay".
 func perk(perk_name: String) -> float:

@@ -36,8 +36,9 @@ const LINES := {
 		"They saw that. They'll remember it.",
 		"The group is muttering. Muttering is how unions start.",
 	],
-	"sitin": [
-		"%s has sat down and won't get up. Passive resistance: the worst kind for television.",
+	"segment": [
+		"%s has been borrowed for a word from our sponsors. They'll be back. They always come back.",
+		"A sponsor wants %s for a segment. I said yes on your behalf. You're welcome.",
 	],
 	"run": [
 		"%s is making a run for it. Stop them. Nobody tunes in for an empty slot.",

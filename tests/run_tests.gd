@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -373,18 +373,13 @@ func _test_star_acts() -> void:
 				seen["shield"] = other.shielded
 			elif event["kind"] == "rally":
 				seen["rally"] = other.hp == 12
-			elif event["kind"] == "sitin":
-				episode.airtime = 5
-				var blocked := not episode.can_play(0, 0) and not episode.standing().has(rebel)
-				episode.next_room()
-				seen["sitin"] = blocked and not rebel.refusing
 			elif event["kind"] == "run":
 				seen["run"] = rebel.running
 			elif event["kind"] == "camera":
 				var unseen: Contestant = event["who"]
 				episode.next_room()
 				seen["camera"] = not unseen.hidden
-	_check(seen.size() == Content.DEFIANT_ACTS.size() and seen.values().all(func(worked: bool) -> bool: return worked), "a defiant contestant can sabotage a card, steal the mic, shield or rally the group, cover a camera, sit in or run")
+	_check(seen.size() == Content.DEFIANT_ACTS.size() and seen.values().all(func(worked: bool) -> bool: return worked), "a defiant contestant can sabotage a card, steal the mic, shield or rally the group, cover a camera or run")
 	_finished = true
 
 
@@ -564,8 +559,8 @@ func _test_network_tree() -> void:
 	_check(profile.buy("shelf2") and profile.royalties == 70 and profile.rerun_slots() == Network.RERUN_SLOTS + 2 and profile.revealed("idle1") and not profile.buy("shelf2"), "buying a node spends royalties, applies it and reveals what's behind it")
 	_check(not profile.buy("royalty1") and profile.buy("precision") and profile.unlocks().has("tack") and profile.buy("budget1") and is_equal_approx(profile.perk("budget"), 20.0), "nodes unlock content and add up as perks; a hidden node can't be bought")
 	profile.royalties = 500
-	profile.buy("heal")
-	profile.buy("offers")
+	for node_id: String in ["heal", "cutting", "offers", "wardrobe"]:
+		profile.buy(node_id)
 	_check(profile.formats() == (["standard"] as Array[String]) and profile.buy("celebrity") and profile.formats().has("celebrity"), "a format node adds a format to choose from")
 	_finished = true
 
@@ -577,10 +572,10 @@ func _test_profile_seasons() -> void:
 	_check(fresh.episode.rooms.size() == Content.ROOMS_PER_EPISODE and fresh.episode.rooms.all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "and only the starting rooms")
 	var veteran := Profile.new()
 	veteran.royalties = 1000
-	for node_id: String in ["budget1", "casting", "budget2", "hand", "heal", "offers", "precision", "sales1", "sales2", "sales3", "slot4", "rooms1"]:
+	for node_id: String in ["budget1", "casting", "budget2", "hand", "heal", "cutting", "offers", "precision", "sales1", "sales2", "sales3", "slot4", "rooms1"]:
 		veteran.buy(node_id)
 	var season := Season.new(42, veteran)
-	_check(season.budget == 50 and season.sponsor_slots == Content.SPONSOR_SLOTS + 1 and season.pool_ids(Content.CARDS).has("tack") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
+	_check(season.budget == 50 and season.sponsor_slots == Content.MAX_SPONSOR_SLOTS and season.can_cut and not season.can_stitch and season.pool_ids(Content.CARDS).has("tack") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
 	_check(season.casting_call().size() == Content.GROUP_SIZE + Content.CASTING_EXTRA + 1, "and its casting calls")
 	season.begin_episode()
 	_check(season.episode.hand.size() == Content.OPENING_HAND + 1, "and its opening hand")
@@ -642,26 +637,43 @@ func _test_reruns() -> void:
 
 
 func _test_stitching() -> void:
-	_check(Content.grafts(Content.CARDS["blade"], Content.CARDS["razor"]) == (["bleed"] as Array[String]) and Content.grafts(Content.CARDS["blade"], Content.CARDS["pit"]).is_empty() and Content.grafts(Content.CARDS["laugh"], Content.CARDS["razor"]).is_empty(), "a card can take what another leaves on its target; a plain card has nothing to give, and a room card can't take")
+	var blade: Dictionary = Content.CARDS["blade"]
+	_check(Content.grafts(blade, Content.CARDS["razor"]) == (["damage", "bleed"] as Array[String]) and Content.grafts(blade, Content.CARDS["pit"]) == (["damage"] as Array[String]) and Content.grafts(blade, Content.CARDS["guilt"]) == (["spotlight"] as Array[String]), "the kept card gains +1 damage from a card that hurts, and whatever the other leaves on its target")
+	_check(Content.grafts(blade, Content.CARDS["bandage"]).is_empty() and Content.grafts(Content.CARDS["laugh"], Content.CARDS["razor"]).is_empty() and Content.grafts(Content.CARDS["guilt"], Content.CARDS["pit"]).is_empty(), "a heal has nothing to add, a room card can't be kept, and damage has nothing to add to on a card that deals none")
+	_check(Content.stitch_refusal(blade, Content.CARDS["razor"]).is_empty() and Content.stitch_refusal(blade, Content.CARDS["bandage"]).begins_with("Nothing to add") and Content.stitch_refusal(Content.CARDS["laugh"]).contains("room") and Content.stitch_refusal(blade).is_empty(), "and the shop can say why a card can't be picked")
+	var preview := Content.stitch_preview("blade", "razor")
+	var count := Content.stitched.size()
+	_check(int(preview["min"]) == 4 and int(preview["max"]) == 8 and int(preview["bleed"]) == 1 and Content.stitched.size() == count, "the shop can show the new card before it is made")
 	var id := Content.stitch("blade", "razor")
 	var made := Content.card(id)
-	_check(not id.is_empty() and int(made["bleed"]) == 1 and int(made["min"]) == 3 and int(made["max"]) == 7 and str(made["name"]) == "Swinging Blade +" and str(made["text"]).contains("bleed 1") and int(made["cost"]) == 1, "a stitched blade keeps its damage and makes them bleed")
-	_check(Content.stitch(id, "frost").is_empty() and int(Content.card(Content.stitch("wrecking", "toaster"))["cost"]) == 3, "a card is stitched once; a heavy donor makes it dearer")
+	_check(not id.is_empty() and made == preview and str(made["name"]) == "Swinging Blade +" and str(made["text"]) == "3-7 damage. Sewn in: +1 damage, they bleed 1 entering each room." and int(made["cost"]) == 1, "a stitched blade hits 1 harder, makes them bleed, and says so")
+	_check(Content.stitch(id, "frost").is_empty() and Content.stitch("pit", id).is_empty() and Content.stitch_refusal(made).begins_with("Already stitched") and int(Content.card(Content.stitch("wrecking", "toaster"))["cost"]) == 3, "a card is part of one stitch only; a heavy donor makes the new card dearer")
 	var target := _contestant("plain", 20)
 	var episode := _episode([target], [id], [], [])
 	_play(episode, id, 0)
-	_check(target.bleed == 1 and target.hp <= 17, "and plays like any other card")
+	_check(target.bleed == 1 and target.hp <= 16 and target.hp >= 12, "and plays like any other card")
+	var exact := Content.stitch("laser", "pit")
+	_check(episode.damage_range(exact, target) == Vector2i(3, 3), "a laser with a hazard sewn in is exactly 3")
 	var spot := Content.stitch("laser", "guilt")
 	var lit := _contestant("plain", 20)
 	var stage := _episode([lit], [spot], [], [])
 	_play(stage, spot, 0)
-	_check(is_equal_approx(lit.spectacle, 4.0), "a spotlight sewn into a hit counts for that hit")
+	_check(is_equal_approx(lit.spectacle, 4.0) and lit.hp == 18, "a spotlight sewn into a hit counts for that hit, and adds no damage")
 	var season := Season.new(91)
 	season.budget = 100
-	season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
+	season.deck.assign(["blade", "razor", "bandage", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
 	_check(not season.stitch(0, 2) and season.budget == 100 and season.stitch(0, 1) and season.budget == 100 - Content.STITCH_PRICE and season.deck.size() == 9 and Content.card(season.deck[0]).has("stitched"), "the shop stitches two cards in the deck into one, for a price")
 	var resumed := Season.from_dict(JSON.parse_string(JSON.stringify(season.to_dict())), null)
 	_check(resumed.deck == season.deck and int(Content.card(resumed.deck[0])["bleed"]) == 1, "and a stitched card survives a save")
+	var newcomer := Season.new(92, Profile.new())
+	newcomer.budget = 100
+	_check(not newcomer.can_cut and not newcomer.can_stitch and not newcomer.cut_card("pit") and not newcomer.stitch(0, 2) and newcomer.budget == 100, "a new showrunner's shop neither cuts nor stitches")
+	var crafted := Profile.new()
+	crafted.royalties = 400
+	for node_id: String in ["heal", "cutting", "offers", "wardrobe"]:
+		crafted.buy(node_id)
+	var equipped := Season.new(93, crafted)
+	_check(equipped.can_cut and equipped.can_stitch, "The Cutting Room and Wardrobe add those services")
 	_finished = true
 
 
@@ -1011,7 +1023,7 @@ func _test_showdown() -> void:
 	episode.next_room()
 	star.defiance = 3
 	rookie.defiance = 5
-	rookie.refusing = false
+	rookie.on_segment = false
 	rookie.running = false
 	_check(episode.pending_encounter() == Content.SHOWDOWN and episode.encounter_subject() == star, "before the last room, the showdown takes the corridor from whatever was there")
 	_check(str(episode.encounter_story()["text"]).begins_with("Morag Pew has stopped") and str(episode.encounter_options()[0]["text"]).begins_with("Morag Pew's defiance") and (episode.encounter_options()[1]["risk"] as PackedStringArray).is_empty(), "it names the star, and a star with health to spare isn't at risk")
@@ -1122,6 +1134,57 @@ func _test_defiance_build() -> void:
 	uprising.next_room()
 	_check(uprising.mutiny_viewers == Content.PPV_VIEWERS and int(uprising.results()["mutiny"]) == Content.PPV_VIEWERS and int(uprising.results()["total"]) >= Content.PPV_VIEWERS, "Pay-Per-View Uprisings pays when the group mutinies")
 	_check(DeskPanel.mark(Content.CARDS["hush"]) == DeskPanel.mark(Content.CARDS["openmic"]) and DeskPanel.mark(Content.CARDS["hush"]) != DeskPanel.mark(Content.CARDS["guilt"]), "the defiance cards carry a mark of their own")
+	_finished = true
+
+
+func _test_segments_and_luck() -> void:
+	var star := _contestant("plain", 20)
+	star.display_name = "Morag Pew"
+	star.fame = 3
+	var rookie := _contestant("plain", 20)
+	var unsponsored := _episode([star, rookie], ["laser"], [], [])
+	_check(is_zero_approx(unsponsored.segment_chance(star)), "with no sponsor, nobody is borrowed for a segment")
+	var sponsored := _episode([star, rookie], ["laser"], ["splat"], [])
+	_check(is_equal_approx(sponsored.segment_chance(star), Content.SEGMENT_CHANCE * 3) and is_zero_approx(sponsored.segment_chance(rookie)), "a sponsor may borrow a contestant the audience knows, more likely the better known")
+	sponsored.favourite = rookie
+	_check(sponsored.popularity(rookie) == Content.FAVOURITE_POPULARITY and sponsored.segment_chance(rookie) > 0.0, "and the audience's favourite counts as known")
+	var taken := 0
+	var most := 0
+	var last_room := 0
+	for seed_value in range(1, 200):
+		var first := _contestant("plain", 20)
+		first.fame = 5
+		var second := _contestant("plain", 20)
+		second.fame = 5
+		var episode := _episode([first, second], ["laser"], ["splat"], [], seed_value)
+		var events := episode.next_room()
+		var away := [first, second].filter(func(contestant: Contestant) -> bool: return contestant.on_segment)
+		most = maxi(most, away.size())
+		if away.size() == 1 and taken == 0:
+			taken += 1
+			var who: Contestant = away[0]
+			episode.airtime = 5
+			_check(events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "segment" and event["who"] == who) and not episode.can_play(0, episode.contestants.find(who)) and not episode.standing().has(who) and episode.budget_bonus == Content.SEGMENT_PAY, "someone on a segment can't be targeted in that room, and the sponsor pays for the time")
+			episode.next_room()
+			if not who.on_segment:
+				_check(episode.can_play(0, episode.contestants.find(who)), "and they are back for the next room")
+		episode.room = Content.ROOMS_PER_EPISODE - 2
+		first.on_segment = false
+		second.on_segment = false
+		episode.next_room()
+		last_room += [first, second].filter(func(contestant: Contestant) -> bool: return contestant.on_segment).size()
+	_check(taken == 1 and most == 1, "one contestant a room at most")
+	_check(last_room == 0, "and never in the last room")
+	var dodges := 0
+	for seed_value in range(1, 60):
+		var lucky := _contestant("lucky", 20)
+		var episode := _episode([lucky], ["laser"], [], [], seed_value)
+		var events := _play(episode, "laser", 0)
+		if str(events[0]["kind"]) == "dodge":
+			dodges += 1
+			if dodges == 1:
+				_check(lucky.hp == 20 and is_equal_approx(lucky.spectacle, 2.0 * Content.LUCKY_DODGE_SPECTACLE), "a Lucky dodge costs no health and still earns half the hit's spectacle")
+	_check(dodges > 5 and dodges < 30, "a Lucky contestant dodges about a quarter of hits")
 	_finished = true
 
 

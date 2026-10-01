@@ -154,6 +154,9 @@ static func pages() -> Array[Dictionary]:
 				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
 				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed out of their defiance for $%d." % Content.BRIBE_PRICE,
 			]},
+			{"heading": "SPONSOR SEGMENTS", "lines": [
+				"Once you have a sponsor, it may borrow a popular contestant for a segment as the group enters a room (never the last one). They are off the floor for that room, so nothing can be aimed at them, and the sponsor pays $%d for the time. It takes one contestant a room at most. The chance is %d%% for every episode they have survived, with the audience's favourite counting as %d more, up to %d%%." % [Content.SEGMENT_PAY, percent.call(Content.SEGMENT_CHANCE), Content.FAVOURITE_POPULARITY, percent.call(Content.MAX_SEGMENT_CHANCE)],
+			]},
 			{"heading": "THE AUDIENCE'S FAVOURITE", "lines": [
 				"Each episode the audience picks one contestant. Their hits count %d%% more, and if they die the episode loses %d%% of its viewers." % [percent.call(Content.FAVOURITE_BONUS), percent.call(Content.FAVOURITE_PENALTY)],
 			]},
@@ -162,7 +165,7 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "THE GRUDGE", "lines": [
 				"Defiance is a contestant's grudge against the show. Stars gain 1 for every episode they survive. Everyone gains 1 when they watch someone die. A heal card takes 1 off, and some choices in the corridors move it either way.",
 				"From %d defiance, each point is a %d%% chance per room (%d%% at most) that the contestant does something about it:" % [Content.DEFIANCE_TO_ACT, percent.call(Content.DEFIANCE_ACT_CHANCE), percent.call(Content.MAX_ACT_CHANCE)],
-				"        sabotage one of your cards   ·   steal the mic (1 less airtime)   ·   cover a camera (no vitals for someone)\n        shield another contestant from the next hit   ·   rally the group (everyone heals 2)\n        sit in (nothing can be aimed at them this room)\n        from %d defiance, make a run for it: land a hit on them in that room, or they leave the show alive" % Content.ESCAPE_DEFIANCE,
+				"        sabotage one of your cards   ·   steal the mic (1 less airtime)   ·   cover a camera (no vitals for someone)\n        shield another contestant from the next hit   ·   rally the group (everyone heals 2)\n        from %d defiance, make a run for it: land a hit on them in that room, or they leave the show alive" % Content.ESCAPE_DEFIANCE,
 			]},
 			{"heading": "UNREST AND MUTINY", "lines": [
 				"Unrest is the group's defiance added up: the meter in the corner of the programme monitor. At %d the group mutinies, once an episode: a strike (2 less airtime), a blackout (every camera covered) or a barricade (2 cards lost). It lets off steam: everyone's defiance drops by %d." % [mutiny_at, Content.MUTINY_RELIEF],
@@ -179,8 +182,10 @@ static func pages() -> Array[Dictionary]:
 				"Cut-ins.  From episode %d another desk plays a hazard on one of your contestants, picked at random, as the group enters the room marked ⚠. It pays you like any hit. Keep everyone above its range, or take the gasp." % first_cut_in,
 			]},
 			{"heading": "MONEY", "lines": [
-				"An episode earns $%s for every 1,000 viewers. The shop sells cards and sponsors, takes a card out of your deck for $%d, stitches two cards into one for $%d, and draws new offers for $%d and up." % [VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS), Content.CUT_PRICE, Content.STITCH_PRICE, Content.REROLL_PRICE],
-				"Sponsors.  You can hold %d. Each changes a rule in your favour, and each episode one of them wants something from the show and pays if it gets it." % Content.SPONSOR_SLOTS,
+				"An episode earns $%s for every 1,000 viewers. The shop sells cards and sponsors, and draws new offers for $%d and up." % [VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS), Content.REROLL_PRICE],
+				"Cutting.  Once the Network has The Cutting Room, the shop takes a card out of your deck for good for $%d. A thinner deck draws its best cards more often. The deck can't go below %d cards." % [Content.CUT_PRICE, Content.MIN_DECK],
+				"Stitching.  Once the Network has Wardrobe, the shop sews two of your cards into one for $%d. You pick the card to keep and the card to sew into it. The second is destroyed, and the first gains +%d damage if both deal damage, plus anything the second leaves on its target: bleeding, wet, chill, terror, shock, a spotlight. A card can be part of one stitch only." % [Content.STITCH_PRICE, Content.STITCH_DAMAGE],
+				"Sponsors.  A new showrunner's season holds %d, and the Network's sales branch adds ad slots, up to %d. Each sponsor changes a rule in your favour, and each episode one of them wants something from the show and pays if it gets it." % [Content.SPONSOR_SLOTS, Content.MAX_SPONSOR_SLOTS],
 				"Backstage.  Before episodes %s, something comes up behind the scenes." % " and ".join(backstage_episodes),
 			]},
 		]},

@@ -10,7 +10,8 @@ extends RefCounted
 ## A node: "name", "text", "cost", "requires" (node ids that must be owned),
 ## "at" (column and row on the tree) and one or more of "unlocks" (content
 ## ids), "perks" ({name: amount}, see Profile.perk) and "format" (an id in
-## FORMATS). A node is revealed once everything it requires is owned; until
+## FORMATS). A node that unlocks content can carry a perk too; its "text"
+## then says what the perk is. A node is revealed once everything it requires is owned; until
 ## then the tree shows only that something is there.
 ##
 ## There is a second tree, the resistance: nodes with "tree": "resistance".
@@ -56,9 +57,11 @@ const NODES := {
 	"hand": {"name": "FASTER RUNNERS", "text": "Every episode opens with 1 more card in hand.", "cost": 100, "requires": ["budget2"], "at": Vector2i(1, 4), "perks": {"hand": 1}},
 	# Craft: the people around the show, and new kinds of season.
 	"heal": {"name": "CRAFT SERVICES", "text": "Survivors heal 10% more between episodes.", "cost": 35, "requires": ["pilot"], "at": Vector2i(2, 1), "perks": {"heal": 0.1}},
-	"offers": {"name": "PREFERRED VENDOR", "text": "The shop offers 1 more card.", "cost": 50, "requires": ["heal"], "at": Vector2i(2, 2), "perks": {"shop_cards": 1}},
-	"celebrity": {"name": "CELEBRITY SEASON", "text": "A new format.", "cost": 80, "requires": ["offers"], "at": Vector2i(2, 3), "format": "celebrity"},
-	"shoestring": {"name": "SHOESTRING SEASON", "text": "A new format.", "cost": 80, "requires": ["celebrity"], "at": Vector2i(2, 4), "format": "shoestring"},
+	"cutting": {"name": "THE CUTTING ROOM", "text": "The shop will cut a card out of your deck for good, for a price.", "cost": 40, "requires": ["heal"], "at": Vector2i(2, 2), "perks": {"shop_cut": 1}},
+	"offers": {"name": "PREFERRED VENDOR", "text": "The shop offers 1 more card.", "cost": 50, "requires": ["cutting"], "at": Vector2i(2, 3), "perks": {"shop_cards": 1}},
+	"wardrobe": {"name": "WARDROBE", "text": "The shop will stitch two of your cards into one, for a price.", "cost": 60, "requires": ["offers"], "at": Vector2i(2, 4), "perks": {"shop_stitch": 1}},
+	"celebrity": {"name": "CELEBRITY SEASON", "text": "A new format.", "cost": 80, "requires": ["wardrobe"], "at": Vector2i(2, 5), "format": "celebrity"},
+	"shoestring": {"name": "SHOESTRING SEASON", "text": "A new format.", "cost": 80, "requires": ["hand"], "at": Vector2i(1, 5), "format": "shoestring"},
 	# Cards.
 	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["tack", "half", "trustfall"]},
 	"medical": {"name": "THE MEDICAL WING", "cost": 40, "requires": ["precision"], "at": Vector2i(3, 2), "unlocks": ["adrenaline", "wind"]},
@@ -72,10 +75,10 @@ const NODES := {
 	"electric": {"name": "THE ELECTRICIANS", "cost": 60, "requires": ["water"], "at": Vector2i(5, 2), "unlocks": ["toaster", "wirefloor"]},
 	"cooler": {"name": "THE WATER COOLER", "cost": 45, "requires": ["electric"], "at": Vector2i(5, 3), "unlocks": ["fanmail", "lunch", "phone", "medic"]},
 	# Sponsors.
-	"sales1": {"name": "REGIONAL SALES", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters"]},
-	"sales2": {"name": "NATIONAL SALES", "cost": 55, "requires": ["sales1"], "at": Vector2i(6, 2), "unlocks": ["casino", "packed", "gym"]},
+	"sales1": {"name": "REGIONAL SALES", "text": "A second ad slot: every season can hold 2 sponsors.", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters"], "perks": {"sponsor_slots": 1}},
+	"sales2": {"name": "NATIONAL SALES", "text": "A third ad slot.", "cost": 55, "requires": ["sales1"], "at": Vector2i(6, 2), "unlocks": ["casino", "packed", "gym"], "perks": {"sponsor_slots": 1}},
 	"sales3": {"name": "GLOBAL SALES", "cost": 85, "requires": ["sales2"], "at": Vector2i(6, 3), "unlocks": ["cola", "batteries", "carpet", "obituary", "agent"]},
-	"slot4": {"name": "A FOURTH AD SLOT", "text": "Every season can hold 1 more sponsor.", "cost": 150, "requires": ["sales3"], "at": Vector2i(6, 4), "perks": {"sponsor_slots": 1}},
+	"slot4": {"name": "A FOURTH AD SLOT", "text": "Every season can hold a fourth sponsor.", "cost": 150, "requires": ["sales3"], "at": Vector2i(6, 4), "perks": {"sponsor_slots": 1}},
 	# Rooms and corridors.
 	"rooms1": {"name": "THE EAST WING", "cost": 30, "requires": ["pilot"], "at": Vector2i(7, 1), "unlocks": ["boiler", "infirmary"]},
 	"rooms2": {"name": "THE WEST WING", "cost": 50, "requires": ["rooms1"], "at": Vector2i(7, 2), "unlocks": ["lounge", "confessional"]},
@@ -113,14 +116,15 @@ static func describe(node_id: String) -> String:
 	var node: Dictionary = NODES[node_id]
 	if node.has("format"):
 		return "New format: %s" % FORMATS[node["format"]]["text"]
-	if node.has("text"):
+	var unlocks: Array = node.get("unlocks", [])
+	if unlocks.is_empty():
 		return str(node["text"])
 	var names := PackedStringArray()
 	for id: String in node.get("unlocks", []):
 		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS, Content.BACKSTAGE]:
 			if pool.has(id):
 				names.append(str(pool[id]["name"]).capitalize())
-	return "Adds %s." % ", ".join(names)
+	return "Adds %s.%s" % [", ".join(names), " %s" % node["text"] if node.has("text") else ""]
 
 
 ## What kind of thing a node adds: "cards", "sponsors", "rooms",

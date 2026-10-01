@@ -11,6 +11,8 @@ var _texts: Array[Label] = []
 var _ids: Array = []
 ## What a sponsor wants from this episode, and whether it has it yet.
 var _demand: Label
+## Where more ad slots come from, while there are more to be had.
+var _more: Label
 
 
 ## `detailed` spells out what each sponsor does under its name, for the
@@ -24,8 +26,8 @@ func _init(detailed := false) -> void:
 	_header = Label.new()
 	BroadcastTheme.headline(_header, 18, BroadcastTheme.SAFE, Color(0, 0, 0, 0.6))
 	column.add_child(_header)
-	# One more than a season starts with: the Network can add a slot.
-	for slot in range(Content.SPONSOR_SLOTS + 1):
+	# As many as a season can ever hold: the Network adds slots.
+	for slot in range(Content.MAX_SPONSOR_SLOTS):
 		var label := Label.new()
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
 		label.clip_text = true
@@ -40,6 +42,13 @@ func _init(detailed := false) -> void:
 			column.add_child(text)
 			_texts.append(text)
 
+	_more = Label.new()
+	_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_more.add_theme_font_size_override("font_size", 11)
+	_more.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
+	_more.text = "More ad slots come from the Network's sales branch."
+	_more.visible = false
+	column.add_child(_more)
 	_demand = Label.new()
 	_demand.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_demand.add_theme_font_size_override("font_size", 11)
@@ -54,10 +63,11 @@ func show_season(season: Season) -> void:
 		var met := episode.demand_met()
 		_demand.text = "%s WANTS: %s  +$%d  %s" % [episode.demand_sponsor.to_upper(), Content.DEMANDS[episode.demand]["text"], episode.demand_pays(), "(SO FAR, YES)" if met else "(NOT YET)"]
 		_demand.add_theme_color_override("font_color", BroadcastTheme.SAFE if met else BroadcastTheme.GOLD)
-	_header.text = "SPONSORS  ·  BUDGET $%d" % season.budget
+	_header.text = "SPONSORS %d/%d  ·  BUDGET $%d" % [season.sponsors.size(), season.sponsor_slots, season.budget]
+	_more.visible = not season.everything and season.sponsor_slots < Content.MAX_SPONSOR_SLOTS - 1
 	# A fourth sponsor fills the monitor: everything gets a little smaller so
 	# the demand still fits under them.
-	var crowded := season.sponsors.size() > Content.SPONSOR_SLOTS
+	var crowded := season.sponsors.size() >= Content.MAX_SPONSOR_SLOTS
 	_demand.add_theme_font_size_override("font_size", 10 if crowded else 11)
 	for slot in range(_slots.size()):
 		var label := _slots[slot]

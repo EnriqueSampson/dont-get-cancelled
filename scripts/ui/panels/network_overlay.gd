@@ -38,6 +38,10 @@ var _catalogue: Label
 var _formats: HBoxContainer
 var _start: Button
 var _daily: Button
+## The captions under the two ways into a season, and the daily's column.
+var _start_about: Label
+var _daily_about: Label
+var _daily_way: Control
 var _abandon: Button
 
 
@@ -100,20 +104,13 @@ func _init() -> void:
 	_catalogue.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	bottom.add_child(_catalogue)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 520
+	right.custom_minimum_size.x = 600
 	right.alignment = BoxContainer.ALIGNMENT_END
-	right.add_theme_constant_override("separation", 8)
+	right.add_theme_constant_override("separation", 6)
 	bottom.add_child(right)
 	_formats = HBoxContainer.new()
 	_formats.add_theme_constant_override("separation", 6)
 	right.add_child(_formats)
-	_daily = Button.new()
-	_daily.add_theme_font_size_override("font_size", 14)
-	_daily.focus_mode = Control.FOCUS_NONE
-	_daily.pressed.connect(func() -> void: start_daily.emit())
-	_daily.mouse_entered.connect(_describe_daily)
-	_daily.mouse_exited.connect(_show_format)
-	right.add_child(_daily)
 	_abandon = Button.new()
 	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
 	_abandon.add_theme_font_size_override("font_size", 12)
@@ -121,16 +118,47 @@ func _init() -> void:
 	_abandon.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_abandon.pressed.connect(func() -> void: abandon_season.emit())
 	right.add_child(_abandon)
+	# The two ways into a season, side by side, each with a line under it
+	# saying what it is.
+	var ways := HBoxContainer.new()
+	ways.add_theme_constant_override("separation", 10)
+	right.add_child(ways)
 	_start = Button.new()
-	_start.custom_minimum_size = Vector2(0, 58)
-	_start.add_theme_font_size_override("font_size", 26)
+	_start.custom_minimum_size = Vector2(0, 54)
+	_start.add_theme_font_size_override("font_size", 24)
 	_start.focus_mode = Control.FOCUS_NONE
 	_start.pressed.connect(func() -> void:
 		if _profile.season_in_progress.is_empty():
 			start_season.emit(_format)
 		else:
 			resume_season.emit())
-	right.add_child(_start)
+	_start_about = _way(ways, _start)
+	_daily = Button.new()
+	_daily.custom_minimum_size = Vector2(0, 54)
+	_daily.add_theme_font_size_override("font_size", 20)
+	_daily.focus_mode = Control.FOCUS_NONE
+	_daily.pressed.connect(func() -> void: start_daily.emit())
+	_daily.mouse_entered.connect(_describe_daily)
+	_daily.mouse_exited.connect(_show_format)
+	_daily_about = _way(ways, _daily)
+	_daily_way = _daily.get_parent()
+
+
+## Puts `button` in a column of `row` with a caption under it, and returns
+## the caption.
+func _way(row: HBoxContainer, button: Button) -> Label:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 3)
+	row.add_child(column)
+	column.add_child(button)
+	var caption := Label.new()
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.custom_minimum_size.y = 50
+	caption.add_theme_font_size_override("font_size", 12)
+	caption.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	column.add_child(caption)
+	return caption
 
 
 ## Opens the Network on `profile`. `report` says what has just come in:
@@ -198,14 +226,18 @@ func _refresh() -> void:
 	var under_way := not _profile.season_in_progress.is_empty()
 	_abandon.visible = under_way
 	var date := ShowFlow.today()
-	_daily.visible = not under_way
-	_daily.text = "TODAY'S BROADCAST  ·  %s ▶" % ("BEST %s VIEWERS" % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d ROYALTIES FOR FINISHING IT" % _profile.daily_bonus(date))
+	_daily_way.visible = not under_way
+	_daily.text = "TODAY'S BROADCAST ▶"
+	_daily_about.text = "A ONE-OFF.  The same cast, rooms and shop for every showrunner today, with every card and sponsor unlocked and none of your Network's perks.  %s" % ("Your best today: %s viewers. Play it again to beat it." % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d royalties the first time you finish it today." % _profile.daily_bonus(date))
 	_formats.visible = _formats.visible and not under_way
 	if under_way:
-		var which := "THE DAILY" if not str(_profile.season_in_progress.get("daily", "")).is_empty() else "SEASON %d" % (_profile.seasons_played + 1)
+		var daily := not str(_profile.season_in_progress.get("daily", "")).is_empty()
+		var which := "TODAY'S BROADCAST" if daily else "SEASON %d" % (_profile.seasons_played + 1)
 		_start.text = "RESUME %s  ·  EPISODE %d ▶" % [which, int(_profile.season_in_progress["episode_index"]) + 1]
+		_start_about.text = "You left %s between episodes. It picks up at the casting call for episode %d." % ["today's broadcast" if daily else "this season", int(_profile.season_in_progress["episode_index"]) + 1]
 	else:
 		_start.text = "START SEASON %d ▶" % (_profile.seasons_played + 1)
+		_start_about.text = "YOUR SHOW.  Five episodes with the cards, sponsors and perks your Network has unlocked. What it earns buys more of the tree."
 
 
 func _rebuild_tree() -> void:
@@ -297,12 +329,11 @@ func _describe(node_id: String) -> void:
 	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 
 
-## Puts what today's broadcast is on the info line.
+## Puts the daily streak on the info line.
 func _describe_daily() -> void:
 	var date := ShowFlow.today()
 	var running := _profile.daily_streak > 0 and (_profile.daily_done(date) or Profile.is_day_after(_profile.daily_date, date))
-	var streak := "  You have finished it %d day%s running." % [_profile.daily_streak, "" if _profile.daily_streak == 1 else "s"] if running else ""
-	_info.text = "TODAY'S BROADCAST   One season a day, the same for every showrunner: the same cast, rooms and shop, with everything unlocked and none of your Network's perks. The first one you finish each day pays extra, and more for every day in a row.%s" % streak
+	_info.text = "TODAY'S BROADCAST   The first one you finish each day pays %d royalties on top, and %d more for every day in a row before it (up to %d days).%s" % [Network.DAILY_BONUS, Network.DAILY_STREAK_BONUS, Network.DAILY_STREAK_MAX, "  You have finished it %d day%s running." % [_profile.daily_streak, "" if _profile.daily_streak == 1 else "s"] if running else ""]
 	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 
 

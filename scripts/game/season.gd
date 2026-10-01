@@ -37,7 +37,10 @@ var format := "standard"
 ## The date ("2026-10-01") if this is that day's broadcast (daily_season()),
 ## else "".
 var daily := ""
-var sponsor_slots := Content.SPONSOR_SLOTS
+var sponsor_slots := Content.OPEN_SPONSOR_SLOTS
+## Whether the shop cuts cards and stitches them: both are Network unlocks.
+var can_cut := true
+var can_stitch := true
 var casting_extra := Content.CASTING_EXTRA
 var opening_hand := Content.OPENING_HAND
 var shop_cards := 3
@@ -87,7 +90,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		everything = false
 		unlocks = profile.unlocks()
 		budget = int(profile.perk("budget"))
-		sponsor_slots += int(profile.perk("sponsor_slots"))
+		sponsor_slots = mini(Content.MAX_SPONSOR_SLOTS, Content.SPONSOR_SLOTS + int(profile.perk("sponsor_slots")))
+		can_cut = profile.perk("shop_cut") > 0.0
+		can_stitch = profile.perk("shop_stitch") > 0.0
 		casting_extra += int(profile.perk("casting_extra"))
 		opening_hand += int(profile.perk("hand"))
 		shop_cards += int(profile.perk("shop_cards"))
@@ -560,7 +565,7 @@ func reroll() -> bool:
 ## is destroyed and what it does is sewn into the one at `host_index`
 ## (Content.stitch). Returns whether it happened.
 func stitch(host_index: int, donor_index: int) -> bool:
-	if budget < Content.STITCH_PRICE or host_index == donor_index or mini(host_index, donor_index) < 0 or maxi(host_index, donor_index) >= deck.size() or deck.size() <= Content.MIN_DECK:
+	if not can_stitch or budget < Content.STITCH_PRICE or host_index == donor_index or mini(host_index, donor_index) < 0 or maxi(host_index, donor_index) >= deck.size() or deck.size() <= Content.MIN_DECK:
 		return false
 	var made := Content.stitch(deck[host_index], deck[donor_index])
 	if made.is_empty():
@@ -573,7 +578,7 @@ func stitch(host_index: int, donor_index: int) -> bool:
 
 ## Pays to take one copy of a card out of the deck for good.
 func cut_card(card_id: String) -> bool:
-	if budget < Content.CUT_PRICE or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
+	if not can_cut or budget < Content.CUT_PRICE or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
 		return false
 	budget -= Content.CUT_PRICE
 	deck.erase(card_id)

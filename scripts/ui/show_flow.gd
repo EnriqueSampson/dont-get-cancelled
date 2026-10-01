@@ -577,11 +577,11 @@ func _show_event(event: Dictionary) -> void:
 			_flash(slot, "SHIELDED", BroadcastTheme.CYAN)
 			_notices.append(str(event["text"]))
 			_offer_line(2, "shield", [event["text"]])
-		"sitin":
-			_flash(slot, "SIT-IN", BroadcastTheme.MAGENTA)
-			sound.play("miss")
+		"segment":
+			_flash(slot, "AD BREAK", BroadcastTheme.GOLD)
+			sound.play("click")
 			_notices.append(str(event["text"]))
-			_offer_line(2, "sitin", [who.display_name])
+			_offer_line(2, "segment", [who.display_name])
 		"run":
 			_flash(slot, "RUNNING", BroadcastTheme.MAGENTA)
 			sound.play("miss")

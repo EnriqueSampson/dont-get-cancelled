@@ -135,6 +135,7 @@ func _between_episodes() -> void:
 		_note("reroll")
 	_flow.overlay.set("_deck_mode", "stitch" if _rng.randf() < 0.5 else "cut")
 	_flow.overlay.set("_stitch_host", -1)
+	_flow.overlay.set("_stitch_donor", -1)
 	for attempt in range(2):
 		if _flow.overlay.get("_shop") != null and is_instance_valid(_flow.overlay.get("_shop")):
 			_flow.overlay.call("_on_deck_card", _rng.randi_range(0, season.deck.size() - 1))
@@ -176,8 +177,8 @@ func _in_episode() -> void:
 	for contestant in episode.contestants:
 		if contestant.running:
 			_note("runner")
-		if contestant.refusing:
-			_note("sit-in")
+		if contestant.on_segment:
+			_note("sponsor segment")
 		if contestant.hidden:
 			_note("covered camera")
 		if contestant.escaped:
@@ -187,7 +188,7 @@ func _in_episode() -> void:
 	if not episode.cut_in.is_empty() and episode.cut_in_room() < 0:
 		_note("cut-in landed")
 	# Now and then the whole group turns on the show, so that mutinies,
-	# sit-ins and escapes come up far more often than they would in play.
+	# runners and escapes come up far more often than they would in play.
 	if _rng.randf() < 0.02:
 		_note("agitated")
 		for contestant in episode.alive():
