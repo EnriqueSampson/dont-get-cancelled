@@ -136,6 +136,15 @@ func _run(path: String) -> void:
 	_flow.programme.stage.shout("MUTINY")
 	_flow.call("_refresh")
 	_check(_flow.vitals[2].no_signal, "a covered camera shows no signal")
+	_flow.handbook.toggle()
+	var filled := true
+	for page in range(HandbookOverlay.pages().size()):
+		_flow.handbook.call("_show_page", page)
+		filled = filled and (_flow.handbook.get("_body") as Control).get_child_count() > 2
+	await process_frame
+	_check(_flow.handbook.visible and filled and HandbookOverlay.pages().size() == 6, "the handbook opens, and every page has something on it")
+	_flow.handbook.toggle()
+	_check(not _flow.handbook.visible, "and closes")
 	# The flat screen's episode is made to pass and the room's is left to
 	# fail, so one run covers both what follows a pass (the shop, the next
 	# casting call) and what follows a cancellation (the Network, the story).

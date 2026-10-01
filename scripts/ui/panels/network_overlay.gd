@@ -150,7 +150,7 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	if int(report.get("idle", 0)) > 0:
 		news.append("While you were gone, your reruns earned %d royalties." % int(report["idle"]))
 	if news.is_empty():
-		news.append("Every season you finish, cancelled or not, pays royalties and can earn more as a rerun while you're away. Spend them on the tree: you can see one step ahead of what you own." if profile.seasons_played == 0 else "The reruns are running. The tree is waiting.")
+		news.append("Every season you finish, cancelled or not, pays royalties and can earn more as a rerun while you're away. Spend them on the tree: you can see one step ahead of what you own. Press H for the handbook." if profile.seasons_played == 0 else "The reruns are running. The tree is waiting.")
 	_news.text = "  ".join(news)
 	_refresh()
 	visible = true

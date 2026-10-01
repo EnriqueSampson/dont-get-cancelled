@@ -42,6 +42,11 @@ func _build() -> void:
 	BroadcastTheme.headline(title, 30, BroadcastTheme.GOLD)
 	brand.add_child(title)
 	brand.add_child(LiveBadge.new())
+	var help := Label.new()
+	help.text = "H  handbook"
+	help.add_theme_font_size_override("font_size", 12)
+	help.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	brand.add_child(help)
 	flow.ratings = RatingsPanel.new()
 	top.add_child(flow.ratings)
 	flow.sponsors = SponsorPanel.new()
@@ -75,3 +80,5 @@ func _build() -> void:
 	add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	add_child(flow.story)
+	flow.handbook = HandbookOverlay.new()
+	add_child(flow.handbook)

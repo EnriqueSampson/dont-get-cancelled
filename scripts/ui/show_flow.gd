@@ -48,6 +48,7 @@ var overlay: ResultsOverlay
 var encounter: EncounterOverlay
 var network: NetworkOverlay
 var story: StoryOverlay
+var handbook: HandbookOverlay
 var sound: SoundBoard
 
 var _selected_card := -1
@@ -345,6 +346,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and (key.keycode == KEY_H or (key.keycode == KEY_ESCAPE and handbook.visible)):
+		handbook.toggle()
+		get_viewport().set_input_as_handled()
+		return
 	var cancel: bool = (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
 	if cancel and _selected_card >= 0 and not _busy:
 		_selected_card = -1

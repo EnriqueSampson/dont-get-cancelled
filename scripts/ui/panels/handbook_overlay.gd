@@ -1,0 +1,202 @@
+class_name HandbookOverlay
+extends ColorRect
+
+## The showrunner's handbook: the rules on a few pages, opened with H from
+## anywhere. Every number is read from Content and Network, so the pages
+## stay true when the game is retuned.
+
+var _tabs: HBoxContainer
+var _body: VBoxContainer
+var _scroll: ScrollContainer
+var _page := 0
+
+
+func _init() -> void:
+	theme = BroadcastTheme.build()
+	color = Color(0.02, 0.01, 0.04, 0.93)
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 120)
+	for side: String in ["margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 34)
+	add_child(margin)
+	var panel := PanelContainer.new()
+	margin.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "THE SHOWRUNNER'S HANDBOOK"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	BroadcastTheme.headline(title, 30, BroadcastTheme.GOLD)
+	header.add_child(title)
+	var close := Button.new()
+	close.text = "CLOSE  (H)"
+	close.add_theme_font_size_override("font_size", 14)
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func() -> void: visible = false)
+	header.add_child(close)
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	column.add_child(_tabs)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 6)
+	_scroll.add_child(_body)
+
+
+## Opens the handbook, or closes it if it is open.
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		_show_page(_page)
+
+
+func _show_page(index: int) -> void:
+	var all := pages()
+	_page = clampi(index, 0, all.size() - 1)
+	for child in _tabs.get_children():
+		_tabs.remove_child(child)
+		child.queue_free()
+	for tab in range(all.size()):
+		var button := Button.new()
+		button.text = str(all[tab]["title"])
+		button.toggle_mode = true
+		button.button_pressed = tab == _page
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 14)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_show_page.bind(tab))
+		_tabs.add_child(button)
+	for child in _body.get_children():
+		_body.remove_child(child)
+		child.queue_free()
+	for section: Dictionary in all[_page]["sections"]:
+		var heading := Label.new()
+		heading.text = str(section["heading"])
+		BroadcastTheme.headline(heading, 20, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
+		_body.add_child(heading)
+		for line: String in section["lines"]:
+			var text := Label.new()
+			text.text = line
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text.add_theme_font_size_override("font_size", 15)
+			_body.add_child(text)
+	_scroll.scroll_vertical = 0
+
+
+## The handbook, as [{title, sections: [{heading, lines}]}].
+static func pages() -> Array[Dictionary]:
+	var percent := func(share: float) -> int: return roundi(share * 100.0)
+	var targets := PackedStringArray()
+	for target in Content.EPISODE_TARGETS:
+		targets.append(LiveBadge.format_count(target))
+	var perks: Array[String] = []
+	for perk_id: String in Content.PERKS:
+		if perk_id != "plain":
+			perks.append("%s.  %s" % [str(Content.PERKS[perk_id]["name"]).to_upper(), Content.PERKS[perk_id]["text"]])
+	var order_episodes := PackedStringArray()
+	for index in Content.ORDER_EPISODES:
+		order_episodes.append(str(index + 1))
+	var backstage_episodes := PackedStringArray()
+	for index in Content.BACKSTAGE_EPISODES:
+		backstage_episodes.append(str(index + 1))
+	var first_cut_in := 1
+	while first_cut_in <= Content.CUT_IN_CARDS.size() and Content.CUT_IN_CARDS[first_cut_in - 1].is_empty():
+		first_cut_in += 1
+	var mutiny_at: int = Content.UNREST_LEVELS[Content.UNREST_LEVELS.size() - 1]
+	return [
+		{"title": "THE JOB", "sections": [
+			{"heading": "HURT THEM FOR RATINGS. KEEP THEM ALIVE FOR NEXT WEEK.", "lines": [
+				"Every point of damage a contestant takes is spectacle. When the episode ends, each contestant brings in their spectacle x %s viewers x how close to death they finished:" % LiveBadge.format_count(Content.VIEWERS_PER_SPECTACLE),
+				"        exactly 1 HP   x10   HANGING BY A THREAD\n        15% of their health or less   x5\n        30% or less   x3\n        50% or less   x1.5\n        healthier than that   x1",
+				"So one contestant on the brink out-rates five with bruises. Pick one or two and work on them. Each monitor shows how far down that contestant's next multiplier is.",
+			]},
+			{"heading": "THE GASP", "lines": [
+				"A hit that could have killed and didn't is a gasp. It adds %d%% to that contestant's payout for every 1%% chance they had of dying, as long as they finish the episode alive. Hover a card to see the chance before you play it." % roundi(Content.GASP_PER_KILL_CHANCE),
+			]},
+			{"heading": "DEATHS", "lines": [
+				"A death pays the contestant's spectacle once, at x%s, and then they are gone, with everything they would have earned in later episodes. Each death in a season pays %d%% of what the one before it paid." % [VitalsPanel.number(Content.SHOCK_MULTIPLIER), percent.call(Content.SHOCK_FATIGUE)],
+			]},
+			{"heading": "GETTING CANCELLED", "lines": [
+				"Miss an episode's target and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours.",
+			]},
+		]},
+		{"title": "THE DESK", "sections": [
+			{"heading": "AIRTIME AND CARDS", "lines": [
+				"An episode is %d rooms. Each room gives you %d airtime, and cards cost airtime. You open with %d cards and draw %d in each new room, up to %d in hand." % [Content.ROOMS_PER_EPISODE, Content.AIRTIME_PER_ROOM, Content.OPENING_HAND, Content.DRAW_PER_ROOM, Content.MAX_HAND],
+				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
+				"Hover a card to see what it would do to each contestant: the damage it could deal, and the chance it kills them.",
+			]},
+			{"heading": "ROOMS", "lines": [
+				"Every room has a rule, and the next room's rule is on the programme monitor before you send them in. NEXT ROOM moves the group on; airtime you haven't spent is lost.",
+			]},
+			{"heading": "WHAT CARDS LEAVE BEHIND", "lines": [
+				"BLEEDING.  They take that much damage on entering each room. A heal stops it.",
+				"WET.  Their next shock hit is doubled.",
+				"CHILLED.  Their next hit deals that much more.",
+				"TERRIFIED.  For the room, hits on them roll only the lowest or the highest number.",
+				"SPOTLIGHT.  For the room, their hits count for more.",
+			]},
+		]},
+		{"title": "THE CAST", "sections": [
+			{"heading": "PERKS", "lines": perks},
+			{"heading": "SURVIVORS AND STARS", "lines": [
+				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
+				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed out of their defiance for $%d." % Content.BRIBE_PRICE,
+			]},
+			{"heading": "THE AUDIENCE'S FAVOURITE", "lines": [
+				"Each episode the audience picks one contestant. Their hits count %d%% more, and if they die the episode loses %d%% of its viewers." % [percent.call(Content.FAVOURITE_BONUS), percent.call(Content.FAVOURITE_PENALTY)],
+			]},
+		]},
+		{"title": "DEFIANCE", "sections": [
+			{"heading": "THE GRUDGE", "lines": [
+				"Defiance is a contestant's grudge against the show. Stars gain 1 for every episode they survive. Everyone gains 1 when they watch someone die. A heal card takes 1 off, and some choices in the corridors move it either way.",
+				"From %d defiance, each point is a %d%% chance per room (%d%% at most) that the contestant does something about it:" % [Content.DEFIANCE_TO_ACT, percent.call(Content.DEFIANCE_ACT_CHANCE), percent.call(Content.MAX_ACT_CHANCE)],
+				"        sabotage one of your cards   ·   steal the mic (1 less airtime)   ·   cover a camera (no vitals for someone)\n        shield another contestant from the next hit   ·   rally the group (everyone heals 2)\n        sit in (nothing can be aimed at them this room)\n        from %d defiance, make a run for it: land a hit on them in that room, or they leave the show alive" % Content.ESCAPE_DEFIANCE,
+			]},
+			{"heading": "UNREST AND MUTINY", "lines": [
+				"Unrest is the group's defiance added up: the meter in the corner of the programme monitor. At %d the group mutinies, once an episode: a strike (2 less airtime), a blackout (every camera covered) or a barricade (2 cards lost). It lets off steam: everyone's defiance drops by %d." % [mutiny_at, Content.MUTINY_RELIEF],
+			]},
+			{"heading": "THE SHOWDOWN", "lines": [
+				"In a season's last episode, a star with a grudge may stop the group before the Finale Stage and ask for the microphone. What happens next is your call.",
+			]},
+		]},
+		{"title": "THE SEASON", "sections": [
+			{"heading": "FIVE EPISODES", "lines": [
+				"Targets: %s viewers." % "  ·  ".join(targets),
+				"Corridors.  Between rooms the group may run into something, and you choose what the show does with it. An option that could kill someone names them.",
+				"Executive orders.  Episodes %s come with a rule from upstairs, for the whole episode." % " and ".join(order_episodes),
+				"Cut-ins.  From episode %d another desk plays a hazard on one of your contestants, picked at random, as the group enters the room marked ⚠. It pays you like any hit. Keep everyone above its range, or take the gasp." % first_cut_in,
+			]},
+			{"heading": "MONEY", "lines": [
+				"An episode earns $%s for every 1,000 viewers. The shop sells cards and sponsors, takes a card out of your deck for $%d, stitches two cards into one for $%d, and draws new offers for $%d and up." % [VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS), Content.CUT_PRICE, Content.STITCH_PRICE, Content.REROLL_PRICE],
+				"Sponsors.  You can hold %d. Each changes a rule in your favour, and each episode one of them wants something from the show and pays if it gets it." % Content.SPONSOR_SLOTS,
+				"Backstage.  Before episodes %s, something comes up behind the scenes." % " and ".join(backstage_episodes),
+			]},
+		]},
+		{"title": "THE NETWORK", "sections": [
+			{"heading": "ROYALTIES AND RERUNS", "lines": [
+				"Every season you finish, cancelled or renewed, pays royalties at once: %s for every 10,000 viewers, and %d more for a renewal." % [VitalsPanel.number(Network.ROYALTIES_PER_10K), Network.RENEWAL_BONUS],
+				"Your best seasons stay in the back catalogue and earn royalties by the hour while you are away, for up to %d hours. A rerun is remembered for its viewers and for every contestant it left at exactly 1 HP." % roundi(Network.IDLE_HOURS),
+			]},
+			{"heading": "THE TREE", "lines": [
+				"Royalties buy nodes on the tree: new cards, sponsors, rooms, corridors and formats, and a better start to every season. You can see one step ahead of what you own.",
+			]},
+			{"heading": "TODAY'S BROADCAST", "lines": [
+				"One season a day is the same for every showrunner, with everything unlocked. The first one you finish each day pays %d royalties on top, and more for every day in a row." % Network.DAILY_BONUS,
+			]},
+			{"heading": "IF YOU HAVE TO LEAVE", "lines": [
+				"A season is saved as each episode starts. Close the game mid-episode and you pick that episode up again from its casting call.",
+			]},
+		]},
+	]

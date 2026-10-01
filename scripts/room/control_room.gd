@@ -124,6 +124,9 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
+		# The handbook is open over everything: the room keeps still.
+		if flow.handbook.visible:
+			return
 		match key.keycode:
 			KEY_A, KEY_LEFT:
 				_look(0 if _view == BEHIND else _view - 1)
@@ -148,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- The pointer ----------------------------------------------------------------------
 
 func _can_play() -> bool:
-	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible
+	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible and not flow.handbook.visible
 
 
 func _point(at: Vector2) -> void:
@@ -563,7 +566,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
-	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nF3  frame rate"
+	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nH  handbook    F3  frame rate"
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
@@ -599,6 +602,8 @@ func _build_hud() -> void:
 	root.add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	root.add_child(flow.story)
+	flow.handbook = HandbookOverlay.new()
+	root.add_child(flow.handbook)
 
 
 func _box(extent: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
