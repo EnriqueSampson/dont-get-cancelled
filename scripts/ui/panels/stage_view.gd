@@ -55,6 +55,7 @@ class Actor:
 	var shielded := false
 	var spotlit := false
 	var star := false
+	var favourite := false
 	## Seconds of white flash left, how hard they're being knocked about,
 	## and seconds since they died (-1 while alive).
 	var flash := 0.0
@@ -148,7 +149,7 @@ static func draw_head(canvas: CanvasItem, head: Vector2, skin: Color, hair: Colo
 
 ## How a card's hit is drawn: "zap", "fire", "splash" or "slash".
 static func style_of(card_id: String) -> String:
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	if data.has("shock"):
 		return "zap"
 	if data.has("wet"):
@@ -235,6 +236,7 @@ func sync(slot: int) -> void:
 	actor.shielded = contestant.shielded
 	actor.spotlit = contestant.spotlight > 1.0
 	actor.star = contestant.is_star()
+	actor.favourite = contestant == _episode.favourite
 
 
 func sync_all() -> void:
@@ -622,6 +624,8 @@ func _draw_actor(slot: int) -> void:
 			draw_line(Vector2(at.x + 20.0 * scale_by, ground - 4.0), Vector2(at.x + 20.0 * scale_by, top + 6.0), Color("c9b79a"), 2.0)
 			draw_rect(Rect2(at.x + 8.0 * scale_by, top - 6.0, 26.0, 16.0), Color("f4ecff"))
 			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x + 8.0 * scale_by, top + 7.0), "NO", HORIZONTAL_ALIGNMENT_CENTER, 26.0, 12, Color("07060c"))
+		if actor.favourite:
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x + 8.0, top - 4.0), "♥", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, BroadcastTheme.MAGENTA)
 		if actor.star:
 			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x - 20.0, top - 4.0), "★", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 14, BroadcastTheme.GOLD)
 		for drop in range(mini(actor.bleed, 3)):

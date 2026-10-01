@@ -97,10 +97,20 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
 		"rng_seed": str(rng.seed), "rng_state": str(rng.state),
 	}
+
+
+## The stitched cards this season's deck holds, by id, for the save file.
+func _stitched_in_deck() -> Dictionary:
+	var held := {}
+	for card_id in deck:
+		if Content.stitched.has(card_id):
+			held[card_id] = Content.stitched[card_id]
+	return held
 
 
 ## A season picked up from to_dict(), on `profile`'s Network.
@@ -112,6 +122,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.deaths = int(data["deaths"])
 	season.trust = int(data["trust"])
 	season.moments = int(data["moments"])
+	Content.restore_stitched(data.get("stitched", {}))
 	season.deck.assign(data["deck"])
 	season.sponsors = data["sponsors"]
 	season.rivals.assign(data["rivals"])
@@ -225,7 +236,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	while spares.size() < 2 and not cast.is_empty():
 		spares.append(cast.pop_back())
 	var rules: Dictionary = Network.FORMATS[format]
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true}
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	return episode
 
@@ -385,6 +396,21 @@ func reroll() -> bool:
 		return false
 	budget -= reroll_price()
 	_rerolls += 1
+	return true
+
+
+## Pays to stitch two cards in the deck together: the card at `donor_index`
+## is destroyed and what it does is sewn into the one at `host_index`
+## (Content.stitch). Returns whether it happened.
+func stitch(host_index: int, donor_index: int) -> bool:
+	if budget < Content.STITCH_PRICE or host_index == donor_index or mini(host_index, donor_index) < 0 or maxi(host_index, donor_index) >= deck.size() or deck.size() <= Content.MIN_DECK:
+		return false
+	var made := Content.stitch(deck[host_index], deck[donor_index])
+	if made.is_empty():
+		return false
+	budget -= Content.STITCH_PRICE
+	deck[host_index] = made
+	deck.remove_at(donor_index)
 	return true
 
 

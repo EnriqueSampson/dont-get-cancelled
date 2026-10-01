@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -636,6 +636,45 @@ func _test_reruns() -> void:
 	counted.group[1].hp = 1
 	counted.end_episode()
 	_check(counted.moments == 2, "a season remembers how many it left at exactly 1 HP")
+	_finished = true
+
+
+func _test_stitching() -> void:
+	_check(Content.grafts(Content.CARDS["blade"], Content.CARDS["razor"]) == (["bleed"] as Array[String]) and Content.grafts(Content.CARDS["blade"], Content.CARDS["pit"]).is_empty() and Content.grafts(Content.CARDS["laugh"], Content.CARDS["razor"]).is_empty(), "a card can take what another leaves on its target; a plain card has nothing to give, and a room card can't take")
+	var id := Content.stitch("blade", "razor")
+	var made := Content.card(id)
+	_check(not id.is_empty() and int(made["bleed"]) == 1 and int(made["min"]) == 3 and int(made["max"]) == 7 and str(made["name"]) == "Swinging Blade +" and str(made["text"]).contains("bleed 1") and int(made["cost"]) == 1, "a stitched blade keeps its damage and makes them bleed")
+	_check(Content.stitch(id, "frost").is_empty() and int(Content.card(Content.stitch("wrecking", "toaster"))["cost"]) == 3, "a card is stitched once; a heavy donor makes it dearer")
+	var target := _contestant("plain", 20)
+	var episode := _episode([target], [id], [], [])
+	_play(episode, id, 0)
+	_check(target.bleed == 1 and target.hp <= 17, "and plays like any other card")
+	var spot := Content.stitch("laser", "guilt")
+	var lit := _contestant("plain", 20)
+	var stage := _episode([lit], [spot], [], [])
+	_play(stage, spot, 0)
+	_check(is_equal_approx(lit.spectacle, 4.0), "a spotlight sewn into a hit counts for that hit")
+	var season := Season.new(91)
+	season.budget = 100
+	season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
+	_check(not season.stitch(0, 2) and season.budget == 100 and season.stitch(0, 1) and season.budget == 100 - Content.STITCH_PRICE and season.deck.size() == 9 and Content.card(season.deck[0]).has("stitched"), "the shop stitches two cards in the deck into one, for a price")
+	var resumed := Season.from_dict(JSON.parse_string(JSON.stringify(season.to_dict())), null)
+	_check(resumed.deck == season.deck and int(Content.card(resumed.deck[0])["bleed"]) == 1, "and a stitched card survives a save")
+	_finished = true
+
+
+func _test_favourite() -> void:
+	var loved := _contestant("plain", 2)
+	var other := _contestant("plain", 20)
+	var episode := _episode([loved, other], ["laser"], [], [], 9, {"favourite": true})
+	var chosen := episode.favourite
+	var ignored := other if chosen == loved else loved
+	_check(chosen != null and is_equal_approx(episode.spectacle_weight(chosen), 1.0 + Content.FAVOURITE_BONUS) and episode.spectacle_weight(ignored) == 1.0 and episode.favourite_factor() == 1.0, "the audience's favourite is worth more to hurt")
+	chosen.spectacle = 10.0
+	chosen.hp = 0
+	_check(is_equal_approx(episode.favourite_factor(), 1.0 - Content.FAVOURITE_PENALTY) and int(episode.results()["total"]) == roundi(10.0 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE * (1.0 - Content.FAVOURITE_PENALTY)), "and their death costs the episode a share of its viewers")
+	var season := Season.new(81)
+	_check(season.begin_episode().favourite != null and _episode([loved], [], [], []).favourite == null, "a season's episodes have a favourite; a bare episode doesn't")
 	_finished = true
 
 

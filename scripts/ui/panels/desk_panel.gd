@@ -80,7 +80,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		_hand.remove_child(child)
 		child.queue_free()
 	for hand_index in range(episode.hand.size()):
-		var data: Dictionary = Content.CARDS[episode.hand[hand_index]]
+		var data: Dictionary = Content.card(episode.hand[hand_index])
 		var cost := int(data["cost"])
 		var button := Button.new()
 		# Narrow enough for a full hand of eight to fit the desk.

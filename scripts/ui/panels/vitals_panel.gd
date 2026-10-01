@@ -149,6 +149,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	tooltip_text = str(Content.PERKS[contestant.perk]["text"])
 	if contestant.defiance > 0:
 		tooltip_text += "  Defiance %d: from %d, each point is a %d%% chance per room that they act against the show." % [contestant.defiance, Content.DEFIANCE_TO_ACT, roundi(Content.DEFIANCE_ACT_CHANCE * 100.0)]
+	if contestant == episode.favourite:
+		tooltip_text += "  The audience's favourite this episode: their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)]
 	tooltip_text = tooltip_text.strip_edges()
 	var hp := maxi(0, contestant.hp)
 	_bar.max_value = contestant.max_hp
@@ -185,6 +187,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	var status := PackedStringArray()
 	if contestant.protected:
 		status.append("MUST SURVIVE")
+	if contestant == episode.favourite:
+		status.append("♥ AUDIENCE FAVOURITE")
 	if contestant.is_star():
 		status.append("★ STAR")
 	if contestant.running:
@@ -215,7 +219,7 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	clear_preview()
 	if _contestant == null or not _contestant.is_alive():
 		return
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	if selectable:
 		var style := BroadcastTheme.panel_style(12)
 		style.border_color = BroadcastTheme.CYAN

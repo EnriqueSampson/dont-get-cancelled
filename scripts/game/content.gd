@@ -63,6 +63,10 @@ const SPONSOR_SLOTS := 3
 const FAME_BONUS := 0.2
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
+## Every episode the audience picks a favourite. Their hits count this much
+## more, and if they die the episode loses this share of its viewers.
+const FAVOURITE_BONUS := 0.5
+const FAVOURITE_PENALTY := 0.2
 ## A casting call shows this many more candidates than there are places.
 const CASTING_EXTRA := 2
 ## Other showrunners' desks. After each episode the desk with the fewest
@@ -72,6 +76,7 @@ const RIVAL_DESKS := 5
 ## price rises with each reroll in one visit), and settling a star's
 ## defiance. The deck can't be cut below MIN_DECK cards.
 const CUT_PRICE := 20
+const STITCH_PRICE := 40
 const REROLL_PRICE := 10
 const BRIBE_PRICE := 30
 const MIN_DECK := 8
@@ -228,6 +233,82 @@ const PERKS := {
 	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room."},
 	"jumpy": {"name": "Jumpy", "weight": 1, "text": "Panics at 5 HP or less: hits roll lowest or highest only."},
 }
+
+
+## What one card can pass to another when the two are stitched together in
+## the shop: what it leaves on its target, and how it rolls.
+const STITCHABLE := {
+	"chill": "Their next hit deals +%d.",
+	"bleed": "They bleed %d entering each room.",
+	"wet": "They're wet.",
+	"fear": "Terrified this room.",
+	"shock": "Shock: double on the wet.",
+	"spotlight": "Their hits this room count +%d%%.",
+	"extremes": "Rolls only its lowest or highest.",
+}
+## Cards made by stitching, by id. They belong to the season that made them
+## (Season.stitch), and sit here so every lookup can find them.
+static var stitched := {}
+static var _stitch_count := 0
+
+
+## A card's data: one of CARDS, or a stitched card.
+static func card(card_id: String) -> Dictionary:
+	return stitched[card_id] if stitched.has(card_id) else CARDS[card_id]
+
+
+## What `donor` would give `host` if they were stitched, as a list of
+## STITCHABLE keys. Empty if they can't be: the host has to be aimed at
+## contestants and not already stitched, and the donor has to have
+## something the host lacks (or more of it).
+static func grafts(host: Dictionary, donor: Dictionary) -> Array[String]:
+	var keys: Array[String] = []
+	if host.has("stitched") or str(host["target"]) == "none":
+		return keys
+	for key: String in STITCHABLE:
+		if donor.has(key) and (not host.has(key) or key in ["chill", "bleed", "spotlight"]):
+			keys.append(key)
+	return keys
+
+
+## Sews `donor_id`'s effects into a copy of `host_id` and registers the new
+## card. Returns its id, or "" if the two can't be stitched.
+static func stitch(host_id: String, donor_id: String) -> String:
+	var host := card(host_id)
+	var donor := card(donor_id)
+	var keys := grafts(host, donor)
+	if keys.is_empty():
+		return ""
+	var made := host.duplicate()
+	var added := PackedStringArray()
+	for key in keys:
+		match key:
+			"chill", "bleed":
+				made[key] = int(host.get(key, 0)) + int(donor[key])
+				added.append(str(STITCHABLE[key]) % int(donor[key]))
+			"spotlight":
+				made[key] = float(host.get(key, 0.0)) + float(donor[key])
+				added.append(str(STITCHABLE[key]) % roundi(float(donor[key]) * 100.0))
+			_:
+				made[key] = true
+				added.append(str(STITCHABLE[key]))
+	made["name"] = "%s +" % host["name"]
+	made["text"] = "%s %s" % [host["text"], " ".join(added)]
+	# A heavy donor makes the card dearer to play.
+	made["cost"] = int(host["cost"]) + (1 if int(donor["cost"]) >= 2 else 0)
+	made["stitched"] = true
+	made["tier"] = 0
+	_stitch_count += 1
+	var id := "stitch_%d" % _stitch_count
+	stitched[id] = made
+	return id
+
+
+## Puts a saved season's stitched cards back, keeping new ids clear of them.
+static func restore_stitched(saved: Dictionary) -> void:
+	for id: String in saved:
+		stitched[id] = saved[id]
+		_stitch_count = maxi(_stitch_count, int(id.get_slice("_", 1)))
 
 
 ## Ids from `pool` (CARDS, SPONSORS, ROOMS or ENCOUNTERS) a season can use:

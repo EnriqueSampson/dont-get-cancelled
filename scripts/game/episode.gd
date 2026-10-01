@@ -27,6 +27,9 @@ var gasp_bonus := 0.0
 var death_bonus := 0.0
 ## The executive order in force this episode (Content.ORDERS), or "".
 var order := ""
+## The audience's favourite this episode, or null: worth more to hurt, and
+## costly to kill.
+var favourite: Contestant
 ## Encounter ids (Content.ENCOUNTERS), keyed by the room the group is leaving.
 var encounters := {}
 ## Fresh contestants an encounter can bring in.
@@ -65,8 +68,9 @@ var _rng: RandomNumberGenerator
 ## "no_fatigue", "hand" (cards to open with), "airtime" (a change to every
 ## room's airtime, with "airtime_why" to explain it), "bonus_cards" (extra
 ## cards in the opening hand), "friendly_acts" (defiant contestants never
-## act against your hand, airtime or cameras) and "escape_pay" (what an
-## escaped contestant's spectacle is multiplied by).
+## act against your hand, airtime or cameras), "escape_pay" (what an
+## escaped contestant's spectacle is multiplied by) and "favourite"
+## (whether the audience picks one).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -87,6 +91,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		contestant.reset_for_episode()
 	if order_data().has("protect") and not contestants.is_empty():
 		contestants[_rng.randi_range(0, contestants.size() - 1)].protected = true
+	if setup.get("favourite", false) and not contestants.is_empty():
+		favourite = contestants[_rng.randi_range(0, contestants.size() - 1)]
 	draw_pile = deck.duplicate()
 	_shuffle(draw_pile)
 	_draw(int(setup.get("hand", Content.OPENING_HAND)))
@@ -126,7 +132,7 @@ func standing() -> Array[Contestant]:
 
 
 func card(hand_index: int) -> Dictionary:
-	return Content.CARDS[hand[hand_index]] if hand_index >= 0 and hand_index < hand.size() else {}
+	return Content.card(hand[hand_index]) if hand_index >= 0 and hand_index < hand.size() else {}
 
 
 ## The executive order's rules, or {} in an ordinary episode.
@@ -169,7 +175,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 	if not can_play(hand_index, target_index):
 		return events
 	var card_id := hand[hand_index]
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	airtime -= int(data["cost"])
 	hand.remove_at(hand_index)
 	discard_pile.append(card_id)
@@ -221,7 +227,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 ## room, statuses, sponsors and perks; (0, 0) for cards that don't hurt. For
 ## the press-your-luck preview.
 func damage_range(card_id: String, target: Contestant) -> Vector2i:
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	var rolls := _rolls(data, target)
 	if rolls.is_empty():
 		return Vector2i.ZERO
@@ -238,7 +244,7 @@ func damage_range(card_id: String, target: Contestant) -> Vector2i:
 ## a miss, a dodge or a block. Empty for cards that don't hurt. Ignores
 ## Ogre-Shield.
 func hit_outcomes(card_id: String, target: Contestant) -> Array[Dictionary]:
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	var outcomes: Array[Dictionary] = []
 	var rolls := _rolls(data, target)
 	if rolls.is_empty():
@@ -262,7 +268,7 @@ func kill_chance(card_id: String, target: Contestant) -> float:
 	var own := _lethal_chance(card_id, target)
 	if own <= 0.0 or not sponsors.has("ogre") or _ogre_used:
 		return own
-	if str(Content.CARDS[card_id]["target"]) != "all":
+	if str(Content.card(card_id)["target"]) != "all":
 		return 0.0
 	var none_before := 1.0
 	for other in standing():
@@ -281,6 +287,8 @@ func spectacle_weight(target: Contestant) -> float:
 		weight *= 2.0
 	if sponsors.has("agent") and target.is_star():
 		weight *= 1.5
+	if target == favourite:
+		weight *= 1.0 + Content.FAVOURITE_BONUS
 	return weight
 
 
@@ -368,8 +376,14 @@ func results() -> Dictionary:
 	var bonus := 0
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
-	var factor := order_factor()
-	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "order_factor": factor, "total": roundi((total + bonus + bonus_viewers) * factor)}
+	var factor := order_factor() * favourite_factor()
+	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers) * factor)}
+
+
+## The share of the episode's viewers left once the audience has had its
+## say: 1 unless their favourite is dead.
+func favourite_factor() -> float:
+	return 1.0 - Content.FAVOURITE_PENALTY if favourite != null and favourite.hp <= 0 else 1.0
 
 
 ## The share of the episode's viewers an executive order lets you keep: 1
@@ -641,7 +655,7 @@ func _defiant_acts() -> Array[Dictionary]:
 				if not hand.is_empty():
 					var lost: String = hand.pop_at(_rng.randi_range(0, hand.size() - 1))
 					discard_pile.append(lost)
-					events.append({"kind": "sabotage", "who": rebel, "amount": 0, "text": "%s sabotaged your %s" % [rebel.display_name, Content.CARDS[lost]["name"]]})
+					events.append({"kind": "sabotage", "who": rebel, "amount": 0, "text": "%s sabotaged your %s" % [rebel.display_name, Content.card(lost)["name"]]})
 			"shield":
 				var others: Array[Contestant] = alive().filter(func(other: Contestant) -> bool: return other != rebel and not other.shielded)
 				if not others.is_empty():

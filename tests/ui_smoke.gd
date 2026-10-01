@@ -121,8 +121,20 @@ func _run(path: String) -> void:
 	_flow.programme.stage.shout("MUTINY")
 	_flow.call("_refresh")
 	_check(_flow.vitals[2].no_signal, "a covered camera shows no signal")
+	# The flat screen's episode is made to pass and the room's is left to
+	# fail, so one run covers both what follows a pass (the shop, the next
+	# casting call) and what follows a cancellation (the Network, the story).
+	if _scene == "Main":
+		for contestant in episode.alive():
+			contestant.spectacle = 60.0
+			contestant.hp = 1
+	else:
+		for contestant in episode.contestants:
+			contestant.spectacle = 0.0
+		episode.bonus_viewers = 0
 	_flow.call("_on_next_pressed")
 	_check(_flow.overlay.visible, "wrapping the episode shows the ratings")
+	_check((_flow.season.state == Season.State.PLAYING) == (_scene == "Main"), "and the season goes on or ends as the ratings say")
 	if _flow.season.state != Season.State.PLAYING:
 		_check(_flow.profile.seasons_played == 1 and _flow.profile.royalties >= 30, "a finished season is filed with the Network")
 		_flow.overlay.season_over.emit()
@@ -139,6 +151,15 @@ func _run(path: String) -> void:
 		_flow.profile_changed.emit()
 		await process_frame
 	if _flow.season.state == Season.State.PLAYING:
+		_flow.season.budget = 200
+		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
+		_flow.overlay.set("_deck_mode", "stitch")
+		_flow.overlay.call("_on_deck_card", 0)
+		_flow.overlay.call("_on_deck_card", 1)
+		_check(_flow.season.deck.size() == 9 and Content.card(_flow.season.deck[0]).has("stitched"), "the shop stitches two cards together")
+		_flow.overlay.set("_deck_mode", "cut")
+		_flow.overlay.call("_on_deck_card", 8)
+		_check(_flow.season.deck.size() == 8, "and cuts one")
 		_flow.overlay.call("_show_casting")
 		await process_frame
 		_flow.call("_start_episode")

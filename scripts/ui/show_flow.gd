@@ -300,7 +300,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## out: the reel spins, holds its breath if someone could die, and lands.
 func _play(hand_index: int, target: int) -> void:
 	var card_id := episode.hand[hand_index]
-	var data: Dictionary = Content.CARDS[card_id]
+	var data: Dictionary = Content.card(card_id)
 	var hit: Array[Contestant] = []
 	match str(data["target"]):
 		"one":

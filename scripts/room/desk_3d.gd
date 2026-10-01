@@ -86,7 +86,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	var count := episode.hand.size()
 	var step := CARD_SIZE.x + CARD_GAP
 	for hand_index in range(count):
-		var data: Dictionary = Content.CARDS[episode.hand[hand_index]]
+		var data: Dictionary = Content.card(episode.hand[hand_index])
 		var cost := int(data["cost"])
 		var enabled := not locked and episode.playable(hand_index)
 		var card := Node3D.new()

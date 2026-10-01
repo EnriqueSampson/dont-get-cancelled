@@ -124,7 +124,12 @@ Moved ahead of the control room after the first playtest: the loop needed variet
 - **Retuned:** the later targets are steeper (130,000, 220,000 and 340,000) now that fame compounds, and the gasp pays +3% per 1% of kill chance, up from +2%.
 - **Sim, 200 seasons:** cautious renewed in 76, gambler in 52, butcher in 1. The gambler out-earns the cautious bot in episodes 1 and 2 and falls behind from episode 3, because every death now also throws away a contestant's fame.
 
-Not built from the list below: more ways to answer a star (the finale showdown), card mods, events between episodes, and a rival showrunner playing hazards on your group.
+Not built from the list below: more ways to answer a star (the finale showdown), events between episodes, and a rival showrunner playing hazards on your group.
+
+**Added later (October 1, 2026):**
+
+- **Stitching.** The shop will sew two cards from your deck together for $40: the second is destroyed and what it leaves on its target (chill, bleed, wet, terror, shock, a spotlight, lowest-or-highest rolls) goes into the first. A card can be stitched once.
+- **The audience's favourite.** Each episode one contestant is the favourite: their hits count 50% more, and if they die the episode loses 20% of its viewers.
 
 **Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
 
@@ -212,7 +217,6 @@ Still to do: everything that needs ears or real art. The sounds are still synthe
 
 Ideas without a phase yet:
 
-- An audience favourite each episode: hurting them pays more, killing them costs.
 - Sponsor demands: product-placement goals for bonus budget ("no healing this episode").
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
