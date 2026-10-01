@@ -113,6 +113,56 @@ def keyframe_action(obj, action_name, data_path, keys, fps=24):
     return action
 
 
+def pose_action(action_name, keys, rest, fps=24):
+    """One animation across several pivots, as a list of whole poses.
+
+    `keys` is [(seconds, {pivot: {"rot": (x, y, z) in degrees, "loc": (x, y,
+    z)}})]. `rest` is {pivot: location at rest}: every pivot in it is keyed at
+    every time, at its rest location and no rotation unless the pose says
+    otherwise. That way an animation never inherits a bent knee from the one
+    that played before it. Each pivot gets its own action on an NLA track
+    named `action_name`; export with merge_tracks so the tracks that share a
+    name become one animation.
+    """
+    for obj, rest_location in rest.items():
+        obj.animation_data_create()
+        action = bpy.data.actions.new(action_name)
+        action.use_fake_user = True
+        obj.animation_data.action = action
+        for seconds, pose in keys:
+            wanted = pose.get(obj, {})
+            obj.rotation_euler = radians(*wanted.get("rot", (0, 0, 0)))
+            obj.location = wanted.get("loc", rest_location)
+            frame = round(seconds * fps)
+            obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+            obj.keyframe_insert(data_path="location", frame=frame)
+        track = obj.animation_data.nla_tracks.new()
+        track.name = action_name
+        track.strips.new(action_name, 0, action)
+        obj.animation_data.action = None
+        obj.rotation_euler = (0.0, 0.0, 0.0)
+        obj.location = rest_location
+
+
+def merge_by_material():
+    """One mesh per parent and material, keeping the materials. For a model
+    Godot recolours by material name (a contestant's suit, skin and hair)
+    instead of one with its colours baked in."""
+    groups = {}
+    for obj in list(bpy.context.scene.objects):
+        if obj.type == "MESH" and obj.data.materials:
+            groups.setdefault((obj.parent, obj.data.materials[0].name), []).append(obj)
+    for (parent, material_name), parts in groups.items():
+        if len(parts) > 1:
+            bpy.ops.object.select_all(action="DESELECT")
+            for part in parts:
+                part.select_set(True)
+            bpy.context.view_layer.objects.active = parts[0]
+            bpy.ops.object.join()
+        parts[0].name = (parent.name if parent else "Model") + material_name
+        parts[0].data.name = parts[0].name
+
+
 def _vertex_color_material():
     mat = bpy.data.materials.get("VertexColor")
     if mat:
@@ -180,10 +230,16 @@ def death_fall(body):
     body.rotation_euler = radians(0, 0, 0)
 
 
-def export_glb(relative_path):
+def export_glb(relative_path, bake_colors=True, merge_tracks=False):
+    """`bake_colors` False keeps the materials (see merge_by_material).
+    `merge_tracks` exports one animation per NLA track name across all the
+    pivots (for pose_action), instead of one per action."""
     path = os.path.join(MODELS_DIR, relative_path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    optimize_for_game()
+    if bake_colors:
+        optimize_for_game()
+    else:
+        merge_by_material()
     # Reset any pose left by keyframing so the rest pose exports cleanly.
     bpy.context.scene.frame_set(1)
     bpy.ops.export_scene.gltf(
@@ -192,7 +248,11 @@ def export_glb(relative_path):
         export_yup=True,
         export_apply=True,
         export_animations=True,
-        export_animation_mode="ACTIONS",
+        export_animation_mode="NLA_TRACKS" if merge_tracks else "ACTIONS",
+        # A pose held through a whole animation (arms up, knees bent) is a
+        # constant channel, which the exporter would otherwise throw away.
+        export_optimize_animation_size=not merge_tracks,
+        export_optimize_animation_keep_anim_object=merge_tracks,
         export_materials="EXPORT",
     )
     print("EXPORTED", path)

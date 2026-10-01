@@ -309,7 +309,10 @@ Not built: a channel that shouldn't exist, getting up from the desk, and any cho
 
 Still to do: everything that needs ears, and most of the art. The sounds are still synthesised placeholders nobody has listened to and there is no music. The room itself is still primitives and the stage is drawn shapes.
 
-**Next (October 1, 2026):** the developer wants to fill this phase with free assets rather than make everything. `docs/ASSETS.md` is the list: which packs, their licences, what each is for, what nothing free covers, and the order to bring them in. Nothing from it is in the project yet.
+**Next (October 1, 2026):** the developer looked at free asset packs for this phase and decided against them: everything is modelled here, in the Blender pipeline. `docs/ASSETS.md` has the decision, what to model and in what order, and the free sound and music sources (still to be agreed).
+
+- **The contestant is a model now** (`tools/blender/contestant.py`, `scripts/models/contestant_figure.gd`): the drawn figure in 3D, with its suit, bib, haircuts and faces, and ten animations (idle, walk, run, brace, hit, low, brink, death, cheer, still). One 210 KB file serves every contestant. It is not on the stage yet; `tests/ui_shots.gd -- <folder> figures` renders a line-up.
+- **Next:** one 3D room on the programme monitor (the Green Room) with these figures in it, as the feel test this phase has been waiting for.
 
 - 3D rooms, contestants and hazards inside the feeds, through the Blender pipeline. CCTV is forgiving: fixed cameras, low resolution and a low frame rate suit placeholder models and this Mac's GPU.
 - The control room's art pass: the greybox becomes a place, and colleagues become characters you can recognise.

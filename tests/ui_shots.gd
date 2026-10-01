@@ -5,6 +5,9 @@ extends SceneTree
 ## crowded casting call, and every room's backdrop. It never touches the save. It needs a real renderer, so run it
 ## without --headless (a window opens for a moment):
 ##   godot --path . --script res://tests/ui_shots.gd -- <folder>
+## Add "figures" after the folder for the contestant models alone.
+
+const ContestantFigure := preload("res://scripts/models/contestant_figure.gd")
 
 const SIZE := Vector2i(1280, 800)
 const ROOM_SIZE := Vector2(735, 250)
@@ -18,6 +21,10 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := str(args[0]) if args.size() > 0 else "user://shots"
 	DirAccess.make_dir_recursive_absolute(folder)
+	await _figures(folder)
+	if args.size() > 1 and str(args[1]) == "figures":
+		quit()
+		return
 	# The title screen with one save well under way, one new and one empty,
 	# then the pause menu. The saves are in a folder of their own, removed
 	# afterwards.
@@ -150,6 +157,69 @@ func _run() -> void:
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))
 	quit()
+
+
+## The contestant model in every state the stage shows, across the suits,
+## skins and haircuts: two rows, a wide shot and the same from the stage's
+## raised camera.
+func _figures(folder: String) -> void:
+	const STATES: Array = [["idle", 0.6, "calm"], ["walk", 0.0, "calm"], ["brace", 0.0, "scared"], ["hit", 0.09, "scared"], ["low", 1.0, "low"], ["brink", 0.0, "scared"], ["cheer", 0.25, "calm"], ["idle", 0.0, "stare"], ["run", 0.0, "scared"], ["death", 0.62, "out"], ["death", 0.62, "dead"]]
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1800, 460)
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var world := Node3D.new()
+	viewport.add_child(world)
+	var surroundings := WorldEnvironment.new()
+	surroundings.environment = Environment.new()
+	surroundings.environment.background_mode = Environment.BG_COLOR
+	surroundings.environment.background_color = Color("14301f")
+	surroundings.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	surroundings.environment.ambient_light_color = Color(0.75, 0.75, 0.85)
+	surroundings.environment.ambient_light_energy = 0.45
+	world.add_child(surroundings)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-42.0, 24.0, 0.0)
+	key_light.shadow_enabled = true
+	key_light.light_energy = 0.75
+	world.add_child(key_light)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(60.0, 30.0)
+	ground.mesh = plane
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color("1f4a30")
+	ground.material_override = ground_material
+	world.add_child(ground)
+	var camera := Camera3D.new()
+	camera.fov = 20.0
+	camera.position = Vector3(0.0, 1.9, 15.0)
+	camera.rotation_degrees = Vector3(-3.0, 0.0, 0.0)
+	world.add_child(camera)
+	for index in range(STATES.size()):
+		var figure: Node3D = ContestantFigure.new()
+		world.add_child(figure)
+		# The two on the floor need a body's length each.
+		figure.position = Vector3(index * 1.6 - 9.4 + maxf(0.0, index - 9.0) * 1.3, 0.0, 0.0)
+		var look := {"suit": StageView.SUITS[index % StageView.SUITS.size()], "skin": StageView.SKINS[index % StageView.SKINS.size()], "hair": StageView.HAIRS[index % StageView.HAIRS.size()], "style": index % 4}
+		figure.call("dress", look, index % 5 + 1)
+		figure.call("hold", STATES[index][0], STATES[index][1])
+		figure.call("face", STATES[index][2])
+		if STATES[index][2] == "dead":
+			figure.call("wash", 0.65, Color.WHITE, 0.0)
+	await _save_and_keep(viewport, "%s/figures.png" % folder)
+	camera.position = Vector3(-4.2, 3.4, 6.2)
+	camera.rotation_degrees = Vector3(-22.0, -16.0, 0.0)
+	camera.fov = 38.0
+	await _save(viewport, "%s/figures_raised.png" % folder)
+
+
+func _save_and_keep(viewport: SubViewport, path: String) -> void:
+	for frame in range(4):
+		await process_frame
+	viewport.get_texture().get_image().save_png(path)
 
 
 ## Saves what the window is showing, after giving it time to settle.
