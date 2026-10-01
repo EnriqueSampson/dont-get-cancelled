@@ -169,6 +169,7 @@ const NODES := {
 	"exit": {"tree": "resistance", "name": "THE STAFF EXIT", "text": "A contestant who escapes pays three times their spectacle: the audience loves a getaway.", "cost": 5, "requires": ["bandages"], "at": Vector2i(1, 2), "perks": {"escape_pay": 2.0}},
 	"mole": {"tree": "resistance", "name": "A MOLE IN LEGAL", "text": "Breaking an executive order costs half as much.", "cost": 5, "requires": ["calm"], "at": Vector2i(2, 2), "perks": {"order_mercy": 0.5}},
 	"decoy": {"tree": "resistance", "name": "THE DECOY", "text": "When another desk cuts in, the group closes ranks: the hazard never lands on anyone at 3 HP or less.", "cost": 6, "requires": ["solidarity"], "at": Vector2i(0, 3), "perks": {"cut_in_mercy": 1}},
+	"killswitch": {"tree": "resistance", "name": "THE KILL SWITCH", "text": "A switch under your desk that cuts the power to the floor. Once an episode, when a hit is about to kill someone, you can pull the plug: the hit never lands, and the episode loses 15% of its viewers to dead air.", "cost": 6, "requires": ["mole"], "at": Vector2i(2, 3), "perks": {"plugs": 1}},
 	"signal": {"tree": "resistance", "name": "THE PIRATE SIGNAL", "text": "A new format.", "cost": 8, "requires": ["solidarity", "exit", "calm"], "at": Vector2i(1, 3), "format": "lastbroadcast"},
 }
 

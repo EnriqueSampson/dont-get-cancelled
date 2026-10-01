@@ -57,6 +57,10 @@ var calm := 0
 var escape_pay := 1.0
 var order_penalty := 1.0
 var cut_in_mercy := false
+## The kill switch: how many times an episode the plug can be pulled, and
+## how many times it has been this season.
+var plugs := 0
+var plugs_pulled := 0
 ## What the Talent Agency has arranged: what writing someone out pays, what
 ## a bribe costs less, whether each casting call's first candidate arrives
 ## already known, and whether a casting call can be sent back once.
@@ -134,6 +138,7 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 			bonus_cards.append("bandage")
 		order_penalty = 1.0 - profile.perk("order_mercy")
 		cut_in_mercy = profile.perk("cut_in_mercy") > 0.0
+		plugs = int(profile.perk("plugs"))
 		newcomer_hp = int(profile.perk("newcomer_hp"))
 		write_out_pay = int(profile.perk("write_out_pay"))
 		bribe_discount = int(profile.perk("bribe_discount"))
@@ -185,7 +190,7 @@ func to_dict() -> Dictionary:
 		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
-		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "moments": moments, "deck": deck, "sponsors": sponsors,
 		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -213,6 +218,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.total_viewers = int(data["total_viewers"])
 	season.deaths = int(data["deaths"])
 	season.trust = int(data["trust"])
+	season.plugs_pulled = int(data.get("plugs_pulled", 0))
 	season.moments = int(data["moments"])
 	season.backstage_seen.assign(data.get("backstage_seen", []))
 	season.backstage_event = str(data.get("backstage_event", ""))
@@ -370,7 +376,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay}
 	_recast_used = false
 	shop_pending = false
 	head_start = 0
@@ -413,6 +419,7 @@ func end_episode() -> Dictionary:
 			dead += 1
 	deaths += dead
 	trust = maxi(0, trust + episode.trust + (1 if dead == 0 else 0))
+	plugs_pulled += episode.plugs_pulled
 	if sponsors.has("obituary"):
 		earned += 15 * dead
 		budget += 15 * dead

@@ -30,6 +30,8 @@ var endings: Array[String] = []
 var catalogue: Array[Dictionary] = []
 var seasons_played := 0
 var renewals := 0
+## Plugs pulled on lethal hits, all seasons: the System keeps count.
+var plugs_pulled := 0
 ## Today's broadcast: the last date one was finished, the most viewers a
 ## finished one drew that day, and how many days in a row one has been
 ## finished.
@@ -107,6 +109,7 @@ static func load_from(save_path: String) -> Profile:
 	profile.endings.assign(data.get("endings", []))
 	profile.seasons_played = int(data.get("seasons_played", 0))
 	profile.renewals = int(data.get("renewals", 0))
+	profile.plugs_pulled = int(data.get("plugs_pulled", 0))
 	profile.last_seen = int(data.get("last_seen", 0))
 	profile.daily_date = str(data.get("daily_date", ""))
 	profile.daily_best = int(data.get("daily_best", 0))
@@ -133,7 +136,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "plugs_pulled": plugs_pulled, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -336,6 +339,7 @@ func add_season(season: Season) -> Dictionary:
 	royalties += lump
 	trust += season.trust
 	trust_total += season.trust
+	plugs_pulled += season.plugs_pulled
 	if season.state == Season.State.RENEWED and format.has("no_deaths") and not endings.has("rebel"):
 		endings.append("rebel")
 	catalogue.append(entry)

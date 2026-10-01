@@ -126,6 +126,7 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "DEATHS", "lines": [
 				"A death pays the contestant's spectacle once, at x%s, and then they are gone, with everything they would have earned in later episodes. Each death in a season pays %d%% of what the one before it paid." % [VitalsPanel.number(Content.SHOCK_MULTIPLIER), percent.call(Content.SHOCK_FATIGUE)],
+				"The kill switch.  If someone has fitted one under your desk, a fatal roll stops before it airs, once an episode, and asks. Pull the plug and the hit never lands, but the episode loses %d%% of its viewers to dead air." % percent.call(Content.PLUG_DEAD_AIR),
 			]},
 			{"heading": "GETTING CANCELLED", "lines": [
 				"Miss an episode's target and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours.",

@@ -129,6 +129,30 @@ func _run() -> void:
 		await _shoot("%s/%s_encounter.png" % [folder, tag])
 		flow.call("_on_encounter_chosen", 3)
 		for frame in range(80):
+			if flow.encounter.visible and flow.encounter.plug:
+				flow.encounter.plug_decided.emit(false)
+			flow.set("_skip", true)
+			await process_frame
+		# A fatal roll, held on the kill switch, and then the plug pulled.
+		var doomed := episode.contestants[1]
+		doomed.hp = 3
+		doomed.shielded = false
+		doomed.perk = "plain"
+		episode.plugs_left = 1
+		episode.hand.assign(["wrecking", "laser", "pit"])
+		episode.airtime = 3
+		flow.call("_play", 0, 1)
+		for frame in range(120):
+			if flow.encounter.visible:
+				break
+			flow.set("_skip", true)
+			await process_frame
+		await _shoot("%s/%s_kill_switch.png" % [folder, tag])
+		flow.encounter.plug_decided.emit(true)
+		for frame in range(12):
+			await process_frame
+		await _shoot("%s/%s_plug_pulled.png" % [folder, tag])
+		for frame in range(80):
 			flow.set("_skip", true)
 			await process_frame
 		for contestant in episode.alive():

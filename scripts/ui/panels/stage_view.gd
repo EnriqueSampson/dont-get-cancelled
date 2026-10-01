@@ -302,6 +302,8 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, "RUNNING!", BroadcastTheme.MAGENTA)
 		"escaped":
 			_float(slot, "ESCAPED", BroadcastTheme.MAGENTA)
+		"plug":
+			_float(slot, "SPARED", BroadcastTheme.CYAN)
 		"sabotage", "rally", "camera":
 			_float(slot, "DEFIANCE!", BroadcastTheme.MAGENTA)
 

@@ -105,6 +105,9 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
+	flow.plug_pulled.connect(func() -> void:
+		for monitor in _monitors:
+			monitor.glitch(ShowFlow.PLUG_SECONDS))
 	# The Network and the title screen cover everything: no need to draw the
 	# room under them.
 	var cover := func() -> void:

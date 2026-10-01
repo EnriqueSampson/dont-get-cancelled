@@ -15,6 +15,7 @@ godot --headless --path . --script res://tests/ui_fuzz.gd -- 40 7 # random play 
 godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the menus, every tree, both game screens mid-episode, the shop and every room to PNGs (needs a renderer: no --headless; never touches the save). Look at these after changing anything on screen
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool
+godot --headless --path . --script res://tests/balance_sim.gd -- 200 plug   # the same, with the resistance's kill switch in every season
 godot --headless --path . --import                             # after adding a class_name script
 tools/export.sh                                                # release zips for Windows, macOS and Linux in builds/ (see docs/RELEASING.md)
 ```

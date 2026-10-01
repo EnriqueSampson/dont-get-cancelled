@@ -9,7 +9,7 @@ extends RefCounted
 ## A beat is shown once, on the Network screen, the first time its "when"
 ## holds: "seasons" (seasons played), "trust" (all the trust ever earned)
 ## and "renewals" are minimums;
-## "owns" is a Network node; "ending" is an ending reached. "grants" hands
+## "plugs" (plugs ever pulled) is a minimum too; "owns" is a Network node; "ending" is an ending reached. "grants" hands
 ## over a node for free. Beats are checked in order.
 
 const BEATS: Array[Dictionary] = [
@@ -18,6 +18,7 @@ const BEATS: Array[Dictionary] = [
 	{"id": "wendell", "when": {"trust": 3}, "from": "WENDELL, DESK 02", "title": "THE OTHER LEDGER", "text": "You sent some of them home alive. That gets noticed down the hall, by them and by me.\n\nThere's a second ledger in this building, kept in favours, not royalties. They call it trust. It buys things the Network doesn't sell. Look for the other tab.\n\nBurn this.", "grants": "contact"},
 	{"id": "camera", "when": {"renewals": 1}, "from": "THE SYSTEM", "title": "A SMALL TOKEN", "text": "Renewed! The network is delighted, and so am I, to the extent that I am anything.\n\nAs a reward I have installed a camera above your desk. It is for morale.\n\nMine."},
 	{"id": "hijack", "when": {"owns": "whisper"}, "from": "A VOICE ON CHANNEL 13", "title": "THIS LINE IS OURS", "text": "For a few seconds a night, this line is ours. The System thinks it's interference.\n\nKeep us breathing and we will make it worth your while. Kill us and we will remember that too.\n\nWatch the third room."},
+	{"id": "plug", "when": {"plugs": 1}, "from": "THE SYSTEM", "title": "TECHNICAL DIFFICULTIES", "text": "Desk 03 lost power for eleven seconds last night. Facilities found nothing wrong with the wiring. Facilities found a switch under your desk that is not on their plans.\n\nI have logged it as a power cut. I log a great many things.\n\nThe audience saw eleven seconds of a test card. They did not enjoy it. Neither did I."},
 	{"id": "suspicion", "when": {"trust": 12}, "from": "THE SYSTEM", "title": "AN ANOMALY IN YOUR METRICS", "text": "Your contestants like you. I ran the numbers twice.\n\nLiking is not a metric we sell. Correct it."},
 	{"id": "signal", "when": {"owns": "signal"}, "from": "WENDELL, DESK 02", "title": "IT'S BUILT", "text": "One season where nobody dies on your watch, start to finish, and I can hold the doors.\n\nIt's on your list now: The Last Broadcast. It pays nothing. That's rather the point.\n\nDon't tell Dana."},
 	{"id": "loyal", "when": {"owns": "head"}, "from": "THE TOP FLOOR", "title": "HEAD OF PROGRAMMING", "ending": "loyal", "text": "They give you the corner office and a wall of monitors with no faces on it, only graphs. The System reports to you now. It is very polite about it.\n\nDown the hall, somebody new has just sat down at Desk 03. You send them a note: \"They're inventory.\"\n\nYou almost believe it.\n\nThe Network continues. So can you."},
@@ -92,6 +93,8 @@ static func colleague_line(who: String, profile: Profile) -> String:
 		return ""
 	if profile.owns("signal"):
 		return "\"When you're ready. I'll hold the doors.\""
+	if profile.owns("killswitch"):
+		return "\"It's under the desk, left of your knee. Don't look down when you use it.\""
 	if profile.owns(Network.RESISTANCE_ROOT):
 		return "\"Don't look at me. Look at your monitors.\""
 	return "\"Thirty-one years. Don't ask.\"" if profile.seasons_played > 0 else "\"Mind the third room.\""
@@ -116,7 +119,7 @@ static func system_line(profile: Profile, rng: RandomNumberGenerator) -> String:
 
 
 static func _due(when: Dictionary, profile: Profile) -> bool:
-	if profile.seasons_played < int(when.get("seasons", 0)) or profile.trust_total < int(when.get("trust", 0)) or profile.renewals < int(when.get("renewals", 0)):
+	if profile.seasons_played < int(when.get("seasons", 0)) or profile.trust_total < int(when.get("trust", 0)) or profile.renewals < int(when.get("renewals", 0)) or profile.plugs_pulled < int(when.get("plugs", 0)):
 		return false
 	if when.has("owns") and not profile.owns(str(when["owns"])):
 		return false

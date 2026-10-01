@@ -7,12 +7,22 @@
 Every phase below has a first version, and none of phases 4 to 7 has been played by the developer yet. The next step is a playtest, not more features. What it should answer, in order:
 
 1. **Is the wall readable now?** A contestant's monitor can carry a perk, defiance, a multiplier, a favourite mark, a cut-in warning and four statuses. Press H for the handbook if something isn't clear, and note what sent you there.
-2. **Does risk tempt you yet?** Phase 1's answer was "mostly no". Since then: gasps pay more, a cut-in forces a roll you didn't choose, the showdown offers a gamble, and the chaos and defiance cards pay for danger.
+2. **Does risk tempt you yet?** Phase 1's answer was "mostly no". Since then: gasps pay more, a cut-in forces a roll you didn't choose, the showdown offers a gamble, the chaos and defiance cards pay for danger, and the kill switch (below) is a safety net you pay for after the roll.
 3. **Is defiance fun or a tax?** Runners, mutinies, sponsor segments and the showdown are all new since the last playtest.
 4. **Do you want another season after a cancellation?** The Network tree, the reruns and today's broadcast are there to make the answer yes.
 5. **Is there too much between episodes?** Ratings, shop, a backstage event (before episodes 2 and 4) and a casting call are four pages.
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
+
+## The kill switch (October 1, 2026)
+
+Phase 6 still lacked a choice inside an episode that defies the network outright. This is it.
+
+- **A node on the resistance tree,** The Kill Switch (6 trust, after A Mole in Legal): a switch under your desk that cuts the power to the floor. That makes 10 nodes on the resistance tree and 96 in all.
+- **Once an episode, a fatal roll stops and asks.** When a hit from your own card, another desk's cut-in or a corridor is about to kill someone, the reel stops on LETHAL before the death airs, and you choose. *Let it air:* they die and the shock pays, as before. *Pull the plug:* the hit never lands (they keep the HP they had, and it earns nothing), nobody saw anyone die (the group's grief is taken back), the contestants give 1 trust, and the episode loses 15% of its viewers to dead air. Bleeding out on the way into a room can't be stopped. A hit on everyone can only save the first to die.
+- **On screen:** the desk says "Kill switch armed" under the airtime while it is. In the room every monitor drops to static when the plug is pulled. The ratings show the dead air as a line of its own, the handbook has a line on it, and the System writes to you the first time it happens ("TECHNICAL DIFFICULTIES"). Wendell has a new line once you own it.
+- **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
+- `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
 ## Deeper upgrades and a visual tidy-up (October 1, 2026)
 
@@ -288,7 +298,9 @@ Not built: the desk itself growing (more monitors, a better seat). The tree's un
 - **Two endings.** Loyal: buy Head of Programming, the node at the foot of the Network tree. Rebel: buy the Pirate Signal, then finish The Last Broadcast, a season that ends the moment anyone dies. Play carries on after either.
 - **The System** greets a season with a line that follows your record, and the shop's receipts carry notes from the contestants as trust grows.
 
-Not built: a channel that shouldn't exist, getting up from the desk, and any choice inside an episode that defies the network outright.
+- **The kill switch** (added later, see above): once an episode, the plug can be pulled on a fatal roll before it airs.
+
+Not built: a channel that shouldn't exist, and getting up from the desk.
 
 - The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
 - **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.

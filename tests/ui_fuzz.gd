@@ -103,6 +103,13 @@ func _fingerprint() -> String:
 
 ## One thing a player could do next, picked at random.
 func _step() -> void:
+	# A fatal roll waiting on the kill switch holds the screen busy until
+	# it is answered.
+	if _flow.encounter.visible and _flow.encounter.plug:
+		var pull := _rng.randf() < 0.5
+		_note("pulled the plug" if pull else "let it air")
+		_flow.encounter.plug_decided.emit(pull)
+		return
 	if _flow.get("_busy"):
 		_flow.set("_skip", true)
 		return

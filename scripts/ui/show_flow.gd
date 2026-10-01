@@ -14,6 +14,8 @@ signal room_entered
 signal profile_changed
 ## The contestants have taken the System's line for a moment.
 signal hijacked
+## The showrunner has pulled the plug: every feed drops for a moment.
+signal plug_pulled
 
 const SLOT_COUNT := 5
 const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
@@ -37,6 +39,8 @@ const STAGGER_SECONDS := 0.14
 const GASP_SECONDS := 0.45
 ## How long another desk's cut-in is announced before its reel spins.
 const CUT_IN_SECONDS := 1.1
+## How long the feed stays down after the plug is pulled.
+const PLUG_SECONDS := 1.2
 
 ## What carries over between seasons: royalties, the Network, the reruns.
 var profile: Profile
@@ -126,6 +130,10 @@ func start() -> void:
 ## title screen" comes back to. Whatever was on screen is put away.
 func _open_title() -> void:
 	_save_where_we_are()
+	# A lethal roll waiting on the kill switch airs: leaving mid-episode
+	# replays the episode anyway.
+	if encounter.visible and encounter.plug:
+		encounter.plug_decided.emit(false)
 	_skip = true
 	_selected_card = -1
 	for panel: Control in [overlay, encounter, network, story, handbook]:
@@ -325,6 +333,7 @@ func _on_encounter_chosen(option: int) -> void:
 	_skip = false
 	_style = "slash"
 	_refresh_desk()
+	events = await _offer_plug(events)
 	programme.stage.recast(episode)
 	await _land(events, label)
 	await _wait(1.0)
@@ -386,7 +395,8 @@ func _cut_in() -> void:
 		await _wait(HUSH_SECONDS)
 	slots.clear()
 	programme.stage.brace(slots)
-	await _land(episode.resolve_cut_in(), "DESK %s" % desk)
+	var events := await _offer_plug(episode.resolve_cut_in())
+	await _land(events, "DESK %s" % desk)
 	_busy = false
 	_refresh()
 
@@ -496,9 +506,40 @@ func _play(hand_index: int, target: int) -> void:
 			await _wait(HUSH_SECONDS)
 	slots.clear()
 	programme.stage.brace(slots)
+	events = await _offer_plug(events)
 	await _land(events, str(data["name"]).to_upper())
 	_busy = false
 	_refresh()
+
+
+## A hit is about to kill someone and the kill switch is in reach: the roll
+## stops on the lethal number and the player decides whether it airs.
+## Returns the events to show: as they were, or with the death taken out.
+func _offer_plug(events: Array[Dictionary]) -> Array[Dictionary]:
+	var victim := episode.plug_victim()
+	if victim == null:
+		return events
+	var slots: Array[int] = [episode.contestants.find(victim)]
+	programme.land("LETHAL", "%s IS ABOUT TO DIE ON AIR" % victim.display_name.to_upper(), BroadcastTheme.DANGER)
+	programme.stage.brace(slots)
+	system.say(SystemVoice.line("lethal", [victim.display_name], _rng))
+	sound.play("gasp")
+	encounter.show_plug(episode, victim)
+	var pull: bool = await encounter.plug_decided
+	encounter.visible = false
+	slots.clear()
+	programme.stage.brace(slots)
+	# The click that answered also asked to skip what was playing.
+	_skip = false
+	if not pull:
+		episode.let_it_air()
+		return events
+	var cut := episode.pull_plug(events)
+	plug_pulled.emit()
+	programme.land("PLEASE STAND BY", "TECHNICAL DIFFICULTIES", BroadcastTheme.MUTED)
+	sound.play("miss")
+	await _wait(PLUG_SECONDS)
+	return cut
 
 
 ## Shows a play's events in order: the result on the programme monitor, then
@@ -552,6 +593,9 @@ func _headline(events: Array[Dictionary], card_name: String) -> Dictionary:
 			"blocked":
 				other = "BLOCKED"
 				card_name = str(event["text"]).to_upper()
+			"plug":
+				other = "PLUG PULLED"
+				card_name = "%s IS SPARED  ·  DEAD AIR" % who.display_name.to_upper()
 	if hits == 1:
 		var detail := "%s DIED ON AIR" % first.display_name.to_upper() if deaths > 0 else "%s  ·  %d HP LEFT" % [first.display_name.to_upper(), first.hp]
 		return {"text": "-%d" % damage, "detail": detail, "color": BroadcastTheme.DANGER if deaths > 0 or first.hp > 1 else BroadcastTheme.GOLD}
@@ -690,6 +734,10 @@ func _show_event(event: Dictionary) -> void:
 			_offer_line(4, "escaped", [who.display_name])
 		"cutin":
 			_notices.append(str(event["text"]))
+		"plug":
+			_flash(slot, "OFF AIR", BroadcastTheme.MUTED)
+			_notices.append(str(event["text"]))
+			_offer_line(5, "plug", [who.display_name])
 		"unrest":
 			_notices.append(str(event["text"]))
 			_offer_line(1, "unrest")

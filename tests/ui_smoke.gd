@@ -160,6 +160,33 @@ func _run(path: String) -> void:
 			died = true
 	_check(finished and gasped and died, "a roll that could kill plays out both ways: a gasp and a death")
 
+	# With the kill switch, a fatal roll stops and asks, once an episode.
+	for pull: bool in [true, false]:
+		target.hp = 3
+		target.shielded = false
+		episode.plugs_left = 1
+		episode.hand.assign(["wrecking"])
+		episode.airtime = 3
+		_flow.call("_play", 0, 0)
+		for frame in range(SETTLE_FRAMES):
+			if _flow.encounter.visible:
+				break
+			_flow.set("_skip", true)
+			await process_frame
+		_check(_flow.encounter.visible and _flow.encounter.plug and episode.plug_victim() == target and _flow.get("_busy"), "a fatal roll stops on the kill switch")
+		_flow.encounter.plug_decided.emit(pull)
+		for frame in range(SETTLE_FRAMES):
+			if not _flow.get("_busy"):
+				break
+			_flow.set("_skip", true)
+			await process_frame
+		if pull:
+			_check(target.is_alive() and target.hp == 3 and episode.plugs_pulled == 1 and not _flow.encounter.visible and detail.text.contains("SPARED"), "pulling the plug spares them, and the screen says so")
+		else:
+			_check(not target.is_alive() and episode.plugs_left == 1 and detail.text.contains("DIED ON AIR"), "letting it air plays the death out")
+	episode.plugs_left = 0
+	episode.plugs_pulled = 0
+
 	target.hp = 12
 	for contestant in episode.contestants:
 		contestant.hp = maxi(contestant.hp, 12)
