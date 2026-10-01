@@ -10,7 +10,7 @@ extends RefCounted
 
 const GROUP_SIZE := 5
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [40000, 70000, 130000, 220000, 340000]
+const EPISODE_TARGETS: Array[int] = [40000, 75000, 140000, 240000, 380000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
@@ -65,8 +65,8 @@ const FAME_BONUS := 0.2
 const SHOCK_FATIGUE := 0.8
 ## Every episode the audience picks a favourite. Their hits count this much
 ## more, and if they die the episode loses this share of its viewers.
-const FAVOURITE_BONUS := 0.5
-const FAVOURITE_PENALTY := 0.2
+const FAVOURITE_BONUS := 0.3
+const FAVOURITE_PENALTY := 0.25
 ## A casting call shows this many more candidates than there are places.
 const CASTING_EXTRA := 2
 ## Other showrunners' desks. After each episode the desk with the fewest

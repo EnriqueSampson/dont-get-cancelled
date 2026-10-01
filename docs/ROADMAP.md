@@ -129,7 +129,7 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 **Added later (October 1, 2026):**
 
 - **Stitching.** The shop will sew two cards from your deck together for $40: the second is destroyed and what it leaves on its target (chill, bleed, wet, terror, shock, a spotlight, lowest-or-highest rolls) goes into the first. A card can be stitched once.
-- **The audience's favourite.** Each episode one contestant is the favourite: their hits count 50% more, and if they die the episode loses 20% of its viewers.
+- **The audience's favourite.** Each episode one contestant is the favourite: their hits count 30% more, and if they die the episode loses 25% of its viewers. The targets went up a little with it (75,000, 140,000, 240,000 and 380,000 from episode 2).
 
 **Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
 
@@ -165,7 +165,7 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 - **Formats:** Celebrity Season, Shoestring Season and Blood Sport.
 - **The room:** S turns to a shelf behind the chair, with a set playing your reruns and a tape for each season in the catalogue.
 - **The save** is one JSON file (`user://profile.json`). A season in progress is saved as each episode starts, so closing the game costs the episode you were in and no more. The Network offers to resume it, or to abandon it (it is then filed as cancelled).
-- **A new showrunner's game is the gentlest.** With only the starting pool, the cautious bot is renewed in 98 of 200 seasons and the gambler in 89; with everything unlocked it is 85 and 67. Unlocks add variety and danger, not power alone.
+- **A new showrunner's game is the gentlest.** With only the starting pool, the cautious bot is renewed in 118 of 200 seasons and the gambler in 85; with everything unlocked it is 86 and 47. Unlocks add variety and danger, not power alone.
 
 Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
 
