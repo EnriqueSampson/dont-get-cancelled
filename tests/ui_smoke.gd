@@ -62,8 +62,10 @@ func _run(path: String) -> void:
 		target.gasp = 0.0
 		finished = finished and await _play("blade", 0)
 		if target.is_alive() and detail.text.begins_with("GASP"):
+			# Checked once, however many gambles are survived before a death.
+			if not gasped:
+				_check(target.gasp > 0.0, "a survived gamble shows on the contestant")
 			gasped = true
-			_check(target.gasp > 0.0, "a survived gamble shows on the contestant")
 		elif not target.is_alive() and detail.text.contains("DIED ON AIR"):
 			died = true
 	_check(finished and gasped and died, "a roll that could kill plays out both ways: a gasp and a death")

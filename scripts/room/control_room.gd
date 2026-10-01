@@ -41,6 +41,11 @@ const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
 const SILHOUETTE := Color("0d0c12")
 const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
+const SHOWRUNNERS := {
+	"generic": preload("res://assets/models/showrunners/generic.glb"),
+	"wendell": preload("res://assets/models/showrunners/wendell.glb"),
+	"dana": preload("res://assets/models/showrunners/dana.glb"),
+}
 
 var flow: ShowFlow
 
@@ -228,14 +233,14 @@ func _set_monitors_live(live: bool) -> void:
 func _speech(x: float, facing: float) -> Label3D:
 	var label := Label3D.new()
 	label.font_size = 40
-	label.pixel_size = 0.0016
+	label.pixel_size = 0.0013
 	label.outline_size = 8
 	label.shaded = false
 	label.modulate = BroadcastTheme.TEXT
 	label.width = 520.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# Out on the open floor beside their chair, clear of the row of heads.
-	label.position = Vector3(x, 1.75, 0.9)
+	# Under their desk's sign, over their head.
+	label.position = Vector3(x, 1.94, 0.35)
 	label.rotation.y = facing
 	add_child(label)
 	return label
@@ -504,32 +509,23 @@ func _build_rival(x: float, tint: Color, seed_value: float, desk: int) -> Dictio
 	_box(Vector3(2.0, 0.05, 1.0), Vector3(x, 0.715, -0.95), FURNITURE)
 	_box(Vector3(2.0, 0.7, 0.05), Vector3(x, 0.35, -0.47), FURNITURE)
 	_box(Vector3(0.5, 0.95, 0.08), Vector3(x, 0.75, 0.22), SILHOUETTE)
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.17
-	body_mesh.height = 0.8
-	var body := MeshInstance3D.new()
-	body.mesh = body_mesh
-	# Two of them you know: Wendell (Desk 02) in his cardigan, hunched over
+	_box(Vector3(0.46, 0.06, 0.46), Vector3(x, 0.46, 0.1), SILHOUETTE)
+	# The person: modelled in Blender (tools/blender/showrunner.py). Two of
+	# them you know: Wendell (Desk 02) in his cardigan, hunched over
 	# thirty-one years of this, and Dana (Desk 05), upright, sharp haircut.
 	var wendell := desk == 2
 	var dana := desk == 5
-	body.material_override = _matte(Color("4d6247") if wendell else (Color("6a2750") if dana else SILHOUETTE))
-	body.position = Vector3(x, 0.98, -0.02)
-	if wendell:
-		body.rotation.x = -0.3
-	add_child(body)
-	var parts: Array[Node3D] = [body]
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.11
-	head_mesh.height = 0.22
-	var head := MeshInstance3D.new()
-	head.mesh = head_mesh
-	head.material_override = _matte(Color("c9a58a") if wendell else (Color("dbb393") if dana else SILHOUETTE))
-	head.position = Vector3(x, 1.44, -0.2) if wendell else Vector3(x, 1.5, -0.05)
-	add_child(head)
-	parts.append(head)
-	if dana:
-		parts.append(_box(Vector3(0.25, 0.14, 0.25), Vector3(x, 1.57, -0.03), Color("20121a")))
+	var person := ActorModel.instantiate(SHOWRUNNERS["wendell" if wendell else ("dana" if dana else "generic")])
+	person.position = Vector3(x, 0.0, 0.1)
+	# The models face +Z; everyone here faces their wall.
+	person.rotation.y = PI
+	add_child(person)
+	ActorModel.play(person, &"idle", true)
+	var player := ActorModel.animation_player(person)
+	if player != null:
+		# Out of step with each other, so the hall doesn't sway in unison.
+		player.seek(seed_value * 1.3, true)
+	var parts: Array[Node3D] = [person]
 	# The back of their monitor wall, so the feeds don't float.
 	_box(Vector3(2.0, 1.12, 0.05), Vector3(x, 1.42, WALL_Z - 0.04), Color("0b0a10"))
 	# A sign over the desk, turned to face yours.

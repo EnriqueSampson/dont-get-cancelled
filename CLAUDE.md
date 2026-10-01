@@ -44,7 +44,7 @@ After adding a `class_name` script while the editor is open, restart the editor 
 - There are two screens. `scripts/room/control_room.gd` (`scenes/ControlRoom.tscn`, the main scene) is the 3D control room: `monitor.gd` puts a panel on a wall monitor through a SubViewport, `desk_3d.gd` is the hand as cue cards (same interface as the 2D `DeskPanel`), and the pointer is a ray the room works out itself. `scripts/ui/main.gd` (`scenes/Main.tscn`) is the flat screen. A change to a panel shows up in both.
 - `scripts/ui/panels/stage_view.gd` is the picture of the room and the contestants, drawn with `_draw()` from primitives: no art assets. It only shows what `ShowFlow` tells it (`react`, `sync`, `enter_room`). A new room needs a palette and a backdrop there.
 - `scripts/ui/sound_board.gd` synthesises placeholder sounds at start-up; there are no audio files.
-- `scripts/models/actor_model.gd` and `tools/blender/` are the 3D model pipeline (unused so far: the room is built from primitives in code).
+- `scripts/models/actor_model.gd` and `tools/blender/` are the 3D model pipeline. So far it makes the showrunners at the other desks (`tools/blender/showrunner.py` to `assets/models/showrunners/`); the rest of the room is primitives built in code.
 - `scripts/ui/broadcast/` holds the broadcast look (theme, studio backdrop, LIVE badge, System lower third). It's copied from the tower defense project at `~/tower-defense-roguelike`, so changes here don't flow back.
 
 ## Tone and content rules
