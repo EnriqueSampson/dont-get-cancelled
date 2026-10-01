@@ -350,7 +350,7 @@ const PERKS := {
 	"plain": {"name": "", "weight": 6, "text": ""},
 	"tough": {"name": "Tough", "weight": 2, "text": "Takes 1 less damage per hit."},
 	"fragile": {"name": "Fragile", "weight": 2, "text": "Takes 1 more damage per hit."},
-	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits. The crowd loves a near miss: a dodge still earns half the hit's spectacle."},
+	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits. A dodge still earns half the hit's spectacle, and their gasps pay for the whole danger: the dodge makes them safer, not duller."},
 	"dramatic": {"name": "Dramatic", "weight": 2, "text": "Their spectacle counts 50% more."},
 	"pleader": {"name": "Pleader", "weight": 1, "text": "Begs at 5 HP or less: their hits count double."},
 	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room."},

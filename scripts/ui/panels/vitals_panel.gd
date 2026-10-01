@@ -302,7 +302,7 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	elif risk >= 0.999:
 		_set_preview("%s  ·  WILL DIE" % takes, BroadcastTheme.DANGER)
 	elif risk > 0.0:
-		var gasp := "SURVIVE FOR GASP +%d%%" % roundi(risk * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS THIS EPISODE"
+		var gasp := "SURVIVE FOR GASP +%d%%" % roundi(episode.gasp_chance(card_id, _contestant) * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS THIS EPISODE"
 		_set_preview("%s  ·  %d%% KILL CHANCE\n%s" % [takes, roundi(risk * 100.0), gasp], BroadcastTheme.DANGER.lightened(0.2))
 	elif damage.y >= _contestant.hp:
 		_set_preview("%s  ·  INSURED, LEFT AT 1 OR MORE" % takes, BroadcastTheme.GOLD)

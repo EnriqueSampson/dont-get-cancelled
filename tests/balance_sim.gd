@@ -154,7 +154,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 			if damage >= contestant.hp and risk == 0.0:
 				damage = contestant.hp - 1
 			var hp := contestant.hp - damage
-			var gasp := contestant.gasp + (risk * episode.gasp_rate() if hp > 0 else 0.0)
+			var gasp := contestant.gasp + (episode.gasp_chance(card_id, contestant) * episode.gasp_rate() if hp > 0 else 0.0)
 			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors) - now)
 			if hp <= 0:
 				# A death also throws away what they'd have earned later, as a

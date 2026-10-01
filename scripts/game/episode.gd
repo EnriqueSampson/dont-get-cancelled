@@ -221,7 +221,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 	# The odds are taken before anything lands, so the gasp matches the preview.
 	var risks: Array[float] = []
 	for target in targets:
-		risks.append(kill_chance(card_id, target))
+		risks.append(gasp_chance(card_id, target))
 	if data.has("room_bonus"):
 		room_bonus += float(data["room_bonus"])
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: +%d%% spectacle this room" % [data["name"], roundi(float(data["room_bonus"]) * 100.0)]})
@@ -327,6 +327,15 @@ func kill_chance(card_id: String, target: Contestant) -> float:
 			break
 		none_before *= 1.0 - _lethal_chance(card_id, other)
 	return own * (1.0 - none_before)
+
+
+## What a gasp is paid on: the chance the hit had of killing `target` once
+## it was on its way. That is kill_chance(), except for a Lucky contestant:
+## the crowd gasps at the hit, not at the odds of a dodge, so being Lucky
+## makes them safer without making their gasps smaller.
+func gasp_chance(card_id: String, target: Contestant) -> float:
+	var chance := kill_chance(card_id, target)
+	return chance / (1.0 - Content.LUCKY_DODGE_CHANCE) if target.perk == "lucky" else chance
 
 
 ## Spectacle `target` earns per point of damage right now.
@@ -459,7 +468,7 @@ func resolve_cut_in() -> Array[Dictionary]:
 	_cut_in_target = null
 	var card_id := str(cut_in["card"])
 	var data: Dictionary = Content.card(card_id)
-	var risk := kill_chance(card_id, target)
+	var risk := gasp_chance(card_id, target)
 	events.append({"kind": "cutin", "who": target, "amount": int(cut_in["desk"]), "text": "Desk %02d cuts in: %s on %s" % [int(cut_in["desk"]), data["name"], target.display_name]})
 	var rolls := _rolls(data, target)
 	events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))

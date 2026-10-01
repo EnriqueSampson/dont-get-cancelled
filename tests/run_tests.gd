@@ -1190,6 +1190,21 @@ func _test_segments_and_luck() -> void:
 			if dodges == 1:
 				_check(lucky.hp == 20 and is_equal_approx(lucky.spectacle, 2.0 * Content.LUCKY_DODGE_SPECTACLE), "a Lucky dodge costs no health and still earns half the hit's spectacle")
 	_check(dodges > 5 and dodges < 30, "a Lucky contestant dodges about a quarter of hits")
+	var dodged_death := false
+	var took_it := false
+	for seed_value in range(1, 200):
+		var brave := _contestant("lucky", 2)
+		var plain := _contestant("plain", 2)
+		var episode := _episode([brave, plain], ["pit"], [], [], seed_value)
+		if seed_value == 1:
+			_check(is_equal_approx(episode.kill_chance("pit", brave), 0.75) and is_equal_approx(episode.gasp_chance("pit", brave), 1.0) and is_equal_approx(episode.gasp_chance("pit", plain), episode.kill_chance("pit", plain)), "a Lucky contestant is less likely to die, and their gasp is still paid on the whole danger")
+		var events := _play(episode, "pit", 0)
+		if brave.is_alive() and not dodged_death:
+			dodged_death = true
+			_check(str(events[0]["kind"]) == "dodge" and events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "gasp" and int(event["amount"]) == 100) and is_equal_approx(brave.gasp, Content.GASP_PER_KILL_CHANCE), "dodging a hit that would have killed them pays the gasp in full")
+		elif not brave.is_alive():
+			took_it = true
+	_check(dodged_death and took_it, "and they can still die")
 	_finished = true
 
 
