@@ -118,7 +118,10 @@ func _step() -> void:
 		_note("pause")
 		_flow.call("_pause")
 		_flow.menu.call("_resume")
-	if _flow.story.visible:
+	if _flow.story.visible and _flow.story.transmission:
+		_note("channel 13")
+		_flow.story.put_away()
+	elif _flow.story.visible:
 		_note("story")
 		_flow.story.visible = false
 		_flow.story.closed.emit()
@@ -149,6 +152,8 @@ func _on_network() -> void:
 			_say("buying %s" % node_id)
 			_flow.network.call("_buy", node_id)
 			_note("bought a node")
+	if Story.channel_open(profile) and _rng.randf() < 0.15 and _flow.open_channel():
+		return
 	if not profile.season_in_progress.is_empty():
 		_note("resume")
 		_flow.network.resume_season.emit()

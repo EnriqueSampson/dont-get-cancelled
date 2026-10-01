@@ -100,6 +100,7 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
+	flow.channel_tuned.connect(func(on: bool, title: String) -> void: _corner.tune(on, title))
 	flow.plug_pulled.connect(func() -> void:
 		for monitor in _monitors:
 			monitor.glitch(ShowFlow.PLUG_SECONDS))
@@ -165,13 +166,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var button := event as InputEventMouseButton
 	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
-		_press(button.position)
+		if _view == BEHIND:
+			_press_corner(button.position)
+		else:
+			_press(button.position)
 
 
 # --- The pointer ----------------------------------------------------------------------
 
 func _can_play() -> bool:
-	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible and not flow.handbook.visible and not flow.menu.visible
+	return _view == 0 and not _covered()
+
+
+## Whether anything is up over the room: a page, a question, a note or a menu.
+func _covered() -> bool:
+	return flow.overlay.visible or flow.encounter.visible or flow.network.visible or flow.story.visible or flow.handbook.visible or flow.menu.visible
 
 
 func _point(at: Vector2) -> void:
@@ -248,6 +257,16 @@ func _press(at: Vector2) -> void:
 		var slot := stage.slot_at(pixel - stage.get_global_rect().position)
 		if slot >= 0:
 			stage.picked.emit(slot)
+
+
+## Turned round to your corner: clicking the rerun set changes the channel.
+## Before Channel 13 exists there is nothing between channels but snow.
+func _press_corner(at: Vector2) -> void:
+	if _covered():
+		return
+	var ray := _ray(at)
+	if _corner.set_hit(ray[0], ray[1]) and not flow.open_channel():
+		_corner.tune(false, "")
 
 
 ## The world-space ray under a point on screen, as [origin, direction].

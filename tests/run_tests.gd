@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1718,6 +1718,60 @@ func _test_room_props() -> void:
 	profile.ranks["idle1"] = 3
 	var props := profile.props()
 	_check(props.size() == 2 and props.has("sets") and int(props["late"]) == 3, "the room gets what the owned nodes put there, a ranked node once per rank")
+	_finished = true
+
+
+func _test_channel_13() -> void:
+	var profile := Profile.new()
+	_check(not Story.channel_open(profile) and Story.next_transmission(profile).is_empty(), "a new showrunner's set has no Channel 13")
+	profile.bought.append("contact")
+	profile.seasons_played = 2
+	var beats := PackedStringArray()
+	for step in range(6):
+		var beat := Story.next_beat(profile)
+		if beat.is_empty():
+			break
+		beats.append(str(beat["id"]))
+		Story.settle(beat, profile)
+	_check(beats.has("channel") and Story.channel_open(profile), "once Wendell is in touch, the green room says where to look")
+	var first := Story.next_transmission(profile)
+	Story.watch(first, profile)
+	Story.watch(first, profile)
+	_check(str(first["id"]) == "ratecard" and profile.watched == ["ratecard"] and profile.trust == Story.TRANSMISSION_TRUST and profile.trust_total == Story.TRANSMISSION_TRUST, "the first transmission is there at once, and watching it earns a little trust, once")
+	_check(Story.next_transmission(profile).is_empty(), "the rest wait until they trust you more")
+	profile.trust_total = 6
+	var second := Story.next_transmission(profile)
+	Story.watch(second, profile)
+	profile.seasons_played = 4
+	_check(str(second["id"]) == "hundred" and str(Story.next_transmission(profile)["id"]) == "form" and Story.channel_progress(profile) == Vector2i(2, Story.CHANNEL.size()), "they come in order, one leading to the next")
+	var sound := true
+	var ids := {}
+	for item in Story.CHANNEL:
+		var when: Dictionary = item["when"]
+		sound = sound and not ids.has(item["id"]) and not str(item["text"]).is_empty()
+		sound = sound and (not when.has("owns") or Network.NODES.has(when["owns"])) and (not when.has("watched") or ids.has(when["watched"]))
+		ids[item["id"]] = true
+	_check(sound, "every transmission has its own id and words, and waits only on real nodes and earlier transmissions")
+	var season := Season.new(17, profile)
+	season.begin_episode()
+	var leaving := season.group[0]
+	var runner := season.group[1]
+	season.write_out(leaving)
+	runner.escaped = true
+	season.end_episode()
+	var saved := Season.from_dict(season.to_dict(), profile)
+	_check(season.spared == [leaving.display_name, runner.display_name] and saved.spared == season.spared, "the season remembers who it sent home alive, and keeps them when saved")
+	season.state = Season.State.CANCELLED
+	profile.spared.assign(["someone earlier"])
+	profile.add_season(season)
+	_check(profile.spared == [runner.display_name, leaving.display_name, "someone earlier"], "and they go on the ledger, newest first")
+	var folder := "user://test_channel_%d" % (randi() % 1000000)
+	profile.path = Profile.slot_path(folder, 1)
+	profile.save()
+	var loaded := Profile.load_from(profile.path)
+	_check(loaded.watched == profile.watched and loaded.spared == profile.spared, "what you've watched and who you've spared are saved")
+	DirAccess.remove_absolute(profile.path)
+	DirAccess.remove_absolute(folder)
 	_finished = true
 
 

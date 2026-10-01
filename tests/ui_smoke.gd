@@ -329,6 +329,37 @@ func _run(path: String) -> void:
 			_flow.profile_changed.emit()
 			await process_frame
 			_check((corner.get("_things") as Node3D).get_child_count() > bare + 40 and not (corner.get("_hands") as Array).is_empty(), "the corner fills up as the trees do")
+			# Channel 13: turn round and click the set.
+			_flow.network.visible = false
+			_flow.story.visible = false
+			_flow.profile.seen.append("channel")
+			var camera: Camera3D = screen.get("_camera")
+			camera.rotation.y = PI
+			screen.set("_view", 2)
+			var rerun_set: Monitor = corner.get("_rerun_set")
+			screen.call("_press_corner", camera.unproject_position(rerun_set.global_position))
+			var tuned := (corner.get("_reruns") as RerunPanel).get("_thirteen") as bool
+			_check(_flow.story.visible and _flow.story.transmission and tuned and _flow.profile.watched.size() == 1, "clicking the set in your corner tunes it to Channel 13")
+			_flow.story.put_away()
+			_check(not ((corner.get("_reruns") as RerunPanel).get("_thirteen") as bool), "and putting it away turns it back to the reruns")
+			for item in Story.CHANNEL:
+				if not _flow.profile.watched.has(str(item["id"])):
+					_flow.profile.watched.append(str(item["id"]))
+			screen.call("_press_corner", camera.unproject_position(rerun_set.global_position))
+			_check(_flow.story.visible and _flow.story.transmission and (_flow.story.get("_title") as Label).text == "STILL BREATHING", "with nothing new, the channel shows who you sent home alive")
+			_flow.story.put_away()
+			camera.rotation.y = 0.0
+			screen.set("_view", 0)
+		else:
+			_flow.story.visible = false
+			_flow.profile.seen.append("channel")
+			_flow.network.refresh()
+			var button: Button = _flow.network.get("_channel")
+			_check(button.visible, "the flat screen offers Channel 13 on the Network")
+			button.pressed.emit()
+			_check(_flow.story.visible and _flow.story.transmission, "and it opens there")
+			_flow.story.put_away()
+			_check(not _flow.story.visible or not _flow.story.transmission, "and closes")
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])

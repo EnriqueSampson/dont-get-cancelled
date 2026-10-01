@@ -14,6 +14,17 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Channel 13 (October 1, 2026)
+
+Phase 6's "a channel that shouldn't exist". Its question is "do you want to know what the System is hiding?", so this is the first place the game starts answering it.
+
+- **The set in your corner gets one channel too many.** After Wendell has been in touch (his note hands over the resistance tree) and two seasons have aired, a note from the green room says where to look: turn round (S) and click the rerun set. It changes to Channel 13 through a burst of static, keeps a little snow on it, and the footer under the reruns says the channel is there from then on. On the flat screen, which has no corner, the Network shows a CHANNEL 13 button instead.
+- **Transmissions.** The contestants leave eight, one at a time and in order, as you earn them: the first is there at once, and the rest wait on trust, seasons played, an earlier transmission, the Pirate Signal or an ending. Each opens as a note ("TRANSMISSION 3 OF 8") and pays 1 trust the first time it's watched. **The story they tell is a first draft and is yours to rewrite** (it is all data in `Story.CHANNEL`): there are always exactly a hundred contestants, some cast four times and told each time it's their first; nobody applied; Wendell has never met a viewer in thirty-one years; ask the System for one viewer's name and it changes the subject; the door that isn't on the plan goes outside. That points at the System's numbers being made up, and gives the rebel ending's "Viewers: all of them" a second meaning. The loyal and rebel endings each get a transmission of their own afterwards.
+- **Still breathing.** With nothing new to show, the channel lists the people you sent home alive (written out, or let go when they ran), newest first, up to 40. Seasons record them, and they're saved with the profile.
+- The handbook says nothing about the channel, like the rest of the resistance: the green room's note is the only pointer.
+- A fix on the way: a burst of static on a monitor used to clear any static the set was holding, so a contestant's covered camera came back clear whenever the whole wall flickered (the plug being pulled, for one). Static now settles back to what the set is holding.
+- `tests/ui_shots.gd` shoots a transmission over the corner and the set left on Channel 13.
+
 ## Your desk grows (October 1, 2026)
 
 The last part of phase 5 that wasn't built: unlocks you can see in the room. The wall view has no space to spare (the monitors and a hand of eight cards fill it), so the growth goes where there is room: the sets themselves, and the corner behind the chair.
@@ -330,8 +341,9 @@ Not built: a better seat. The tree's unlocks are otherwise content, numbers and 
 - **The System** greets a season with a line that follows your record, and the shop's receipts carry notes from the contestants as trust grows.
 
 - **The kill switch** (added later, see above): once an episode, the plug can be pulled on a fatal roll before it airs.
+- **Channel 13** (added later, see above): the set in your corner gets a channel that shouldn't exist, where the contestants tell you what the System is hiding.
 
-Not built: a channel that shouldn't exist, and getting up from the desk.
+Not built: getting up from the desk, which now waits on walking around the room (see the parking lot).
 
 - The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
 - **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.
@@ -363,6 +375,7 @@ Ideas without a phase yet:
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
 - Trading with colleagues: a card, a contestant, a favour.
+- Standing up and walking around the control room, as in Inscryption. The seat you've upgraded becomes something you can see, and the room can hold game-changing items and puzzles. Phase 6's "getting up from the desk" would start here.
 
 ## Open questions
 

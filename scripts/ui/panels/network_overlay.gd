@@ -17,6 +17,11 @@ signal abandon_season
 signal menu_requested
 ## A node, or its next rank, has just been bought.
 signal bought(node_id: String)
+## The player wants Channel 13 (only offered where there is no set in a
+## corner to tune: the flat screen sets offer_channel).
+signal channel_requested
+
+var offer_channel := false
 
 const NODE_SIZE := Vector2(144, 54)
 const COLUMN_STEP := 152.0
@@ -49,6 +54,7 @@ var _news: Label
 var _tree: Control
 var _info: Label
 var _catalogue: Label
+var _channel: Button
 var _formats: HBoxContainer
 var _start: Button
 var _daily: Button
@@ -118,11 +124,22 @@ func _init() -> void:
 	bottom.add_theme_constant_override("separation", 18)
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(bottom)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
+	bottom.add_child(left)
 	_catalogue = Label.new()
-	_catalogue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_catalogue.add_theme_font_size_override("font_size", 14)
 	_catalogue.add_theme_color_override("font_color", BroadcastTheme.MUTED)
-	bottom.add_child(_catalogue)
+	left.add_child(_catalogue)
+	_channel = Button.new()
+	_channel.text = "CHANNEL 13 ▶"
+	_channel.add_theme_font_size_override("font_size", 14)
+	_channel.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25))
+	_channel.focus_mode = Control.FOCUS_NONE
+	_channel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_channel.pressed.connect(func() -> void: channel_requested.emit())
+	left.add_child(_channel)
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 600
 	right.alignment = BoxContainer.ALIGNMENT_END
@@ -212,6 +229,7 @@ func refresh() -> void:
 
 func _refresh() -> void:
 	var underground := _profile.owns(Network.RESISTANCE_ROOT)
+	_channel.visible = offer_channel and Story.channel_open(_profile)
 	_royalties.text = "ROYALTIES  %d%s" % [_profile.royalties, "     TRUST  %d" % _profile.trust if underground else ""]
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)

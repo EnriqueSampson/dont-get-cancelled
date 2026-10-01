@@ -61,6 +61,9 @@ var cut_in_mercy := false
 ## how many times it has been this season.
 var plugs := 0
 var plugs_pulled := 0
+## The people this season sent home alive: written out, or let go when they
+## ran. They go on Channel 13's ledger when the season is filed.
+var spared: Array[String] = []
 ## What the Talent Agency has arranged: what writing someone out pays, what
 ## a bribe costs less, whether each casting call's first candidate arrives
 ## already known, and whether a casting call can be sent back once.
@@ -190,7 +193,7 @@ func to_dict() -> Dictionary:
 		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
-		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors,
 		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -219,6 +222,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.deaths = int(data["deaths"])
 	season.trust = int(data["trust"])
 	season.plugs_pulled = int(data.get("plugs_pulled", 0))
+	season.spared.assign(data.get("spared", []))
 	season.moments = int(data["moments"])
 	season.backstage_seen.assign(data.get("backstage_seen", []))
 	season.backstage_event = str(data.get("backstage_event", ""))
@@ -324,6 +328,7 @@ func write_out(contestant: Contestant) -> bool:
 	if state != State.PLAYING or not group.has(contestant) or not contestant.is_alive():
 		return false
 	group.erase(contestant)
+	spared.append(contestant.display_name)
 	trust += 2 if contestant.is_star() else 1
 	budget += write_out_pay
 	return true
@@ -408,6 +413,8 @@ func end_episode() -> Dictionary:
 	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
 	for contestant in group:
+		if contestant.escaped:
+			spared.append(contestant.display_name)
 		if contestant.is_alive():
 			if contestant.hp == 1:
 				moments += 1

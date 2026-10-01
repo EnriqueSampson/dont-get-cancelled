@@ -37,6 +37,8 @@ var _lamp: StandardMaterial3D
 var _casing: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _knobs: Array[MeshInstance3D] = []
+## The static the set holds when no burst is playing (set_static()).
+var _held_static := 0.0
 ## A strip of tape holding a worn set's corner together, once there is one.
 var _tape: MeshInstance3D
 
@@ -125,12 +127,14 @@ func set_scanlines(strength: float, spacing: float) -> void:
 
 ## Holds the picture at `amount` static (0 to 1): a camera with no signal.
 func set_static(amount: float) -> void:
+	_held_static = amount
 	_glass.set_shader_parameter("noise", amount)
 
 
-## A burst of static that clears over `seconds`, like a channel change.
+## A burst of static that clears over `seconds`, like a channel change,
+## back to whatever static the set is holding.
 func glitch(seconds: float) -> void:
-	create_tween().tween_method(func(amount: float) -> void: _glass.set_shader_parameter("noise", amount), 1.0, 0.0, seconds)
+	create_tween().tween_method(func(amount: float) -> void: _glass.set_shader_parameter("noise", maxf(amount, _held_static)), 1.0, 0.0, seconds)
 
 
 ## How well kept the set is: "worn" (a new showrunner's: a casing that

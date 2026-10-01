@@ -73,6 +73,19 @@ func _process(_delta: float) -> void:
 	_hands[1].rotation.z = -TAU * minutes / 60.0
 
 
+## Whether a pointer ray lands on the set that plays the reruns.
+func set_hit(origin: Vector3, direction: Vector3) -> bool:
+	return _rerun_set.hit(origin, direction) >= 0.0
+
+
+## Turns the set to Channel 13 (showing `title`) or back to the reruns,
+## through a burst of static. Channel 13 keeps a little snow on it.
+func tune(on: bool, title: String) -> void:
+	_rerun_set.glitch(0.5)
+	_reruns.tune(on, title)
+	_rerun_set.set_static(0.12 if on else 0.0)
+
+
 ## Lines the corner up with `profile`: the reruns, the tapes, what the trees
 ## have put here, a trophy per renewal and the System's camera.
 func show_profile(profile: Profile) -> void:

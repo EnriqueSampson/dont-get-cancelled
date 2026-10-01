@@ -183,6 +183,14 @@ func _run() -> void:
 			flow.profile.renewals = 3
 			flow.profile.seen.append("camera")
 			await _shoot_corner(screen, flow, "%s/controlroom_corner_full.png" % folder)
+			# Channel 13: a transmission over the corner, then the set left on it.
+			flow.profile.seen.append("channel")
+			var camera: Camera3D = screen.get("_camera")
+			camera.rotation.y = PI
+			flow.open_channel()
+			await _shoot("%s/controlroom_channel13.png" % folder)
+			flow.story.visible = false
+			await _shoot("%s/controlroom_corner_13.png" % folder)
 		screen.free()
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))

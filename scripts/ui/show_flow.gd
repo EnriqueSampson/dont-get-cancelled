@@ -16,6 +16,9 @@ signal profile_changed
 signal hijacked
 ## The showrunner has pulled the plug: every feed drops for a moment.
 signal plug_pulled
+## Channel 13 has come on (true) or gone off (false). `title` is what it is
+## showing.
+signal channel_tuned(on: bool, title: String)
 
 const SLOT_COUNT := 5
 const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
@@ -109,6 +112,8 @@ func start() -> void:
 	network.resume_season.connect(_resume_season)
 	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
+	story.transmission_closed.connect(_on_channel_closed)
+	network.channel_requested.connect(open_channel)
 	network.menu_requested.connect(_pause)
 	# What a node puts in the room turns up as soon as it is bought.
 	network.bought.connect(func(_node_id: String) -> void: profile_changed.emit())
@@ -136,6 +141,8 @@ func _open_title() -> void:
 	# replays the episode anyway.
 	if encounter.visible and encounter.plug:
 		encounter.plug_decided.emit(false)
+	if story.visible and story.transmission:
+		story.put_away()
 	_skip = true
 	_selected_card = -1
 	for panel: Control in [overlay, encounter, network, story, handbook]:
@@ -205,10 +212,42 @@ func _show_next_beat() -> void:
 
 
 func _on_beat_closed() -> void:
+	if _beat.is_empty():
+		return
 	Story.settle(_beat, profile)
 	network.refresh()
 	profile_changed.emit()
 	_show_next_beat()
+
+
+## Tunes to Channel 13: the next transmission the contestants have left,
+## or with nothing new, the ledger of the people you sent home alive.
+## Returns whether there is a Channel 13 to tune to yet.
+func open_channel() -> bool:
+	if profile == null or not Story.channel_open(profile) or story.visible:
+		return false
+	var item := Story.next_transmission(profile)
+	var title := "STILL BREATHING"
+	if item.is_empty():
+		story.show_ledger(profile)
+	else:
+		Story.watch(item, profile)
+		var found := Story.channel_progress(profile)
+		story.show_transmission(item, found.x, found.y)
+		title = str(item["title"])
+		profile_changed.emit()
+	sound.play("gasp", 1.6)
+	channel_tuned.emit(true, title)
+	return true
+
+
+## Channel 13 is put away. On the Network, whatever it changed (trust, and
+## the story beats that go by it) shows at once.
+func _on_channel_closed() -> void:
+	channel_tuned.emit(false, "")
+	if network.visible:
+		network.refresh()
+		_show_next_beat()
 
 
 ## A season opens on its first casting call; the episode starts once the
