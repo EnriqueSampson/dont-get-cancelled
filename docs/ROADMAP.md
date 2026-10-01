@@ -2,6 +2,18 @@
 
 **Updated:** October 1, 2026
 
+## State of the build (October 1, 2026)
+
+Every phase below has a first version, and none of phases 4 to 7 has been played by the developer yet. The next step is a playtest, not more features. What it should answer, in order:
+
+1. **Is the wall readable now?** A contestant's monitor can carry a perk, defiance, a multiplier, a favourite mark, a cut-in warning and four statuses. Press H for the handbook if something isn't clear, and note what sent you there.
+2. **Does risk tempt you yet?** Phase 1's answer was "mostly no". Since then: gasps pay more, a cut-in forces a roll you didn't choose, the showdown offers a gamble, and the chaos and defiance cards pay for danger.
+3. **Is defiance fun or a tax?** Sit-ins, runners, mutinies and the showdown are all new since the last playtest.
+4. **Do you want another season after a cancellation?** The Network tree, the reruns and today's broadcast are there to make the answer yes.
+5. **Is there too much between episodes?** Ratings, shop, a backstage event (before episodes 2 and 4) and a casting call are four pages.
+
+Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
+
 ## Where we are
 
 The prototype answered its question: the developer played it and the core loop is fun. So the core verb stays (pick a card, pick a target, watch the roll) and the work from here deepens it instead of replacing it.
