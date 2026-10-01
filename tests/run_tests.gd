@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1494,6 +1494,48 @@ func _test_trees() -> void:
 	_check(mercy.cut_in_targets() == ([strong] as Array[Contestant]) and mercy.cut_in_risk().is_empty(), "with the decoy, a cut-in passes over anyone at 3 HP or less")
 	mercy.next_room()
 	_check(weak.hp == 3 and strong.hp < 20, "and lands on someone who can take it")
+	_finished = true
+
+
+func _test_save_slots() -> void:
+	var folder := "user://test_saves_%d" % (randi() % 1000000)
+	var legacy := "%s/old_profile.json" % folder
+	_check(Profile.slot_path(folder, 2) == folder + "/slot_2.json" and Profile.slot_summary(folder, 1).is_empty() and Profile.slot_summary("", 1).is_empty(), "an empty slot has nothing to say")
+	var profile := Profile.load_from(Profile.slot_path(folder, 2))
+	profile.royalties = 77
+	profile.seasons_played = 3
+	profile.renewals = 1
+	profile.bought.append("budget1")
+	var season := Season.new(81, profile)
+	season.begin_episode()
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 4
+	season.end_episode()
+	_check(season.shop_pending and not season.backstage_event.is_empty(), "after an episode the shop is waiting, and something has come up backstage")
+	profile.season_in_progress = JSON.parse_string(JSON.stringify(season.to_dict()))
+	profile.save()
+	var summary := Profile.slot_summary(folder, 2)
+	_check(int(summary["seasons"]) == 3 and int(summary["renewals"]) == 1 and int(summary["royalties"]) == 77 and int(summary["nodes"]) == 2 and int(summary["nodes_total"]) == Network.NODES.size() and str(summary["in_progress"]) == "Season 4, episode 2" and int(summary["played_at"]) > 0, "saving to a slot makes its folder, and the slot says what is in it")
+	var loaded := Profile.load_from(Profile.slot_path(folder, 2))
+	var resumed := Season.from_dict(loaded.season_in_progress, loaded)
+	_check(resumed.shop_pending and resumed.backstage_event == season.backstage_event and resumed.budget == season.budget, "a season saved in the shop comes back in the shop, with its backstage event")
+	resumed.begin_episode()
+	_check(not resumed.shop_pending, "and the shop is behind it once the next episode starts")
+	_check(Profile.slot_summary(folder, 1).is_empty() and Profile.slot_summary(folder, 3).is_empty(), "the other slots are still empty")
+	var old := Profile.load_from(legacy)
+	old.royalties = 12
+	old.save()
+	_check(Profile.adopt_legacy(legacy, folder) and int(Profile.slot_summary(folder, 1)["royalties"]) == 12 and not FileAccess.file_exists(legacy) and FileAccess.file_exists(legacy + ".before-slots"), "a save from before there were slots becomes slot 1, and the old file is kept")
+	old.royalties = 99
+	old.save()
+	_check(not Profile.adopt_legacy(legacy, folder) and int(Profile.slot_summary(folder, 1)["royalties"]) == 12, "and it never overwrites a slot that is in use")
+	Profile.delete_slot(folder, 2)
+	_check(Profile.slot_summary(folder, 2).is_empty() and not Profile.slot_summary(folder, 1).is_empty(), "deleting a slot empties that slot only")
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute("%s/%s" % [folder, file])
+	DirAccess.remove_absolute(folder)
+	_check(not DirAccess.dir_exists_absolute(folder), "(the test cleans up after itself)")
 	_finished = true
 
 

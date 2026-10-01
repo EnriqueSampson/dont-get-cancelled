@@ -105,11 +105,15 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
-	# The Network screen covers everything: no need to draw the room under it.
-	flow.network.visibility_changed.connect(func() -> void:
-		get_viewport().disable_3d = flow.network.visible
+	# The Network and the title screen cover everything: no need to draw the
+	# room under them.
+	var cover := func() -> void:
+		var covered := flow.network.visible or (flow.menu.visible and flow.menu.title)
+		get_viewport().disable_3d = covered
 		for monitor in _monitors:
-			monitor.set_live(not flow.network.visible and _view == 0))
+			monitor.set_live(not covered and _view == 0)
+	flow.network.visibility_changed.connect(cover)
+	flow.menu.visibility_changed.connect(cover)
 	_built = true
 	flow.start()
 
@@ -142,8 +146,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
-		# The handbook is open over everything: the room keeps still.
-		if flow.handbook.visible:
+		# The handbook or a menu is open over everything: the room keeps still.
+		if flow.handbook.visible or flow.menu.visible:
 			return
 		match key.keycode:
 			KEY_A, KEY_LEFT:
@@ -169,7 +173,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- The pointer ----------------------------------------------------------------------
 
 func _can_play() -> bool:
-	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible and not flow.handbook.visible
+	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible and not flow.handbook.visible and not flow.menu.visible
 
 
 func _point(at: Vector2) -> void:
@@ -626,7 +630,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
-	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nH  handbook    F3  frame rate"
+	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nH  handbook    Esc  menu    F3  frame rate"
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
@@ -661,6 +665,8 @@ func _build_hud() -> void:
 	root.add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	root.add_child(flow.story)
+	flow.menu = ShowFlow.MenuOverlay.new()
+	root.add_child(flow.menu)
 	flow.handbook = HandbookOverlay.new()
 	root.add_child(flow.handbook)
 

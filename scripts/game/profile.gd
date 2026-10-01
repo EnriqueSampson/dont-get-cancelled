@@ -4,6 +4,11 @@ extends RefCounted
 ## What carries over between seasons: royalties, the Network nodes bought,
 ## and the back catalogue of finished seasons. Saved as JSON at `path`; with
 ## no path it lives in memory only (tests, and a first look at the game).
+##
+## A player has SLOTS save slots, one profile file each, in one folder: see
+## slot_path(), slot_summary(), delete_slot() and adopt_legacy().
+
+const SLOTS := 3
 
 var path := ""
 var royalties := 0
@@ -34,6 +39,51 @@ var season_in_progress := {}
 var last_seen := 0
 ## The fraction of a royalty left over from the last collection.
 var _carry := 0.0
+
+
+## Where save slot `slot` (1 to SLOTS) lives in `folder`.
+static func slot_path(folder: String, slot: int) -> String:
+	return "%s/slot_%d.json" % [folder, slot]
+
+
+## What is in a save slot, for the title screen: {} if the slot is empty,
+## else {seasons, renewals, royalties, nodes (owned), nodes_total,
+## in_progress (what season is under way, in words, or ""), endings,
+## played_at (when it was last saved, Unix seconds)}.
+static func slot_summary(folder: String, slot: int) -> Dictionary:
+	var file := slot_path(folder, slot)
+	if folder.is_empty() or not FileAccess.file_exists(file):
+		return {}
+	var profile := load_from(file)
+	var under_way := ""
+	if not profile.season_in_progress.is_empty():
+		var daily := not str(profile.season_in_progress.get("daily", "")).is_empty()
+		under_way = "%s, episode %d" % ["Today's broadcast" if daily else "Season %d" % (profile.seasons_played + 1), int(profile.season_in_progress.get("episode_index", 0)) + 1]
+	return {
+		"seasons": profile.seasons_played, "renewals": profile.renewals, "royalties": profile.royalties,
+		"nodes": profile.bought.size(), "nodes_total": Network.NODES.size(), "in_progress": under_way,
+		"endings": profile.endings.duplicate(), "played_at": int(FileAccess.get_modified_time(file)),
+	}
+
+
+## Empties a save slot for good.
+static func delete_slot(folder: String, slot: int) -> void:
+	var file := slot_path(folder, slot)
+	if not folder.is_empty() and FileAccess.file_exists(file):
+		DirAccess.remove_absolute(file)
+
+
+## Before there were slots there was one save, at `legacy_path`. If it is
+## still there and slot 1 is empty, it becomes slot 1, and the old file is
+## kept beside it with ".before-slots" on its name. Returns whether it moved.
+static func adopt_legacy(legacy_path: String, folder: String) -> bool:
+	if folder.is_empty() or legacy_path.is_empty() or not FileAccess.file_exists(legacy_path) or FileAccess.file_exists(slot_path(folder, 1)):
+		return false
+	DirAccess.make_dir_recursive_absolute(folder)
+	if DirAccess.copy_absolute(legacy_path, slot_path(folder, 1)) != OK:
+		return false
+	DirAccess.rename_absolute(legacy_path, legacy_path + ".before-slots")
+	return true
 
 
 ## Loads the profile at `path`, or starts a new one there if there is none
@@ -71,6 +121,7 @@ static func load_from(save_path: String) -> Profile:
 func save() -> void:
 	if path.is_empty():
 		return
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)

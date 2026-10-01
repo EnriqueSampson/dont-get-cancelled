@@ -22,14 +22,84 @@ func _initialize() -> void:
 func _run_all() -> void:
 	for path in SCENES:
 		await _run(path)
+	for path in SCENES:
+		await _run_menu(path)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
+
+
+## The title screen, the save slots and the pause menu, on real files in a
+## folder of their own that is removed afterwards.
+func _run_menu(path: String) -> void:
+	_scene = path.get_file().get_basename()
+	var folder := "user://test_menu_%d" % (randi() % 1000000)
+	ShowFlow.save_dir = folder
+	ShowFlow.legacy_save = ""
+	ShowFlow.GameSettings.path = ""
+	ShowFlow.GameSettings.last_slot = 0
+	var scene: PackedScene = load(path)
+	var screen := scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	_flow = screen.get("flow")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	_check(_flow.menu.visible and _flow.menu.title and not _flow.network.visible and _flow.profile == null, "with save slots, the game opens on the title screen")
+	_flow.call("_unhandled_input", escape)
+	_check(_flow.menu.visible and _flow.menu.title, "Esc doesn't close the title screen")
+	_flow.menu.slot_chosen.emit(2)
+	_check(not _flow.menu.visible and _flow.network.visible and _flow.profile.path == Profile.slot_path(folder, 2) and ShowFlow.GameSettings.last_slot == 2, "picking an empty slot starts a new game there, on its Network")
+	_flow.call("_unhandled_input", escape)
+	_check(_flow.menu.visible and not _flow.menu.title and str(_flow.menu.get("_pause_warning")).is_empty(), "Esc on the Network opens the pause menu, with nothing to warn about")
+	_flow.call("_unhandled_input", escape)
+	_check(not _flow.menu.visible, "and Esc again closes it")
+	_flow.network.start_season.emit("standard")
+	_flow.call("_start_episode")
+	_flow.call("_unhandled_input", escape)
+	_check(_flow.menu.visible and not str(_flow.menu.get("_pause_warning")).is_empty(), "mid-episode the pause menu says what leaving costs")
+	_flow.menu.title_requested.emit()
+	await process_frame
+	var summary := Profile.slot_summary(folder, 2)
+	_check(_flow.menu.visible and _flow.menu.title and not summary.is_empty() and str(summary["in_progress"]) == "Season 1, episode 1" and not _flow.overlay.visible, "going to the title screen saves, and the slot says a season is under way")
+	_flow.menu.slot_chosen.emit(2)
+	_flow.network.resume_season.emit()
+	_check(_flow.overlay.visible and _flow.season != null and _flow.season.episode_index == 0, "continuing picks the season up at its casting call")
+	# Play the episode out, then leave from its shop: it comes back to the shop.
+	_flow.call("_start_episode")
+	for contestant in _flow.episode.alive():
+		contestant.spectacle = 60.0
+		contestant.hp = 1
+	while not _flow.episode.is_last_room():
+		_flow.episode.next_room()
+	_flow.call("_wrap_episode")
+	_flow.season.budget = 123
+	_flow.call("_unhandled_input", escape)
+	_check(_flow.menu.visible and str(_flow.menu.get("_pause_warning")).is_empty(), "in the shop there is nothing to lose by leaving")
+	_flow.menu.title_requested.emit()
+	_flow.menu.slot_chosen.emit(2)
+	_flow.network.resume_season.emit()
+	await process_frame
+	_check(_flow.overlay.visible and _flow.season.episode_index == 1 and _flow.season.shop_pending and _flow.season.budget == 123 and is_instance_valid(_flow.overlay.get("_shop")), "a game left in the shop comes back to the shop, with its budget")
+	_flow.call("_open_title")
+	_flow.menu.set("_deleting", 2)
+	_flow.menu.call("_build_title")
+	await process_frame
+	_check(_flow.menu.visible and _flow.menu.title, "the title screen can ask before deleting a save")
+	screen.free()
+	await process_frame
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute("%s/%s" % [folder, file])
+	DirAccess.remove_absolute(folder)
+	_check(not DirAccess.dir_exists_absolute(folder), "(the test's saves are removed)")
+	ShowFlow.save_dir = ""
 
 
 func _run(path: String) -> void:
 	_scene = path.get_file().get_basename()
 	# Keep the test's profile in memory: never touch a real save.
-	ShowFlow.save_path = ""
+	ShowFlow.save_dir = ""
+	ShowFlow.GameSettings.path = ""
 	var scene: PackedScene = load(path)
 	var screen := scene.instantiate()
 	# Input can reach a screen before it has built itself (the editor's

@@ -13,6 +13,8 @@ signal start_daily
 ## to give it up (it is then filed as cancelled).
 signal resume_season
 signal abandon_season
+## The player wants the pause menu: the way to the title screen and out.
+signal menu_requested
 
 const NODE_SIZE := Vector2(144, 54)
 const COLUMN_STEP := 152.0
@@ -72,6 +74,13 @@ func _init() -> void:
 	_royalties = Label.new()
 	BroadcastTheme.headline(_royalties, 30, BroadcastTheme.SAFE)
 	header.add_child(_royalties)
+	var menu := Button.new()
+	menu.text = "MENU  (ESC)"
+	menu.add_theme_font_size_override("font_size", 13)
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	menu.pressed.connect(func() -> void: menu_requested.emit())
+	header.add_child(menu)
 	_news = Label.new()
 	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_news.add_theme_color_override("font_color", BroadcastTheme.TEXT)

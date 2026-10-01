@@ -117,17 +117,7 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_note("Desk %02d came last and has been cancelled. You are %s of %d." % [int(results["cancelled_desk"]), _ordinal(int(results["rank"])), season.desks_running()], BroadcastTheme.MUTED)
 	if season.state == Season.State.PLAYING:
 		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
-		_shop = VBoxContainer.new()
-		_shop.add_theme_constant_override("separation", 6)
-		_box.add_child(_shop)
-		_roll_offers()
-		_build_shop()
-		if not note.is_empty():
-			_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
-		if season.backstage_event.is_empty():
-			_button("TO THE CASTING CALL ▶", _show_casting)
-		else:
-			_button("BACKSTAGE ▶", _show_backstage)
+		_add_shop(note)
 	else:
 		var stars := PackedStringArray()
 		for contestant in season.group:
@@ -153,6 +143,40 @@ func show_casting(season: Season) -> void:
 	_season = season
 	_show_casting()
 	visible = true
+
+
+## Opens wherever a season picked up between episodes had got to: the shop
+## if it hadn't been left yet, then whatever has come up backstage, then
+## the casting call. `note` is anything written on the shop's receipt.
+func show_between(season: Season, note := "") -> void:
+	_season = season
+	_stitch_host = -1
+	_stitch_donor = -1
+	if season.shop_pending:
+		_clear()
+		_heading("BACK IN THE SHOP", 40, BroadcastTheme.CYAN)
+		_note("Episode %d is in the can. Episode %d is next: %s viewers to beat." % [season.episode_index, season.episode_index + 1, LiveBadge.format_count(season.target())], BroadcastTheme.MUTED)
+		_add_shop(note)
+	elif not season.backstage_event.is_empty():
+		_show_backstage()
+	else:
+		_show_casting()
+	visible = true
+
+
+## The shop and the way on from it, at the foot of whatever page is open.
+func _add_shop(note: String) -> void:
+	_shop = VBoxContainer.new()
+	_shop.add_theme_constant_override("separation", 6)
+	_box.add_child(_shop)
+	_roll_offers()
+	_build_shop()
+	if not note.is_empty():
+		_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
+	if _season.backstage_event.is_empty():
+		_button("TO THE CASTING CALL ▶", _show_casting)
+	else:
+		_button("BACKSTAGE ▶", _show_backstage)
 
 
 # --- The shop ----------------------------------------------------------------------
@@ -352,6 +376,7 @@ func _confirm_stitch() -> void:
 ## The page between the shop and the casting call, when something has come
 ## up backstage: what it is, and the choices.
 func _show_backstage() -> void:
+	_season.shop_pending = false
 	_clear()
 	var story := _season.backstage_story()
 	_note("BACKSTAGE  ·  BEFORE EPISODE %d  ·  BUDGET $%d" % [_season.episode_index + 1, _season.budget], BroadcastTheme.MUTED)
@@ -389,6 +414,7 @@ func _on_backstage(option: int) -> void:
 
 ## The second page: who comes back, and who joins.
 func _show_casting() -> void:
+	_season.shop_pending = false
 	_clear()
 	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.CYAN)
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())

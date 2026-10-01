@@ -59,7 +59,7 @@ func _build() -> void:
 	brand.add_child(title)
 	brand.add_child(LiveBadge.new())
 	var help := Label.new()
-	help.text = "H  handbook"
+	help.text = "H  handbook    Esc  menu"
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	brand.add_child(help)
@@ -96,5 +96,7 @@ func _build() -> void:
 	add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	add_child(flow.story)
+	flow.menu = ShowFlow.MenuOverlay.new()
+	add_child(flow.menu)
 	flow.handbook = HandbookOverlay.new()
 	add_child(flow.handbook)

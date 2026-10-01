@@ -14,6 +14,14 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Getting it to friends (October 1, 2026)
+
+The plan is a build on itch.io for friends to try. Before that:
+
+- **A title screen.** The game opens on it: three save slots, each saying what is in it (seasons aired and renewed, royalties, nodes owned, the season under way, when it was last played), with CONTINUE or NEW GAME, and DELETE behind a confirmation. Handbook, sound (100%, 60%, 30%, off), full screen and quit are along the bottom. The save that existed before slots becomes slot 1.
+- **A pause menu on Esc,** from anywhere: resume, handbook, sound, full screen, save and go to the title screen, save and quit. Mid-episode it says that leaving restarts the episode from its casting call. Esc still puts a chosen card back first.
+- **Saving between episodes.** A season used to be saved only as an episode started, so closing the game in the shop replayed the episode just finished. It is now saved when an episode ends too, and again on the way out through the pause menu, and a game left in the shop comes back to the shop with its budget and its backstage event.
+
 ## Content pass (October 1, 2026)
 
 The developer's call after the second playtest: "at this point we just need more content: more cards, more perks, more contestant names, more skill trees, more of just everything." What went in:

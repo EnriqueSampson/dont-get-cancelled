@@ -75,6 +75,9 @@ var moments := 0
 ## season has already had don't come up again.
 var backstage_event := ""
 var backstage_seen: Array[String] = []
+## An episode has just ended and the player hasn't left its shop yet. Saved
+## with the season, so a game closed in the shop comes back to the shop.
+var shop_pending := false
 ## What a backstage choice arranged for the next episode: viewers already
 ## watching when it opens, and a share added to (or taken off) its target.
 var head_start := 0
@@ -140,14 +143,15 @@ static func daily_season(date: String) -> Season:
 
 
 ## The season between episodes, for the save file: everything that isn't
-## worked out again from the profile. Take it before begin_episode().
+## worked out again from the profile. Take it between end_episode() and
+## begin_episode(): in the shop, backstage or at the casting call.
 func to_dict() -> Dictionary:
 	var people := func(list: Array[Contestant]) -> Array:
 		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
-		"backstage_seen": backstage_seen, "head_start": head_start, "target_bonus": target_bonus,
+		"backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -176,6 +180,10 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.trust = int(data["trust"])
 	season.moments = int(data["moments"])
 	season.backstage_seen.assign(data.get("backstage_seen", []))
+	season.backstage_event = str(data.get("backstage_event", ""))
+	if not Content.BACKSTAGE.has(season.backstage_event):
+		season.backstage_event = ""
+	season.shop_pending = bool(data.get("shop_pending", false))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	Content.restore_stitched(data.get("stitched", {}))
@@ -327,6 +335,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
 	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy}
 	_recast_used = false
+	shop_pending = false
 	head_start = 0
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	order_target = float(episode.order_data().get("target", 0.0))
@@ -384,6 +393,7 @@ func end_episode() -> Dictionary:
 	target_bonus = 0.0
 	order_target = 0.0
 	backstage_event = _roll_backstage() if state == State.PLAYING else ""
+	shop_pending = state == State.PLAYING
 	return results
 
 

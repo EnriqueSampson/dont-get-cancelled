@@ -16,9 +16,14 @@ signal profile_changed
 signal hijacked
 
 const SLOT_COUNT := 5
+const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
+const GameSettings := preload("res://scripts/ui/game_settings.gd")
 
-## Where the profile is saved. Empty keeps it in memory only (the tests).
-static var save_path := "user://profile.json"
+## The folder the save slots are in (Profile.slot_path). Empty keeps the
+## profile in memory only and skips the title screen (the tests).
+static var save_dir := "user://saves"
+## Where the one save lived before there were slots: it becomes slot 1.
+static var legacy_save := "user://profile.json"
 ## Tests set this to make a run repeatable: every season's seed and every
 ## line the System picks then follow from it. 0 leaves both to chance.
 static var test_seed := 0
@@ -52,6 +57,8 @@ var encounter: EncounterOverlay
 var network: NetworkOverlay
 var story: StoryOverlay
 var handbook: HandbookOverlay
+## The title screen and the pause menu.
+var menu: MenuOverlay
 var sound: SoundBoard
 
 var _selected_card := -1
@@ -98,8 +105,73 @@ func start() -> void:
 	network.resume_season.connect(_resume_season)
 	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
-	profile = Profile.load_from(save_path)
+	network.menu_requested.connect(_pause)
+	menu.slot_chosen.connect(_on_slot_chosen)
+	menu.title_requested.connect(_open_title)
+	menu.handbook_requested.connect(func() -> void: handbook.toggle())
+	menu.quit_requested.connect(_quit)
+	GameSettings.load_settings()
+	GameSettings.apply()
+	if save_dir.is_empty():
+		profile = Profile.new()
+		_open_network({})
+	else:
+		Profile.adopt_legacy(legacy_save, save_dir)
+		_open_title()
+
+
+# --- The title screen and the pause menu ------------------------------------------
+
+## The title screen: where the game opens, and where "save and go to the
+## title screen" comes back to. Whatever was on screen is put away.
+func _open_title() -> void:
+	_save_where_we_are()
+	_skip = true
+	_selected_card = -1
+	for panel: Control in [overlay, encounter, network, story, handbook]:
+		panel.visible = false
+	menu.show_title(save_dir, GameSettings.last_slot)
+
+
+## The player picked a save slot: load it (an empty one is a new game) and
+## go to its Network.
+func _on_slot_chosen(slot: int) -> void:
+	GameSettings.last_slot = slot
+	GameSettings.save_settings()
+	profile = Profile.load_from(Profile.slot_path(save_dir, slot)) if not save_dir.is_empty() else Profile.new()
+	season = null
+	episode = null
+	menu.visible = false
 	_open_network({})
+
+
+## Opens the pause menu, saying what leaving now would cost.
+func _pause() -> void:
+	if menu.visible or profile == null:
+		return
+	menu.show_pause("Leaving now restarts this episode from its casting call." if _mid_episode() else "")
+
+
+## Whether an episode is being played right now (as against the Network,
+## the shop, backstage or a casting call).
+func _mid_episode() -> bool:
+	return episode != null and season != null and season.state == Season.State.PLAYING and not network.visible and not overlay.visible
+
+
+func _quit() -> void:
+	_save_where_we_are()
+	get_tree().quit()
+
+
+## Saves the profile. Between episodes that includes the season as it
+## stands, so what was bought in the shop isn't lost; mid-episode the save
+## made when the episode started is left alone.
+func _save_where_we_are() -> void:
+	if profile == null:
+		return
+	if season != null and season.state == Season.State.PLAYING and overlay.visible and not network.visible:
+		profile.season_in_progress = season.to_dict()
+	profile.save()
 
 
 # --- Flow ----------------------------------------------------------------------
@@ -157,7 +229,7 @@ func _resume_season() -> void:
 	network.visible = false
 	season = Season.from_dict(profile.season_in_progress, profile)
 	system.say("Where were we. Episode %d. The contestants were hoping you'd forgotten." % (season.episode_index + 1))
-	overlay.show_casting(season)
+	overlay.show_between(season, Story.shop_note(profile, season, _rng) if season.shop_pending else "")
 
 
 ## Gives up the season that was left between episodes: it is filed with
@@ -340,6 +412,11 @@ func _wrap_episode() -> void:
 	_season_report = profile.add_season(season) if season.state != Season.State.PLAYING else {}
 	if not _season_report.is_empty():
 		_season_report["show_trust"] = profile.owns(Network.RESISTANCE_ROOT)
+	else:
+		# An episode that has aired stays aired: the season is saved here, in
+		# its shop, so closing the game now doesn't play the episode again.
+		profile.season_in_progress = season.to_dict()
+		profile.save()
 	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng))
 	if not _season_report.is_empty():
 		profile_changed.emit()
@@ -360,10 +437,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		handbook.toggle()
 		get_viewport().set_input_as_handled()
 		return
-	var cancel: bool = (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
-	if cancel and _selected_card >= 0 and not _busy:
+	var escape := key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE
+	var cancel: bool = escape or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
+	# Esc backs out of one thing at a time: the pause menu, a card in hand,
+	# and with nothing to back out of it opens the pause menu.
+	if escape and menu.visible:
+		if not menu.title:
+			menu.visible = false
+		get_viewport().set_input_as_handled()
+	elif cancel and _selected_card >= 0 and not _busy and _mid_episode():
 		_selected_card = -1
 		_refresh()
+	elif escape:
+		_pause()
+		get_viewport().set_input_as_handled()
 
 
 # --- The roll ----------------------------------------------------------------------

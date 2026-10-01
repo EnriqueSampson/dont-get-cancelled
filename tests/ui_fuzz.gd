@@ -41,7 +41,8 @@ func _run_all() -> void:
 	var seasons := int(args[0]) if args.size() > 0 else 12
 	_rng.seed = int(args[1]) if args.size() > 1 else 20261001
 	_trace = args.has("trace")
-	ShowFlow.save_path = ""
+	ShowFlow.save_dir = ""
+	ShowFlow.GameSettings.path = ""
 	ShowFlow.test_seed = int(_rng.seed)
 	_last_frame = Time.get_ticks_msec()
 	_watchdog.start(_watch)
@@ -105,6 +106,11 @@ func _step() -> void:
 	if _flow.get("_busy"):
 		_flow.set("_skip", true)
 		return
+	# Now and then, pause and come back.
+	if _rng.randf() < 0.01:
+		_note("pause")
+		_flow.call("_pause")
+		_flow.menu.call("_resume")
 	if _flow.story.visible:
 		_note("story")
 		_flow.story.visible = false

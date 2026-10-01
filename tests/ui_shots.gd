@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Renders screens to PNGs so they can be looked at without playing to them:
-## each tree's tab on the Network, a crowded casting call, and every room's
-## backdrop. It never touches the save. It needs a real renderer, so run it
+## the title screen and the pause menu, each tree's tab on the Network, a
+## crowded casting call, and every room's backdrop. It never touches the save. It needs a real renderer, so run it
 ## without --headless (a window opens for a moment):
 ##   godot --path . --script res://tests/ui_shots.gd -- <folder>
 
@@ -18,6 +18,33 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := str(args[0]) if args.size() > 0 else "user://shots"
 	DirAccess.make_dir_recursive_absolute(folder)
+	# The title screen with one save well under way, one new and one empty,
+	# then the pause menu. The saves are in a folder of their own, removed
+	# afterwards.
+	var saves := "user://shots_saves_%d" % (randi() % 1000000)
+	var veteran := Profile.load_from(Profile.slot_path(saves, 1))
+	veteran.royalties = 212
+	veteran.seasons_played = 7
+	veteran.renewals = 2
+	for node_id: String in ["budget1", "sales1", "sales2", "precision", "heal", "cutting", "backlot", "editbay", "agency", "scout1"]:
+		veteran.bought.append(node_id)
+	var under_way := Season.new(5, veteran)
+	under_way.episode_index = 2
+	veteran.season_in_progress = under_way.to_dict()
+	veteran.save()
+	Profile.load_from(Profile.slot_path(saves, 2)).save()
+	ShowFlow.GameSettings.path = ""
+	var title := ShowFlow.MenuOverlay.new()
+	var title_viewport := _viewport(SIZE, title)
+	title.show_title(saves, 1)
+	await _save(title_viewport, "%s/title.png" % folder)
+	var pause := ShowFlow.MenuOverlay.new()
+	var pause_viewport := _viewport(SIZE, pause)
+	pause.show_pause("Leaving now restarts this episode from its casting call.")
+	await _save(pause_viewport, "%s/pause.png" % folder)
+	for file in DirAccess.get_files_at(saves):
+		DirAccess.remove_absolute("%s/%s" % [saves, file])
+	DirAccess.remove_absolute(saves)
 	# The Network, as someone a few purchases into every tree.
 	var profile := Profile.new()
 	profile.royalties = 135
