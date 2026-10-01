@@ -281,6 +281,8 @@ func _build_deck() -> void:
 ## What the two chosen cards would become, and the button that pays for it.
 func _build_stitch_preview() -> void:
 	var made := Content.stitch_preview(_season.deck[_stitch_host], _season.deck[_stitch_donor])
+	if made.is_empty():
+		return
 	var donor := Content.card(_season.deck[_stitch_donor])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -309,8 +311,10 @@ func _on_deck_card(index: int) -> void:
 			_stitch_host = -1
 			_stitch_donor = -1
 		elif _stitch_host < 0:
-			_stitch_host = index
-		else:
+			# Only a card that can be kept, and only a card that can be sewn in.
+			if Content.stitch_refusal(Content.card(_season.deck[index])).is_empty():
+				_stitch_host = index
+		elif Content.stitch_refusal(Content.card(_season.deck[_stitch_host]), Content.card(_season.deck[index])).is_empty():
 			_stitch_donor = -1 if index == _stitch_donor else index
 	_build_shop()
 

@@ -71,6 +71,8 @@ var _programme: Monitor
 var _desk: Desk3D
 var _board: Label3D
 var _hint: Label
+## What the hint is to say, before it is wrapped to fit the bubble.
+var _hint_source := ""
 var _bubble: PanelContainer
 var _fps: Label
 var _clock := 0.0
@@ -108,6 +110,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# A description doesn't stay up under a dialog the pointer didn't move for.
+	if _bubble.visible and not _can_play():
+		_bubble.visible = false
 	# A covered camera is a monitor full of static.
 	for slot in range(_vitals_monitors.size()):
 		var covered := flow.vitals[slot].no_signal
@@ -160,6 +165,7 @@ func _can_play() -> bool:
 
 func _point(at: Vector2) -> void:
 	if not _can_play():
+		_bubble.visible = false
 		return
 	var ray := _ray(at)
 	_desk.pointer_moved(ray[0], ray[1])
@@ -173,30 +179,45 @@ func _point(at: Vector2) -> void:
 
 
 ## Puts `text` in the bubble under the wall, or hides the bubble if there is
-## nothing to say. The bubble has a fixed width and grows upward, a line at
+## nothing to say. The bubble has a fixed width and grows downward, a line at
 ## a time, so a long description wraps and never runs off the screen.
 func _show_hint(text: String) -> void:
 	_bubble.visible = not text.is_empty()
-	if text == _hint.text:
+	if text == _hint_source:
 		return
-	_hint.text = text
+	_hint_source = text
 	_fit_bubble()
 
 
-## Sizes the bubble to its text and keeps it centred over the desk.
+## Wraps the text to the bubble's width and sizes the bubble to it, centred
+## under the wall. The text is wrapped here, with the font's own measurements,
+## and the label told not to wrap: a wrapping label reports a height for
+## whatever width it has had so far, which before its first layout is nothing,
+## and the bubble came out taller than the screen.
 func _fit_bubble() -> void:
 	var visible := get_viewport().get_visible_rect().size
-	var width := minf(BUBBLE_WIDTH, visible.x - 40.0)
-	_hint.custom_minimum_size.x = width
-	var height := _hint.get_theme_font("font").get_multiline_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, width, _hint.get_theme_font_size("font_size")).y
-	var extent := Vector2(width + 24.0, height + 22.0)
+	var width := minf(BUBBLE_WIDTH, visible.x - 60.0)
+	var font := _hint.get_theme_font("font")
+	var font_size := _hint.get_theme_font_size("font_size")
+	var lines := PackedStringArray()
+	for paragraph in _hint_source.split("\n"):
+		var line := ""
+		for word in paragraph.split(" "):
+			var longer := word if line.is_empty() else line + " " + word
+			if not line.is_empty() and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > width:
+				lines.append(line)
+				line = word
+			else:
+				line = longer
+		lines.append(line)
+	_hint.text = "\n".join(lines)
+	_bubble.reset_size()
 	# Its top sits just under the contestants' monitors, and it grows down
 	# over the desk: with the pointer on a monitor, nobody is reading cards.
 	var half_height := tan(deg_to_rad(_camera.fov * 0.5)) * visible.y / visible.x
 	var below := (EYE.y - (BOTTOM_ROW - BUBBLE_DROP)) / absf(WALL_Z - EYE.z)
 	var top := (0.5 + below / half_height * 0.5) * visible.y
-	_bubble.size = extent
-	_bubble.position = Vector2((visible.x - extent.x) * 0.5, minf(top, visible.y - extent.y - 6.0))
+	_bubble.position = Vector2((visible.x - _bubble.size.x) * 0.5, minf(top, visible.y - _bubble.size.y - 6.0))
 
 
 func _press(at: Vector2) -> void:
@@ -620,7 +641,6 @@ func _build_hud() -> void:
 	# Just under the contestants' monitors, clear of the stage and the cards.
 	root.add_child(_bubble)
 	_hint = Label.new()
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.add_theme_font_size_override("font_size", 14)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.add_child(_hint)

@@ -646,7 +646,12 @@ func _test_stitching() -> void:
 	_check(int(preview["min"]) == 4 and int(preview["max"]) == 8 and int(preview["bleed"]) == 1 and Content.stitched.size() == count, "the shop can show the new card before it is made")
 	var id := Content.stitch("blade", "razor")
 	var made := Content.card(id)
-	_check(not id.is_empty() and made == preview and str(made["name"]) == "Swinging Blade +" and str(made["text"]) == "3-7 damage. Sewn in: +1 damage, they bleed 1 entering each room." and int(made["cost"]) == 1, "a stitched blade hits 1 harder, makes them bleed, and says so")
+	_check(not id.is_empty() and made == preview and str(made["name"]) == "Swinging Blade +" and str(made["text"]) == "4-8 damage. Sewn in: +1 damage, they bleed 1 entering each room." and int(made["cost"]) == 1, "a stitched blade hits 1 harder, makes them bleed, and says so, with its new damage in the text")
+	var wordings := {"laser": "Exactly 3 damage.", "buzzer": "3-4 shock damage.", "dice": "2 damage or 7.", "bucket": "2 damage.", "wirefloor": "2-4 shock damage to everyone."}
+	var reworded := true
+	for card_id: String in wordings:
+		reworded = reworded and str(Content.stitch_preview(card_id, "pit")["text"]).begins_with(str(wordings[card_id]))
+	_check(reworded, "whichever way a card quotes its damage, a stitched card quotes the new number")
 	_check(Content.stitch(id, "frost").is_empty() and Content.stitch("pit", id).is_empty() and Content.stitch_refusal(made).begins_with("Already stitched") and int(Content.card(Content.stitch("wrecking", "toaster"))["cost"]) == 3, "a card is part of one stitch only; a heavy donor makes the new card dearer")
 	var target := _contestant("plain", 20)
 	var episode := _episode([target], [id], [], [])

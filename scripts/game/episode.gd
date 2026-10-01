@@ -497,7 +497,7 @@ func _sponsor_segment() -> Array[Dictionary]:
 		contestant.on_segment = true
 		budget_bonus += Content.SEGMENT_PAY
 		var sponsor := str(Content.SPONSORS[sponsors[_rng.randi_range(0, sponsors.size() - 1)]]["name"])
-		events.append({"kind": "segment", "who": contestant, "amount": Content.SEGMENT_PAY, "text": "%s is away filming a segment for %s: they can't be targeted in this room. +$%d" % [contestant.display_name, sponsor, Content.SEGMENT_PAY]})
+		events.append({"kind": "segment", "who": contestant, "amount": Content.SEGMENT_PAY, "text": "%s is filming a segment for %s: off limits this room. +$%d" % [contestant.display_name, sponsor, Content.SEGMENT_PAY]})
 		break
 	return events
 

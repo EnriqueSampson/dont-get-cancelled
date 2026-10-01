@@ -438,6 +438,26 @@ static func graft_phrases(host: Dictionary, donor: Dictionary) -> PackedStringAr
 	return phrases
 
 
+## `text`, a card's description, with the damage it quotes changed from
+## `host`'s to `made`'s: "3-7 damage" becomes "4-8 damage", "Exactly 2" becomes
+## "Exactly 3", "1 damage or 6" becomes "2 damage or 7". A description that
+## quotes damage some other way is left to the "+1 damage" written after it.
+static func _retext_damage(text: String, host: Dictionary, made: Dictionary) -> String:
+	var low := int(made["min"])
+	var high := int(made["max"])
+	var patterns := [
+		[r"\d+-\d+( shock)? damage", "%d-%d$1 damage" % [low, high]],
+		[r"Exactly \d+ damage", "Exactly %d damage" % low],
+		[r"\d+ damage or \d+", "%d damage or %d" % [low, high]],
+		[r"^\d+ damage", "%d damage" % low],
+	]
+	for pair: Array in patterns:
+		var expression := RegEx.create_from_string(str(pair[0]))
+		if expression.search(text) != null:
+			return expression.sub(text, str(pair[1]))
+	return text
+
+
 ## The card stitching `donor_id` into `host_id` would make, without making
 ## it: for the shop to show before the player pays. {} if they can't be.
 static func stitch_preview(host_id: String, donor_id: String) -> Dictionary:
@@ -459,7 +479,10 @@ static func stitch_preview(host_id: String, donor_id: String) -> Dictionary:
 			_:
 				made[key] = true
 	made["name"] = "%s +" % host["name"]
-	made["text"] = "%s Sewn in: %s." % [host["text"], ", ".join(graft_phrases(host, donor))]
+	var text := str(host["text"])
+	if keys.has("damage"):
+		text = _retext_damage(text, host, made)
+	made["text"] = "%s Sewn in: %s." % [text, ", ".join(graft_phrases(host, donor))]
 	# A heavy donor makes the card dearer to play.
 	made["cost"] = int(host["cost"]) + (1 if int(donor["cost"]) >= 2 else 0)
 	made["stitched"] = true
