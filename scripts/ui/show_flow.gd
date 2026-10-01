@@ -352,6 +352,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Input can arrive before the screen has handed its panels over.
+	if handbook == null:
+		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and (key.keycode == KEY_H or (key.keycode == KEY_ESCAPE and handbook.visible)):
 		handbook.toggle()

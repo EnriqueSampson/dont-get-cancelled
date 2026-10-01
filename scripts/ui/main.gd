@@ -23,6 +23,8 @@ func _ready() -> void:
 ## than the window, the layout is scaled down to fit instead of running
 ## off the bottom.
 func _process(_delta: float) -> void:
+	if _layout == null:
+		return
 	var view := get_viewport_rect().size
 	var need := _layout.get_combined_minimum_size()
 	var factor := minf(1.0, minf(view.x / maxf(1.0, need.x), view.y / maxf(1.0, need.y)))

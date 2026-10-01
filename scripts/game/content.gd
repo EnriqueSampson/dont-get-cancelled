@@ -557,11 +557,11 @@ static func graft_phrases(host: Dictionary, donor: Dictionary) -> PackedStringAr
 	return phrases
 
 
-## `text`, a card's description, with the damage it quotes changed from
-## `host`'s to `made`'s: "3-7 damage" becomes "4-8 damage", "Exactly 2" becomes
+## `text`, a card's description, with the damage it quotes changed to
+## `made`'s: "3-7 damage" becomes "4-8 damage", "Exactly 2" becomes
 ## "Exactly 3", "1 damage or 6" becomes "2 damage or 7". A description that
 ## quotes damage some other way is left to the "+1 damage" written after it.
-static func _retext_damage(text: String, host: Dictionary, made: Dictionary) -> String:
+static func _retext_damage(text: String, made: Dictionary) -> String:
 	var low := int(made["min"])
 	var high := int(made["max"])
 	var patterns := [
@@ -600,7 +600,7 @@ static func stitch_preview(host_id: String, donor_id: String) -> Dictionary:
 	made["name"] = "%s +" % host["name"]
 	var text := str(host["text"])
 	if keys.has("damage"):
-		text = _retext_damage(text, host, made)
+		text = _retext_damage(text, made)
 	made["text"] = "%s Sewn in: %s." % [text, ", ".join(graft_phrases(host, donor))]
 	# A heavy donor makes the card dearer to play.
 	made["cost"] = int(host["cost"]) + (1 if int(donor["cost"]) >= 2 else 0)

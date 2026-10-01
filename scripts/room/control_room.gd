@@ -82,6 +82,10 @@ var _shown_second := -1
 var _rival_sets := {}
 ## Which contestant monitors are showing static for a covered camera.
 var _no_signal: Array[bool] = []
+## Set once _ready() has built everything. Input can arrive before then (the
+## editor's embedded game view delivers it while scripts are still running),
+## and nothing below may touch the room until it exists.
+var _built := false
 
 
 func _ready() -> void:
@@ -106,10 +110,13 @@ func _ready() -> void:
 		get_viewport().disable_3d = flow.network.visible
 		for monitor in _monitors:
 			monitor.set_live(not flow.network.visible and _view == 0))
+	_built = true
 	flow.start()
 
 
 func _process(delta: float) -> void:
+	if not _built:
+		return
 	# A description doesn't stay up under a dialog the pointer didn't move for.
 	if _bubble.visible and not _can_play():
 		_bubble.visible = false
@@ -131,6 +138,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _built:
+		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		# The handbook is open over everything: the room keeps still.

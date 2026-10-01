@@ -32,6 +32,26 @@ func _run(path: String) -> void:
 	ShowFlow.save_path = ""
 	var scene: PackedScene = load(path)
 	var screen := scene.instantiate()
+	# Input can reach a screen before it has built itself (the editor's
+	# embedded game view delivers it mid-script). It must be ignored, not
+	# trip over panels that don't exist yet. An error here shows as a
+	# SCRIPT ERROR in the output, and the count below goes unmet.
+	var early := 0
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(400, 500)
+	var key := InputEventKey.new()
+	key.keycode = KEY_H
+	key.pressed = true
+	for event: InputEvent in [motion, key]:
+		if screen.has_method("_unhandled_input"):
+			screen.call("_unhandled_input", event)
+		early += 1
+	if screen.has_method("_process"):
+		screen.call("_process", 0.016)
+	var unbuilt := ShowFlow.new()
+	unbuilt.call("_unhandled_input", key)
+	unbuilt.free()
+	_check(early == 2, "input that arrives before the screen is built is ignored")
 	root.add_child(screen)
 	await process_frame
 	_flow = screen.get("flow")
