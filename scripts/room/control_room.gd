@@ -5,8 +5,9 @@ extends Node3D
 ## monitors show the same panels as the flat screen (scripts/ui/panels/) and
 ## ShowFlow runs the game.
 ##
-## You stay seated. A and D (or the arrow keys) look down the hall and back;
-## the game is played facing the wall. F3 shows the frame rate.
+## You stay seated. A and D (or the arrow keys) look down the hall and back,
+## and S turns to the shelf behind you, where your back catalogue sits; the
+## game is played facing the wall. F3 shows the frame rate.
 
 const EYE := Vector3(0.0, 1.25, 0.0)
 ## Horizontal field of view at the window shape the room was laid out for.
@@ -31,6 +32,10 @@ const HALL_RIGHT := 9.4
 const BOARD_Z := 1.7
 ## Width of one stretch of floor and wall (see _build_shell).
 const BAY := 2.4
+const BEHIND := 2
+## Where the shelf of tapes starts, behind the chair, and the gap between tapes.
+const SHELF_AT := Vector3(0.62, 1.02, 1.62)
+const TAPE_STEP := 0.085
 const FLOOR := Color("15131c")
 const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
@@ -40,8 +45,12 @@ const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
 var flow: ShowFlow
 
 var _camera: Camera3D
-## -1 looking left down the hall, 0 facing the wall, 1 looking right.
+## -1 looking left down the hall, 0 facing the wall, 1 looking right,
+## BEHIND turned to the shelf.
 var _view := 0
+## The set that plays your reruns, and the tapes on the shelf beside it.
+var _reruns: RerunPanel
+var _tapes: Array[Node3D] = []
 var _monitors: Array[Monitor] = []
 var _vitals_monitors: Array[Monitor] = []
 var _programme: Monitor
@@ -66,12 +75,14 @@ func _ready() -> void:
 	_build_wall()
 	_build_desk()
 	_build_hall()
+	_build_corner()
 	_build_hud()
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	flow.episode_started.connect(_on_episode_started)
 	flow.room_entered.connect(func() -> void: _programme.glitch(0.35))
 	flow.episode_ended.connect(_update_hall)
+	flow.profile_changed.connect(_update_corner)
 	flow.start()
 
 
@@ -98,9 +109,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo:
 		match key.keycode:
 			KEY_A, KEY_LEFT:
-				_look(_view - 1)
+				_look(0 if _view == BEHIND else _view - 1)
 			KEY_D, KEY_RIGHT:
-				_look(_view + 1)
+				_look(0 if _view == BEHIND else _view + 1)
+			KEY_S, KEY_DOWN:
+				_look(0 if _view == BEHIND else BEHIND)
+			KEY_W, KEY_UP:
+				_look(0)
 			KEY_F3:
 				_fps.visible = not _fps.visible
 		return
@@ -116,7 +131,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- The pointer ----------------------------------------------------------------------
 
 func _can_play() -> bool:
-	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible
+	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible
 
 
 func _point(at: Vector2) -> void:
@@ -171,7 +186,8 @@ func _fit_camera() -> void:
 
 
 func _look(view: int) -> void:
-	view = clampi(view, -1, 1)
+	if view != BEHIND:
+		view = clampi(view, -1, 1)
 	if view == _view:
 		return
 	_view = view
@@ -181,7 +197,7 @@ func _look(view: int) -> void:
 	if view == 0:
 		_set_monitors_live(true)
 	var turn := create_tween()
-	turn.tween_property(_camera, "rotation:y", deg_to_rad(-LOOK_YAW * view), LOOK_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	turn.tween_property(_camera, "rotation:y", PI if view == BEHIND else deg_to_rad(-LOOK_YAW * view), LOOK_SECONDS * (1.6 if view == BEHIND or _camera.rotation.y > 2.0 else 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if view != 0:
 		turn.tween_callback(_set_monitors_live.bind(false))
 
@@ -192,6 +208,65 @@ func _set_monitors_live(live: bool) -> void:
 		return
 	for monitor in _monitors:
 		monitor.set_live(live)
+
+
+# --- Your corner ----------------------------------------------------------------------
+
+## Behind the chair: a set playing your reruns and a shelf of tapes, one for
+## each season in the back catalogue. The Network's shelves make it longer.
+func _build_corner() -> void:
+	_box(Vector3(2.8, 2.4, 0.06), Vector3(0.0, 1.2, SHELF_AT.z + 0.22), WALLS)
+	_box(Vector3(2.0, 0.72, 0.42), Vector3(0.0, 0.36, SHELF_AT.z), FURNITURE)
+	_reruns = RerunPanel.new()
+	var monitor := Monitor.new(_reruns, Vector2i(300, 210), "RERUNS", clampi(roundi(DisplayServer.screen_get_scale()), 1, 2))
+	monitor.position = Vector3(-0.5, 0.72 + 0.21, SHELF_AT.z - 0.1)
+	monitor.rotation.y = PI
+	add_child(monitor)
+	var plaque := Label3D.new()
+	plaque.font = BroadcastTheme.HEADLINE_FONT
+	plaque.font_size = 48
+	plaque.pixel_size = 0.001
+	plaque.outline_size = 0
+	plaque.shaded = false
+	plaque.modulate = BroadcastTheme.MUTED
+	plaque.text = "BACK CATALOGUE"
+	plaque.position = Vector3(SHELF_AT.x - 0.28, SHELF_AT.y + 0.36, SHELF_AT.z + 0.18)
+	plaque.rotation.y = PI
+	add_child(plaque)
+	_light(Vector3(0.0, 1.5, 0.9), Color("ffd9a0"), 0.7, 2.2)
+
+
+## Lines the shelf up with the catalogue: a tape for each season kept, and
+## an empty space for each shelf still free.
+func _update_corner() -> void:
+	var profile := flow.profile
+	_reruns.show_profile(profile)
+	for tape in _tapes:
+		remove_child(tape)
+		tape.queue_free()
+	_tapes.clear()
+	var slots := profile.rerun_slots()
+	var board := _box(Vector3(slots * TAPE_STEP + 0.06, 0.025, 0.2), Vector3(SHELF_AT.x - (slots - 1) * TAPE_STEP * 0.5, SHELF_AT.y - 0.0125, SHELF_AT.z), FURNITURE.lightened(0.08))
+	_tapes.append(board)
+	for slot in range(slots):
+		var at := Vector3(SHELF_AT.x - slot * TAPE_STEP, SHELF_AT.y + 0.1, SHELF_AT.z)
+		if slot >= profile.catalogue.size():
+			_tapes.append(_box(Vector3(0.05, 0.004, 0.12), at - Vector3(0.0, 0.098, 0.0), Color("09080d")))
+			continue
+		var entry := profile.catalogue[slot]
+		var tape := _box(Vector3(0.05, 0.2, 0.13), at, Color("17141f"))
+		var spine := Label3D.new()
+		spine.font = BroadcastTheme.HEADLINE_FONT
+		spine.font_size = 40
+		spine.pixel_size = 0.0007
+		spine.outline_size = 0
+		spine.shaded = false
+		spine.modulate = BroadcastTheme.GOLD if entry.get("renewed", false) else BroadcastTheme.TEXT
+		spine.text = str(entry["title"]).to_upper()
+		spine.position = Vector3(0.0, 0.0, -0.067)
+		spine.rotation = Vector3(0.0, PI, PI * 0.5)
+		tape.add_child(spine)
+		_tapes.append(tape)
 
 
 # --- The ranking board ----------------------------------------------------------------
@@ -387,7 +462,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
-	help.text = "A / D  look around\nright-click  put a card back\nF3  frame rate"
+	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nF3  frame rate"
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
@@ -419,6 +494,8 @@ func _build_hud() -> void:
 	root.add_child(flow.encounter)
 	flow.overlay = ResultsOverlay.new()
 	root.add_child(flow.overlay)
+	flow.network = NetworkOverlay.new()
+	root.add_child(flow.network)
 
 
 func _box(extent: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

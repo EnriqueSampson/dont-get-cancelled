@@ -26,19 +26,51 @@ var deaths := 0
 ## The other desks: {desk, total, skill, alive}. `total` is their viewers
 ## this season; `skill` is how good their showrunner is.
 var rivals: Array[Dictionary] = []
-## Highest content tier this season can see (the Network tree will set it).
-var tier := Content.TOP_TIER
+## What the Network has unlocked for this season, as content ids. With
+## `everything` set (a season made without a profile: tests and the balance
+## sim) the whole pool is in play instead.
+var unlocks: Array[String] = []
+var everything := true
+## The season's format (Network.FORMATS) and what it and the Network's perks
+## change about a season.
+var format := "standard"
+var sponsor_slots := Content.SPONSOR_SLOTS
+var casting_extra := Content.CASTING_EXTRA
+var opening_hand := Content.OPENING_HAND
+var shop_cards := 3
+var heal_bonus := 0.0
+var target_scale := 1.0
+## Contestants left at exactly 1 HP at the end of an episode, all season:
+## the moments a rerun is remembered for.
+var moments := 0
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
 
 
-func _init(seed_value := 0) -> void:
+## With a `profile`, the season uses only what its Network has unlocked and
+## starts with its perks; without one, everything is in play.
+func _init(seed_value := 0, profile: Profile = null, format_id := "standard") -> void:
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
 		rng.randomize()
 	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng)
+	format = format_id
+	var rules: Dictionary = Network.FORMATS[format]
+	target_scale = float(rules.get("target_scale", 1.0))
+	for contestant in cast:
+		contestant.fame = int(rules.get("fame", 0))
+		contestant.defiance = int(rules.get("defiance", 0))
+	if profile != null:
+		everything = false
+		unlocks = profile.unlocks()
+		budget = int(profile.perk("budget"))
+		sponsor_slots += int(profile.perk("sponsor_slots"))
+		casting_extra += int(profile.perk("casting_extra"))
+		opening_hand += int(profile.perk("hand"))
+		shop_cards += int(profile.perk("shop_cards"))
+		heal_bonus = profile.perk("heal")
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
@@ -48,7 +80,12 @@ func episode_count() -> int:
 
 
 func target() -> int:
-	return Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)]
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale)
+
+
+## The ids in `pool` (Content.CARDS and the like) this season can use.
+func pool_ids(pool: Dictionary) -> Array[String]:
+	return Content.available(pool, unlocks, everything)
 
 
 func is_finale() -> bool:
@@ -65,6 +102,11 @@ func remaining() -> int:
 	return count
 
 
+## The share of their health survivors get back between episodes.
+func heal_between_episodes() -> float:
+	return (0.6 if sponsors.has("gym") else Content.HEAL_BETWEEN_EPISODES) + heal_bonus
+
+
 # --- Casting ----------------------------------------------------------------------
 
 ## Places in the next episode's group that survivors don't fill.
@@ -79,7 +121,7 @@ func open_slots() -> int:
 ## The candidates for the next episode: a few more than there are places.
 ## Safe to call again; it only ever adds people (after a write-out, say).
 func casting_call() -> Array[Contestant]:
-	var wanted := open_slots() + Content.CASTING_EXTRA
+	var wanted := open_slots() + casting_extra
 	while candidates.size() < wanted and not cast.is_empty():
 		candidates.append(cast.pop_back())
 	return candidates
@@ -129,8 +171,9 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var spares: Array[Contestant] = []
 	while spares.size() < 2 and not cast.is_empty():
 		spares.append(cast.pop_back())
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": deaths}
-	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, tier), setup)
+	var rules: Dictionary = Network.FORMATS[format]
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize()}
+	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	return episode
 
 
@@ -145,10 +188,12 @@ func end_episode() -> Dictionary:
 	var earned := roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS) + episode.budget_bonus
 	budget += earned
 	results["passed"] = viewers >= target()
-	var heal_share := 0.6 if sponsors.has("gym") else Content.HEAL_BETWEEN_EPISODES
+	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
 	for contestant in group:
 		if contestant.is_alive():
+			if contestant.hp == 1:
+				moments += 1
 			contestant.fame += 1
 			if contestant.is_star():
 				contestant.defiance += 1
@@ -231,9 +276,11 @@ func _roll_encounters() -> Dictionary:
 	var corridors: Array[int] = []
 	for room in range(Content.ROOMS_PER_EPISODE - 1):
 		corridors.append(room)
-	var ids: Array = Content.ENCOUNTERS.keys()
+	var ids := pool_ids(Content.ENCOUNTERS)
 	var rolled := {}
 	for index in range(1 if episode_index < 2 else 2):
+		if ids.is_empty():
+			break
 		var corridor: int = corridors.pop_at(rng.randi_range(0, corridors.size() - 1))
 		rolled[corridor] = str(ids.pop_at(rng.randi_range(0, ids.size() - 1)))
 	return rolled
@@ -241,13 +288,13 @@ func _roll_encounters() -> Dictionary:
 
 # --- The shop ----------------------------------------------------------------------
 
-## Three cards and one sponsor (one the season doesn't have yet) for sale.
+## A few cards and one sponsor (one the season doesn't have yet) for sale.
 func shop_offers() -> Dictionary:
-	var card_ids := Content.unlocked(Content.CARDS, tier)
+	var card_ids := pool_ids(Content.CARDS)
 	var cards: Array[String] = []
-	for index in range(3):
+	for index in range(shop_cards):
 		cards.append(card_ids[rng.randi_range(0, card_ids.size() - 1)])
-	var open_sponsors: Array = Content.unlocked(Content.SPONSORS, tier).filter(func(sponsor_id: String) -> bool: return not sponsors.has(sponsor_id))
+	var open_sponsors: Array = pool_ids(Content.SPONSORS).filter(func(sponsor_id: String) -> bool: return not sponsors.has(sponsor_id))
 	var sponsor := str(open_sponsors[rng.randi_range(0, open_sponsors.size() - 1)]) if not open_sponsors.is_empty() else ""
 	return {"cards": cards, "sponsor": sponsor}
 
@@ -263,7 +310,7 @@ func buy_card(card_id: String) -> bool:
 
 func buy_sponsor(sponsor_id: String) -> bool:
 	var price := int(Content.SPONSORS[sponsor_id]["price"])
-	if budget < price or sponsors.size() >= Content.SPONSOR_SLOTS or sponsors.has(sponsor_id):
+	if budget < price or sponsors.size() >= sponsor_slots or sponsors.has(sponsor_id):
 		return false
 	budget -= price
 	sponsors.append(sponsor_id)

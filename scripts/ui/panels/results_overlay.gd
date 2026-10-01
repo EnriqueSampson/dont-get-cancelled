@@ -7,7 +7,8 @@ extends ColorRect
 
 ## The player has cast the next episode: `picks` are the newcomers chosen.
 signal next_episode(picks: Array[Contestant])
-signal new_season
+## The season is over and the player is ready to go back to the Network.
+signal season_over
 
 var _box: VBoxContainer
 var _season: Season
@@ -33,8 +34,9 @@ func _init() -> void:
 
 
 ## Shows the episode `results` (from Season.end_episode) and, depending on
-## where that left the season, the shop or the final summary.
-func show_results(season: Season, results: Dictionary) -> void:
+## where that left the season, the shop or the final summary. `report` is
+## what the Network made of a season that has just ended.
+func show_results(season: Season, results: Dictionary, report: Dictionary = {}) -> void:
 	_season = season
 	_clear()
 	match season.state:
@@ -61,7 +63,7 @@ func show_results(season: Season, results: Dictionary) -> void:
 	elif int(results["cancelled_desk"]) != 0:
 		_note("Desk %02d came last and has been cancelled. You are %s of %d." % [int(results["cancelled_desk"]), _ordinal(int(results["rank"])), season.desks_running()], BroadcastTheme.MUTED)
 	if season.state == Season.State.PLAYING:
-		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), 60 if season.sponsors.has("gym") else roundi(Content.HEAL_BETWEEN_EPISODES * 100.0)], BroadcastTheme.MUTED)
+		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
 		_shop = VBoxContainer.new()
 		_shop.add_theme_constant_override("separation", 6)
 		_box.add_child(_shop)
@@ -76,7 +78,10 @@ func show_results(season: Season, results: Dictionary) -> void:
 		if not stars.is_empty():
 			summary += "\nStill standing: %s. They keep asking who owns the network." % ", ".join(stars)
 		_note(summary, BroadcastTheme.MUTED)
-		_button("NEW SEASON", func() -> void: new_season.emit())
+		if not report.is_empty():
+			var entry: Dictionary = report["entry"]
+			_note("The Network pays %d royalties for it%s." % [int(report["royalties"]), ", and will rerun it for %s an hour" % VitalsPanel.number(snappedf(float(entry["rate"]), 0.1)) if report["kept"] else ""], BroadcastTheme.SAFE)
+		_button("BACK TO THE NETWORK ▶", func() -> void: season_over.emit())
 	visible = true
 
 
@@ -114,7 +119,7 @@ func _build_shop() -> void:
 	if not sponsor_id.is_empty():
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
 		var button := _tile(row, "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
-		button.disabled = _season.budget < int(data["price"]) or _season.sponsors.size() >= Content.SPONSOR_SLOTS
+		button.disabled = _season.budget < int(data["price"]) or _season.sponsors.size() >= _season.sponsor_slots
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				button.disabled = true

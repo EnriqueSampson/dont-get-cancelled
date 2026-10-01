@@ -1,0 +1,171 @@
+class_name Profile
+extends RefCounted
+
+## What carries over between seasons: royalties, the Network nodes bought,
+## and the back catalogue of finished seasons. Saved as JSON at `path`; with
+## no path it lives in memory only (tests, and a first look at the game).
+
+var path := ""
+var royalties := 0
+var bought: Array[String] = [Network.ROOT]
+## Finished seasons still earning as reruns, best first:
+## {title, format, viewers, episodes, renewed, moments, rate}. `rate` is
+## royalties per hour.
+var catalogue: Array[Dictionary] = []
+var seasons_played := 0
+var renewals := 0
+## When rerun income was last collected (Unix seconds; 0 for never).
+var last_seen := 0
+## The fraction of a royalty left over from the last collection.
+var _carry := 0.0
+
+
+## Loads the profile at `path`, or starts a new one there if there is none
+## or it can't be read.
+static func load_from(save_path: String) -> Profile:
+	var profile := Profile.new()
+	profile.path = save_path
+	if save_path.is_empty() or not FileAccess.file_exists(save_path):
+		return profile
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if not parsed is Dictionary:
+		return profile
+	var data: Dictionary = parsed
+	profile.royalties = int(data.get("royalties", 0))
+	profile.seasons_played = int(data.get("seasons_played", 0))
+	profile.renewals = int(data.get("renewals", 0))
+	profile.last_seen = int(data.get("last_seen", 0))
+	profile._carry = float(data.get("carry", 0.0))
+	for node_id: String in data.get("bought", []):
+		if Network.NODES.has(node_id) and not profile.bought.has(node_id):
+			profile.bought.append(node_id)
+	for entry: Dictionary in data.get("catalogue", []):
+		profile.catalogue.append(entry)
+	return profile
+
+
+func save() -> void:
+	if path.is_empty():
+		return
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not save the profile to %s" % path)
+		return
+	file.store_string(JSON.stringify({"royalties": royalties, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry}, "\t"))
+
+
+# --- The tree ----------------------------------------------------------------------
+
+func owns(node_id: String) -> bool:
+	return bought.has(node_id)
+
+
+## Whether the tree shows what a node is: once everything it requires is owned.
+func revealed(node_id: String) -> bool:
+	for required: String in Network.NODES[node_id]["requires"]:
+		if not owns(required):
+			return false
+	return true
+
+
+func can_buy(node_id: String) -> bool:
+	return not owns(node_id) and revealed(node_id) and royalties >= int(Network.NODES[node_id]["cost"])
+
+
+func buy(node_id: String) -> bool:
+	if not can_buy(node_id):
+		return false
+	royalties -= int(Network.NODES[node_id]["cost"])
+	bought.append(node_id)
+	save()
+	return true
+
+
+## Every content id (card, sponsor, room, encounter) the owned nodes unlock.
+func unlocks() -> Array[String]:
+	var ids: Array[String] = []
+	for node_id in bought:
+		for id: String in Network.NODES[node_id].get("unlocks", []):
+			ids.append(id)
+	return ids
+
+
+## The owned nodes' total for a perk: "budget", "casting_extra", "hand",
+## "heal", "shop_cards", "sponsor_slots", "rerun_slots", "idle_hours" or
+## "royalty_bonus".
+func perk(perk_name: String) -> float:
+	var total := 0.0
+	for node_id in bought:
+		total += float(Network.NODES[node_id].get("perks", {}).get(perk_name, 0.0))
+	return total
+
+
+## The season formats on offer: the standard one, then any that were bought.
+func formats() -> Array[String]:
+	var ids: Array[String] = ["standard"]
+	for node_id in bought:
+		if Network.NODES[node_id].has("format"):
+			ids.append(str(Network.NODES[node_id]["format"]))
+	return ids
+
+
+# --- Reruns ----------------------------------------------------------------------
+
+func rerun_slots() -> int:
+	return Network.RERUN_SLOTS + int(perk("rerun_slots"))
+
+
+func idle_hours() -> float:
+	return Network.IDLE_HOURS + perk("idle_hours")
+
+
+## Royalties per hour from the whole catalogue.
+func rerun_rate() -> float:
+	var rate := 0.0
+	for entry in catalogue:
+		rate += float(entry["rate"])
+	return rate * (1.0 + perk("royalty_bonus"))
+
+
+## Banks the rerun income built up since the last collection, up to
+## idle_hours() of it. Returns the royalties added.
+func collect(now: int) -> int:
+	if last_seen == 0:
+		last_seen = now
+		save()
+		return 0
+	var hours := clampf((now - last_seen) / 3600.0, 0.0, idle_hours())
+	var earned := rerun_rate() * hours + _carry
+	last_seen = now
+	_carry = earned - floorf(earned)
+	royalties += floori(earned)
+	save()
+	return floori(earned)
+
+
+## Files a finished season: pays its royalties at once and puts it in the
+## catalogue if it out-earns what's there. Returns {royalties, entry, kept}.
+func add_season(season: Season) -> Dictionary:
+	seasons_played += 1
+	if season.state == Season.State.RENEWED:
+		renewals += 1
+	var format: Dictionary = Network.FORMATS[season.format]
+	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus"))
+	var lump := roundi((season.total_viewers / 10000.0 * Network.ROYALTIES_PER_10K + (Network.RENEWAL_BONUS if season.state == Season.State.RENEWED else 0)) * scale)
+	var aired := season.episode_index + (1 if season.state != Season.State.PLAYING else 0)
+	var entry := {
+		"title": "Season %d" % seasons_played,
+		"format": season.format,
+		"viewers": season.total_viewers,
+		"episodes": mini(aired, season.episode_count()),
+		"renewed": season.state == Season.State.RENEWED,
+		"moments": season.moments,
+		"rate": snappedf((season.total_viewers / 100000.0 * Network.RERUN_PER_100K + season.moments * Network.RERUN_PER_MOMENT) * float(format.get("royalties", 1.0)), 0.01),
+	}
+	royalties += lump
+	catalogue.append(entry)
+	catalogue.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return float(first["rate"]) > float(second["rate"]))
+	if catalogue.size() > rerun_slots():
+		catalogue.resize(rerun_slots())
+	save()
+	return {"royalties": lump, "entry": entry, "kept": catalogue.has(entry)}

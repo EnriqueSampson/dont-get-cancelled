@@ -28,12 +28,19 @@ func _run_all() -> void:
 
 func _run(path: String) -> void:
 	_scene = path.get_file().get_basename()
+	# Keep the test's profile in memory: never touch a real save.
+	ShowFlow.save_path = ""
 	var scene: PackedScene = load(path)
 	var screen := scene.instantiate()
 	root.add_child(screen)
 	await process_frame
 	_flow = screen.get("flow")
-	_check(_flow.overlay.visible and _flow.episode == null, "a season opens on the casting call")
+	_check(_flow.network.visible and _flow.season == null, "the game opens on the Network")
+	_flow.profile.royalties = 60
+	_flow.network.call("_buy", "precision")
+	_check(_flow.profile.owns("precision") and _flow.profile.royalties == 30, "a node can be bought from the tree")
+	_flow.call("_new_season", "standard")
+	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("tack"), "a season opens on the casting call, with what the Network has unlocked")
 	_flow.call("_start_episode", false)
 	var episode := _flow.episode
 	var detail: Label = _flow.programme.get("_detail")
@@ -111,6 +118,10 @@ func _run(path: String) -> void:
 	_check(_flow.vitals[2].no_signal, "a covered camera shows no signal")
 	_flow.call("_on_next_pressed")
 	_check(_flow.overlay.visible, "wrapping the episode shows the ratings")
+	if _flow.season.state != Season.State.PLAYING:
+		_check(_flow.profile.seasons_played == 1 and _flow.profile.royalties >= 30, "a finished season is filed with the Network")
+		_flow.overlay.season_over.emit()
+		_check(_flow.network.visible and not _flow.overlay.visible, "and the Network opens again")
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.overlay.call("_show_casting")
 		await process_frame

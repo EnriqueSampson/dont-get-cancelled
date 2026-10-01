@@ -151,6 +151,18 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 
 **Question:** after a cancelled season, is there something you want to buy and a reason to come back tomorrow?
 
+**Status (October 1, 2026):** built, waiting on a playtest.
+
+- **The game now opens on the Network**, and every season ends there. A finished season, cancelled or renewed, pays royalties at once (1 per 10,000 viewers, plus 20 for a renewal).
+- **Reruns.** The best three seasons sit in the back catalogue and earn royalties by the hour, for up to 8 hours away. A season's rate comes from its viewers and from how many contestants it left at exactly 1 HP. The Network tells you what came in while you were gone.
+- **The tree** has 30 nodes in eight branches. You see one step ahead of what you own. It adds the cards, sponsors, rooms and encounters that used to be available from the start, improves every season's opening (budget, casting calls, hand, healing, shop, a fourth sponsor slot), grows the catalogue, and opens three formats.
+- **A new showrunner starts with the prototype's pool:** 14 cards, 5 sponsors, two middle rooms and three encounters.
+- **Formats:** Celebrity Season, Shoestring Season and Blood Sport.
+- **The room:** S turns to a shelf behind the chair, with a set playing your reruns and a tape for each season in the catalogue.
+- **The save** is one JSON file (`user://profile.json`). A season in progress is not saved: closing the game mid-season loses that season.
+
+Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
+
 - **A save file.**
 - **Reruns.** Every finished season, renewed or cancelled, joins the back catalogue and earns while you're away, at a rate set by its best moments.
 - **The Network tree:** large, branching and partly hidden. It unlocks cards, sponsors, room rules, sponsor slots, starting budget, executives, encounters and formats.

@@ -22,7 +22,8 @@ func _init(detailed := false) -> void:
 	_header = Label.new()
 	BroadcastTheme.headline(_header, 18, BroadcastTheme.SAFE, Color(0, 0, 0, 0.6))
 	column.add_child(_header)
-	for slot in range(Content.SPONSOR_SLOTS):
+	# One more than a season starts with: the Network can add a slot.
+	for slot in range(Content.SPONSOR_SLOTS + 1):
 		var label := Label.new()
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
 		label.clip_text = true
@@ -44,11 +45,13 @@ func show_season(season: Season) -> void:
 	for slot in range(_slots.size()):
 		var label := _slots[slot]
 		var signed := slot < season.sponsors.size()
+		label.visible = slot < season.sponsor_slots
 		var data: Dictionary = Content.SPONSORS[season.sponsors[slot]] if signed else {}
 		label.text = str(data["name"]) if signed else "open slot"
 		label.tooltip_text = str(data["text"]) if signed else ""
 		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed else BroadcastTheme.MUTED.darkened(0.2))
 		if slot < _texts.size():
+			_texts[slot].visible = label.visible
 			_texts[slot].text = str(data["text"]) if signed else ""
 
 

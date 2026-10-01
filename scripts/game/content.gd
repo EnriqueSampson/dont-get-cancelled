@@ -4,8 +4,9 @@ extends RefCounted
 ## Every card, sponsor, room, perk and number the game runs on, in one place
 ## so tuning means editing this file.
 ##
-## Cards, sponsors and rooms carry a "tier": the Network tree will unlock
-## them tier by tier. Until it exists, a season has everything (TOP_TIER).
+## Cards, sponsors, rooms and encounters carry a "tier". Tier 0 is what a
+## new showrunner starts with; anything higher has to be unlocked in the
+## Network tree (scripts/game/network.gd), by id. See available().
 
 const GROUP_SIZE := 5
 const CAST_SIZE := 100
@@ -14,7 +15,6 @@ const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
 const MAX_HAND := 8
-const TOP_TIER := 2
 ## Survivors heal this share of their max HP between episodes.
 const HEAL_BETWEEN_EPISODES := 0.3
 ## Survive this many episodes to become a star.
@@ -184,33 +184,33 @@ const ORDERS := {
 ## "join" (a newcomer takes a dead contestant's place), and "coin" (two
 ## effect sets, one picked at random).
 const ENCOUNTERS := {
-	"rivals": {"name": "ANOTHER DESK'S GROUP", "text": "Somebody else's contestants come round the corner. Their showrunner is watching you over the top of a monitor.", "options": [
+	"rivals": {"tier": 0, "name": "ANOTHER DESK'S GROUP", "text": "Somebody else's contestants come round the corner. Their showrunner is watching you over the top of a monitor.", "options": [
 		{"label": "LET THEM FIGHT", "text": "Everyone takes 1-4 damage. +20,000 viewers.", "damage": [1, 4], "viewers": 20000},
 		{"label": "SWAP ONE", "text": "Your weakest contestant goes with them. A fresh one joins you.", "trade": true},
 		{"label": "STEER THEM APART", "text": "Nothing happens. The audience checks its phone."},
 	]},
-	"straggler": {"name": "A STRAGGLER", "text": "A contestant from a cancelled desk is slumped against the wall. Your group wants to help.", "options": [
+	"straggler": {"tier": 0, "name": "A STRAGGLER", "text": "A contestant from a cancelled desk is slumped against the wall. Your group wants to help.", "options": [
 		{"label": "AIR THE RESCUE", "text": "+25,000 viewers. Everyone's defiance rises by 1.", "viewers": 25000, "defiance": 1},
 		{"label": "LET THEM JOIN", "text": "They take a dead contestant's place, at low health.", "join": true},
 		{"label": "SPRING A TRAP", "text": "Everyone takes 1-3 damage. +30,000 viewers. Defiance rises by 2.", "damage": [1, 3], "viewers": 30000, "defiance": 2},
 		{"label": "CUT TO COMMERCIAL", "text": "+$15. Nobody sees a thing.", "budget": 15},
 	]},
-	"blindspot": {"name": "A CAMERA BLIND SPOT", "text": "The group has found a corner the cameras can't see, and sat down in it.", "options": [
+	"blindspot": {"tier": 1, "name": "A CAMERA BLIND SPOT", "text": "The group has found a corner the cameras can't see, and sat down in it.", "options": [
 		{"label": "LET THEM REST", "text": "Everyone heals 3. 1 less airtime in the next room.", "heal": 3, "airtime": -1},
 		{"label": "FLUSH THEM OUT", "text": "Everyone takes 1 damage. +1 airtime in the next room. Defiance rises by 1.", "damage": [1, 1], "airtime": 1, "defiance": 1},
 		{"label": "PRETEND YOU DIDN'T SEE", "text": "Everyone's defiance falls by 1.", "defiance": -1},
 	]},
-	"stunt": {"name": "A SPONSOR STUNT", "text": "A sponsor would like the contestants to try the product. The product is not ready.", "options": [
+	"stunt": {"tier": 0, "name": "A SPONSOR STUNT", "text": "A sponsor would like the contestants to try the product. The product is not ready.", "options": [
 		{"label": "DO THE STUNT", "text": "+$30. Everyone takes 1-2 damage.", "budget": 30, "damage": [1, 2]},
 		{"label": "DO IT TWICE", "text": "+$60. Everyone takes 2-4 damage. Defiance rises by 1.", "budget": 60, "damage": [2, 4], "defiance": 1},
 		{"label": "DECLINE POLITELY", "text": "Nothing happens."},
 	]},
-	"contraband": {"name": "CONTRABAND", "text": "One of them has been hiding a first-aid kit since the green room.", "options": [
+	"contraband": {"tier": 1, "name": "CONTRABAND", "text": "One of them has been hiding a first-aid kit since the green room.", "options": [
 		{"label": "CONFISCATE IT", "text": "A Bandage Drone goes into your hand. Defiance rises by 1.", "card": "bandage", "defiance": 1},
 		{"label": "LET THEM USE IT", "text": "Your weakest contestant heals 5. Everyone's defiance falls by 1.", "heal_lowest": 5, "defiance": -1},
 		{"label": "MAKE IT A SEGMENT", "text": "+15,000 viewers. Everyone heals 2.", "viewers": 15000, "heal": 2},
 	]},
-	"door": {"name": "A DOOR THAT ISN'T ON THE FLOOR PLAN", "text": "It wasn't there last week. The System has no comment.", "options": [
+	"door": {"tier": 1, "name": "A DOOR THAT ISN'T ON THE FLOOR PLAN", "text": "It wasn't there last week. The System has no comment.", "options": [
 		{"label": "OPEN IT", "text": "Even odds: +40,000 viewers, or everyone takes 2 damage.", "coin": [{"viewers": 40000}, {"damage": [2, 2]}]},
 		{"label": "BOARD IT UP", "text": "Nothing happens. Probably."},
 	]},
@@ -229,19 +229,21 @@ const PERKS := {
 }
 
 
-## Ids from `pool` (CARDS, SPONSORS or ROOMS) unlocked at `tier`.
-static func unlocked(pool: Dictionary, tier: int) -> Array[String]:
+## Ids from `pool` (CARDS, SPONSORS, ROOMS or ENCOUNTERS) a season can use:
+## the tier 0 ones plus whatever is in `unlocks`, or all of them if
+## `everything` is set.
+static func available(pool: Dictionary, unlocks: Array[String], everything: bool) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in pool:
-		if int(pool[id]["tier"]) <= tier:
+		if everything or int(pool[id]["tier"]) == 0 or unlocks.has(id):
 			ids.append(id)
 	return ids
 
 
-## The rooms for one episode: the first, two different ones from the middle
-## pool, and the last.
-static func draw_rooms(rng: RandomNumberGenerator, tier: int) -> Array[String]:
-	var middle := unlocked(ROOMS, tier)
+## The rooms for one episode: the first, two different ones drawn from
+## `room_ids` (the rooms the season can use), and the last.
+static func draw_rooms(rng: RandomNumberGenerator, room_ids: Array[String]) -> Array[String]:
+	var middle := room_ids.duplicate()
 	middle.erase(FIRST_ROOM)
 	middle.erase(LAST_ROOM)
 	var rooms: Array[String] = [FIRST_ROOM]

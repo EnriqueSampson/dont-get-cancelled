@@ -24,6 +24,9 @@ func _initialize() -> void:
 	_test_defiance()
 	_test_encounters()
 	_test_casting_and_desks()
+	_test_network_tree()
+	_test_profile_seasons()
+	_test_reruns()
 	_test_episode_flow()
 	_test_season_flow()
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
@@ -134,9 +137,10 @@ func _test_gasp() -> void:
 func _test_rooms() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6
-	var drawn := Content.draw_rooms(rng, Content.TOP_TIER)
+	var every: Array[String] = []
+	var drawn := Content.draw_rooms(rng, Content.available(Content.ROOMS, every, true))
 	_check(drawn.size() == Content.ROOMS_PER_EPISODE and drawn[0] == Content.FIRST_ROOM and drawn[3] == Content.LAST_ROOM and drawn[1] != drawn[2] and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[1]) and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[2]), "an episode runs the first room, two different middle rooms and the finale")
-	_check(Content.draw_rooms(rng, 0).all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "a season only draws rooms it has unlocked")
+	_check(Content.draw_rooms(rng, Content.available(Content.ROOMS, every, false)).all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "a season only draws rooms it has unlocked")
 	var plain := _contestant("plain", 20)
 	var blades := _episode([plain], ["laser", "papercuts"], [], ["blades"])
 	_check(blades.damage_range("laser", plain) == Vector2i(2, 4) and blades.damage_range("papercuts", plain) == Vector2i(1, 2), "Blade Hall lets single-target hits roll 2 higher, and leaves hit-everyone cards alone")
@@ -290,7 +294,7 @@ func _test_new_sponsors() -> void:
 	var results := season.end_episode()
 	_check(season.group[0].hp == 1 + ceili(season.group[0].max_hp * 0.6) and int(results["budget_earned"]) == budget_from_viewers + 15 and season.budget == budget_from_viewers + 15, "Second Wind Gym heals survivors 60%; the Daily Obituary pays $15 a death")
 	var shopper := Season.new(12)
-	shopper.tier = 0
+	shopper.everything = false
 	var basic := true
 	for attempt in range(20):
 		var offers := shopper.shop_offers()
@@ -517,6 +521,108 @@ func _test_casting_and_desks() -> void:
 	_check(shopper.cut_card("pit") and shopper.deck.size() == size - 1 and shopper.budget == 100 - Content.REROLL_PRICE - Content.CUT_PRICE and not shopper.cut_card("wrecking"), "cutting removes one copy of a card you hold, for a price")
 	shopper.deck.resize(Content.MIN_DECK)
 	_check(not shopper.cut_card(shopper.deck[0]), "the deck can't be cut below its minimum")
+
+
+func _test_network_tree() -> void:
+	var places := {}
+	var sound := true
+	var unlockable := {}
+	for node_id: String in Network.NODES:
+		var node: Dictionary = Network.NODES[node_id]
+		sound = sound and not places.has(node["at"]) and int(node["cost"]) >= 0
+		places[node["at"]] = node_id
+		for required: String in node["requires"]:
+			sound = sound and Network.NODES.has(required)
+		for id: String in node.get("unlocks", []):
+			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.ENCOUNTERS.has(id))
+			unlockable[id] = true
+		if node.has("format"):
+			sound = sound and Network.FORMATS.has(node["format"])
+		sound = sound and not Network.describe(node_id).is_empty()
+	_check(sound, "every Network node has its own place, real prerequisites and real content")
+	var reachable := true
+	for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS]:
+		for id: String in pool:
+			reachable = reachable and (int(pool[id]["tier"]) == 0 or unlockable.has(id))
+	_check(reachable, "everything beyond the starting pool is unlocked by some node")
+	var profile := Profile.new()
+	_check(profile.owns(Network.ROOT) and profile.revealed("shelf2") and not profile.revealed("idle1") and not profile.can_buy("shelf2"), "a new profile owns the pilot, sees one step ahead and can afford nothing")
+	profile.royalties = 100
+	_check(profile.buy("shelf2") and profile.royalties == 70 and profile.rerun_slots() == Network.RERUN_SLOTS + 2 and profile.revealed("idle1") and not profile.buy("shelf2"), "buying a node spends royalties, applies it and reveals what's behind it")
+	_check(not profile.buy("royalty1") and profile.buy("precision") and profile.unlocks().has("tack") and profile.buy("budget1") and is_equal_approx(profile.perk("budget"), 20.0), "nodes unlock content and add up as perks; a hidden node can't be bought")
+	profile.royalties = 500
+	profile.buy("heal")
+	profile.buy("offers")
+	_check(profile.formats() == (["standard"] as Array[String]) and profile.buy("celebrity") and profile.formats().has("celebrity"), "a format node adds a format to choose from")
+
+
+func _test_profile_seasons() -> void:
+	var fresh := Season.new(41, Profile.new())
+	_check(fresh.pool_ids(Content.CARDS).size() == 14 and fresh.pool_ids(Content.SPONSORS).size() == 5 and fresh.pool_ids(Content.ENCOUNTERS).size() == 3 and fresh.budget == 0, "a new showrunner's season has only the starting pool")
+	fresh.begin_episode()
+	_check(fresh.episode.rooms.size() == Content.ROOMS_PER_EPISODE and fresh.episode.rooms.all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "and only the starting rooms")
+	var veteran := Profile.new()
+	veteran.royalties = 1000
+	for node_id: String in ["budget1", "casting", "budget2", "hand", "heal", "offers", "precision", "sales1", "sales2", "sales3", "slot4", "rooms1"]:
+		veteran.buy(node_id)
+	var season := Season.new(42, veteran)
+	_check(season.budget == 50 and season.sponsor_slots == Content.SPONSOR_SLOTS + 1 and season.pool_ids(Content.CARDS).has("tack") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
+	_check(season.casting_call().size() == Content.GROUP_SIZE + Content.CASTING_EXTRA + 1, "and its casting calls")
+	season.begin_episode()
+	_check(season.episode.hand.size() == Content.OPENING_HAND + 1, "and its opening hand")
+	var celebrity := Season.new(43, null, "celebrity")
+	_check(celebrity.cast.all(func(contestant: Contestant) -> bool: return contestant.is_star() and contestant.defiance == 1), "a celebrity season's cast arrive famous and aggrieved")
+	var shoestring := Season.new(44, null, "shoestring")
+	shoestring.begin_episode()
+	_check(shoestring.target() == roundi(Content.EPISODE_TARGETS[0] * 0.8) and shoestring.episode.airtime == Content.AIRTIME_PER_ROOM - 1 and shoestring.episode.airtime_notes.has("-1 Shoestring Season"), "a shoestring season has lower targets and less airtime")
+	var blood := Season.new(45, null, "bloodsport")
+	blood.deaths = 3
+	blood.begin_episode()
+	blood.episode.contestants[0].hp = 1
+	blood.episode.hand.assign(["papercuts"])
+	blood.episode.play(0, -1)
+	_check(blood.episode.contestants[0].shock_scale == 1.0, "in blood sport a death never pays less")
+
+
+func _test_reruns() -> void:
+	var profile := Profile.new()
+	var season := Season.new(51)
+	season.total_viewers = 500000
+	season.moments = 3
+	season.state = Season.State.CANCELLED
+	var filed := profile.add_season(season)
+	_check(int(filed["royalties"]) == 50 and profile.royalties == 50 and filed["kept"] and is_equal_approx(profile.rerun_rate(), 5 * Network.RERUN_PER_100K + 3 * Network.RERUN_PER_MOMENT) and profile.seasons_played == 1, "a finished season pays royalties at once and joins the back catalogue")
+	season.state = Season.State.RENEWED
+	_check(int(profile.add_season(season)["royalties"]) == 50 + Network.RENEWAL_BONUS and profile.renewals == 1, "a renewed season pays a bonus")
+	var flop := Season.new(52)
+	flop.total_viewers = 20000
+	flop.state = Season.State.CANCELLED
+	profile.add_season(season)
+	var shelved := profile.add_season(flop)
+	_check(profile.catalogue.size() == Network.RERUN_SLOTS and not shelved["kept"] and int(shelved["royalties"]) == 2, "the catalogue keeps only its best earners; a flop still pays its royalties")
+	var earner := Profile.new()
+	earner.catalogue.append({"title": "Season 1", "rate": 2.5})
+	_check(earner.collect(1000) == 0 and earner.last_seen == 1000, "nothing has built up the first time a profile is opened")
+	_check(earner.collect(1000 + 2 * 3600) == 5 and earner.royalties == 5, "reruns earn by the hour")
+	_check(earner.collect(1000 + 200 * 3600) == roundi(2.5 * Network.IDLE_HOURS), "but only for so many hours away")
+	_check(earner.collect(1000 + 200 * 3600 + 900) == 0 and earner.collect(1000 + 200 * 3600 + 1800) == 1, "and part-royalties carry over")
+	var path := "user://test_profile.json"
+	var saved := Profile.load_from(path)
+	saved.royalties = 77
+	saved.bought.append("shelf2")
+	saved.catalogue.append({"title": "Season 9", "rate": 1.5, "viewers": 300000})
+	saved.save()
+	var loaded := Profile.load_from(path)
+	_check(loaded.royalties == 77 and loaded.owns("shelf2") and loaded.catalogue.size() == 1 and str(loaded.catalogue[0]["title"]) == "Season 9" and is_equal_approx(loaded.rerun_rate(), 1.5), "a profile survives being saved and loaded")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var counted := Season.new(53)
+	counted.begin_episode()
+	for contestant in counted.group:
+		contestant.spectacle = 50.0
+	counted.group[0].hp = 1
+	counted.group[1].hp = 1
+	counted.end_episode()
+	_check(counted.moments == 2, "a season remembers how many it left at exactly 1 HP")
 
 
 func _test_episode_flow() -> void:

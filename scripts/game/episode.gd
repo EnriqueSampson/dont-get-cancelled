@@ -47,12 +47,18 @@ var _encounter_done := false
 var _mutinied := false
 ## Airtime an encounter added to, or took from, the next room.
 var _airtime_shift := 0
+## What the season's format does to every room's airtime, and its name.
+var _format_airtime := 0
+var _format_name := ""
+var _no_fatigue := false
 var _ogre_used := false
 var _rng: RandomNumberGenerator
 
 
 ## With no `room_ids`, every room is the plain first room. `setup` carries
-## what the season decides: "order", "encounters", "spares", "deaths_before".
+## what the season decides: "order", "encounters", "spares", "deaths_before",
+## "no_fatigue", "hand" (cards to open with) and "airtime" (a change to
+## every room's airtime, with "airtime_why" to explain it).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -61,6 +67,9 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	encounters = setup.get("encounters", {})
 	spares.assign(setup.get("spares", []))
 	deaths_before = int(setup.get("deaths_before", 0))
+	_no_fatigue = bool(setup.get("no_fatigue", false))
+	_format_airtime = int(setup.get("airtime", 0))
+	_format_name = str(setup.get("airtime_why", ""))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -70,7 +79,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		contestants[_rng.randi_range(0, contestants.size() - 1)].protected = true
 	draw_pile = deck.duplicate()
 	_shuffle(draw_pile)
-	_draw(Content.OPENING_HAND)
+	_draw(int(setup.get("hand", Content.OPENING_HAND)))
 	_enter_room()
 
 
@@ -385,6 +394,7 @@ func _enter_room() -> Array[Dictionary]:
 		_shift_airtime(1, "Unpaid Intern")
 	_shift_airtime(int(rule.get("airtime", 0)), str(rule["name"]).capitalize())
 	_shift_airtime(int(order_data().get("airtime", 0)), str(order_data().get("name", "")).capitalize())
+	_shift_airtime(_format_airtime, _format_name)
 	_shift_airtime(_airtime_shift, "the corridor")
 	airtime = maxi(1, airtime)
 	_airtime_shift = 0
@@ -513,7 +523,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	target.hp -= damage
 	events.append({"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage})
 	if not target.is_alive():
-		target.shock_scale = pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here) * (1.0 + death_bonus)
+		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus)
 		deaths_here += 1
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
 		# Everyone else saw it.

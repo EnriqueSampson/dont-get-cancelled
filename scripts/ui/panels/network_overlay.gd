@@ -1,0 +1,242 @@
+class_name NetworkOverlay
+extends ColorRect
+
+## The Network: the screen between seasons. It shows your royalties, the
+## tree they buy (scripts/game/network.gd), the back catalogue earning them,
+## and the way into the next season.
+
+signal start_season(format_id: String)
+
+const NODE_SIZE := Vector2(144, 58)
+const COLUMN_STEP := 152.0
+const ROW_STEP := 76.0
+## Where the first column and the first row of nodes start in the tree.
+const ORIGIN := Vector2(8, 24)
+
+var _profile: Profile
+var _format := "standard"
+var _royalties: Label
+var _news: Label
+var _tree: Control
+var _info: Label
+var _catalogue: Label
+var _formats: HBoxContainer
+var _start: Button
+
+
+func _init() -> void:
+	theme = BroadcastTheme.build()
+	color = Color(0.03, 0.02, 0.06, 0.96)
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 18)
+	add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	margin.add_child(column)
+
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "THE NETWORK"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	BroadcastTheme.headline(title, 36, BroadcastTheme.GOLD)
+	header.add_child(title)
+	_royalties = Label.new()
+	BroadcastTheme.headline(_royalties, 30, BroadcastTheme.SAFE)
+	header.add_child(_royalties)
+	_news = Label.new()
+	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_news.add_theme_color_override("font_color", BroadcastTheme.TEXT)
+	column.add_child(_news)
+
+	# The tree is drawn in one row of columns; centre it in the window.
+	var tree_row := CenterContainer.new()
+	column.add_child(tree_row)
+	_tree = Control.new()
+	_tree.custom_minimum_size = Vector2(ORIGIN.x * 2.0 + COLUMN_STEP * (Network.COLUMNS.size() - 1) + NODE_SIZE.x, ORIGIN.y + ROW_STEP * 5.0)
+	_tree.draw.connect(_draw_tree)
+	tree_row.add_child(_tree)
+
+	var info_panel := PanelContainer.new()
+	info_panel.custom_minimum_size.y = 54
+	info_panel.add_theme_stylebox_override("panel", BroadcastTheme.panel_style(10))
+	column.add_child(info_panel)
+	_info = Label.new()
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	info_panel.add_child(_info)
+
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 18)
+	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(bottom)
+	_catalogue = Label.new()
+	_catalogue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_catalogue.add_theme_font_size_override("font_size", 14)
+	_catalogue.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	bottom.add_child(_catalogue)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 520
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.add_theme_constant_override("separation", 8)
+	bottom.add_child(right)
+	_formats = HBoxContainer.new()
+	_formats.add_theme_constant_override("separation", 6)
+	right.add_child(_formats)
+	_start = Button.new()
+	_start.custom_minimum_size = Vector2(0, 58)
+	_start.add_theme_font_size_override("font_size", 26)
+	_start.focus_mode = Control.FOCUS_NONE
+	_start.pressed.connect(func() -> void: start_season.emit(_format))
+	right.add_child(_start)
+
+
+## Opens the Network on `profile`. `report` says what has just come in:
+## "idle" (royalties earned while away) and "season" (what Profile.add_season
+## returned for a season that has just ended, or {}).
+func show_network(profile: Profile, report: Dictionary) -> void:
+	_profile = profile
+	if not profile.formats().has(_format):
+		_format = "standard"
+	var news := PackedStringArray()
+	var season: Dictionary = report.get("season", {})
+	if not season.is_empty():
+		var entry: Dictionary = season["entry"]
+		news.append("%s brought in %d royalties%s." % [entry["title"], int(season["royalties"]), " and went into the back catalogue" if season["kept"] else ", and wasn't good enough for the back catalogue"])
+	if int(report.get("idle", 0)) > 0:
+		news.append("While you were gone, your reruns earned %d royalties." % int(report["idle"]))
+	if news.is_empty():
+		news.append("Every season you finish, cancelled or not, pays royalties and can earn more as a rerun while you're away. Spend them on the tree: you can see one step ahead of what you own." if profile.seasons_played == 0 else "The reruns are running. The tree is waiting.")
+	_news.text = "  ".join(news)
+	_refresh()
+	visible = true
+
+
+func _refresh() -> void:
+	_royalties.text = "ROYALTIES  %d" % _profile.royalties
+	_rebuild_tree()
+	_rebuild_formats()
+	_show_format()
+	var lines := PackedStringArray(["BACK CATALOGUE  ·  %d of %d shelves  ·  %s royalties an hour, for up to %d hours away" % [_profile.catalogue.size(), _profile.rerun_slots(), VitalsPanel.number(snappedf(_profile.rerun_rate(), 0.1)), roundi(_profile.idle_hours())]])
+	for entry in _profile.catalogue:
+		lines.append("%s%s   %s viewers over %d episode%s   %s an hour" % [entry["title"], "  ★ renewed" if entry.get("renewed", false) else "", LiveBadge.format_count(int(entry.get("viewers", 0))), int(entry.get("episodes", 0)), "" if int(entry.get("episodes", 0)) == 1 else "s", VitalsPanel.number(snappedf(float(entry["rate"]), 0.1))])
+	if _profile.catalogue.is_empty():
+		lines.append("Nothing on the shelves yet.")
+	_catalogue.text = "\n".join(lines)
+	_start.text = "START SEASON %d ▶" % (_profile.seasons_played + 1)
+
+
+func _rebuild_tree() -> void:
+	for child in _tree.get_children():
+		_tree.remove_child(child)
+		child.queue_free()
+	for index in range(Network.COLUMNS.size()):
+		var heading := Label.new()
+		heading.text = Network.COLUMNS[index]
+		heading.position = Vector2(ORIGIN.x + index * COLUMN_STEP, ORIGIN.y + ROW_STEP - 17.0)
+		heading.size = Vector2(NODE_SIZE.x, 18)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heading.add_theme_font_size_override("font_size", 11)
+		heading.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+		_tree.add_child(heading)
+	for node_id: String in Network.NODES:
+		var node: Dictionary = Network.NODES[node_id]
+		var button := Button.new()
+		button.position = _place(node_id)
+		button.size = NODE_SIZE
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.clip_text = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 12)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			var style := BroadcastTheme.button_style(state)
+			style.content_margin_left = 6
+			style.content_margin_right = 6
+			if _profile.owns(node_id):
+				style.bg_color = BroadcastTheme.GOLD.darkened(0.62)
+				style.border_color = BroadcastTheme.GOLD
+			button.add_theme_stylebox_override(state, style)
+		if _profile.owns(node_id):
+			button.text = "%s\nOWNED" % node["name"]
+			button.add_theme_color_override("font_color", BroadcastTheme.GOLD)
+			button.add_theme_color_override("font_hover_color", BroadcastTheme.GOLD)
+		elif _profile.revealed(node_id):
+			button.text = "%s\n%d" % [node["name"], int(node["cost"])]
+			if not _profile.can_buy(node_id):
+				button.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+			button.pressed.connect(_buy.bind(node_id))
+		else:
+			button.text = "? ? ?"
+			button.disabled = true
+		button.mouse_entered.connect(_describe.bind(node_id))
+		button.mouse_exited.connect(_show_format)
+		_tree.add_child(button)
+	_tree.queue_redraw()
+
+
+func _rebuild_formats() -> void:
+	for child in _formats.get_children():
+		_formats.remove_child(child)
+		child.queue_free()
+	var formats := _profile.formats()
+	_formats.visible = formats.size() > 1
+	for format_id in formats:
+		var button := Button.new()
+		button.text = str(Network.FORMATS[format_id]["name"])
+		button.toggle_mode = true
+		button.button_pressed = format_id == _format
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 13)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(func() -> void:
+			_format = format_id
+			_rebuild_formats()
+			_show_format())
+		_formats.add_child(button)
+
+
+func _buy(node_id: String) -> void:
+	if _profile.buy(node_id):
+		_refresh()
+		_describe(node_id)
+
+
+## Puts a node's details on the info line.
+func _describe(node_id: String) -> void:
+	var node: Dictionary = Network.NODES[node_id]
+	if not _profile.revealed(node_id):
+		_info.text = "Something further down this branch. Buy what leads to it to find out."
+		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+		return
+	var cost := "Owned." if _profile.owns(node_id) else "%d royalties%s." % [int(node["cost"]), "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.royalties]
+	_info.text = "%s   %s   %s" % [node["name"], Network.describe(node_id), cost]
+	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
+
+
+## The info line's resting state: the format the next season will use.
+func _show_format() -> void:
+	var format: Dictionary = Network.FORMATS[_format]
+	_info.text = "NEXT: %s   %s" % [format["name"], format["text"]]
+	_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+
+
+func _place(node_id: String) -> Vector2:
+	var at: Vector2i = Network.NODES[node_id]["at"]
+	# The pilot sits above the middle of the tree.
+	var column := (Network.COLUMNS.size() - 1) * 0.5 if node_id == Network.ROOT else float(at.x)
+	return ORIGIN + Vector2(column * COLUMN_STEP, at.y * ROW_STEP)
+
+
+## The lines from each node to what it requires: gold where both are owned.
+func _draw_tree() -> void:
+	for node_id: String in Network.NODES:
+		var top := _place(node_id) + Vector2(NODE_SIZE.x * 0.5, 0.0)
+		for required: String in Network.NODES[node_id]["requires"]:
+			var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)
+			var colour := BroadcastTheme.GOLD if _profile != null and _profile.owns(node_id) else BroadcastTheme.PANEL_EDGE
+			var bend := bottom.y + (top.y - bottom.y) * 0.3
+			_tree.draw_polyline(PackedVector2Array([bottom, Vector2(bottom.x, bend), Vector2(top.x, bend), top]), colour, 2.0)

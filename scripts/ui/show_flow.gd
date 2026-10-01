@@ -10,8 +10,13 @@ signal episode_started
 signal episode_ended
 ## The group has walked into the next room.
 signal room_entered
+## Royalties, the Network or the back catalogue have changed.
+signal profile_changed
 
 const SLOT_COUNT := 5
+
+## Where the profile is saved. Empty keeps it in memory only (the tests).
+static var save_path := "user://profile.json"
 ## How long the reel spins, the extra when the roll could kill, the silent
 ## beat before that roll lands, the gap between contestants hit by one card,
 ## and the pause before a gasp. A click skips whatever is left.
@@ -21,6 +26,8 @@ const HUSH_SECONDS := 0.45
 const STAGGER_SECONDS := 0.14
 const GASP_SECONDS := 0.45
 
+## What carries over between seasons: royalties, the Network, the reruns.
+var profile: Profile
 var season: Season
 var episode: Episode
 
@@ -35,6 +42,7 @@ var desk: Node
 var system: SystemLowerThird
 var overlay: ResultsOverlay
 var encounter: EncounterOverlay
+var network: NetworkOverlay
 var sound: SoundBoard
 
 var _selected_card := -1
@@ -48,6 +56,8 @@ var _line_priority := 0
 ## What contestants did against the show in the events being shown, for
 ## the programme monitor's notice line.
 var _notices := PackedStringArray()
+## What the Network made of the season that has just ended.
+var _season_report := {}
 ## How the stage draws the hits of the card being played (StageView.style_of).
 var _style := "slash"
 var _rng := RandomNumberGenerator.new()
@@ -67,17 +77,30 @@ func start() -> void:
 	desk.connect("card_hovered", _on_card_hovered)
 	desk.connect("next_pressed", _on_next_pressed)
 	overlay.next_episode.connect(func(picks: Array[Contestant]) -> void: _start_episode(true, picks))
-	overlay.new_season.connect(_new_season)
+	overlay.season_over.connect(func() -> void: _open_network(_season_report))
 	encounter.chosen.connect(_on_encounter_chosen)
-	_new_season()
+	network.start_season.connect(_new_season)
+	profile = Profile.load_from(save_path)
+	_open_network({})
 
 
 # --- Flow ----------------------------------------------------------------------
 
+## The Network: where the game opens and where every season ends. `report`
+## is what Profile.add_season returned for a season just finished, or {}.
+func _open_network(report: Dictionary) -> void:
+	overlay.visible = false
+	encounter.visible = false
+	var idle := profile.collect(int(Time.get_unix_time_from_system()))
+	network.show_network(profile, {"idle": idle, "season": report})
+	profile_changed.emit()
+
+
 ## A season opens on its first casting call; the episode starts once the
 ## player has picked their group.
-func _new_season() -> void:
-	season = Season.new()
+func _new_season(format_id: String) -> void:
+	network.visible = false
+	season = Season.new(0, profile, format_id)
 	system.say(SystemVoice.line("season_start", [], _rng))
 	overlay.show_casting(season)
 
@@ -199,7 +222,12 @@ func _wrap_episode() -> void:
 			for contestant in season.group:
 				if contestant.is_alive() and contestant.fame == Content.STAR_FAME:
 					system.say(SystemVoice.line("star", [contestant.display_name], _rng))
-	overlay.show_results(season, results)
+	# A finished season is filed with the Network at once, so quitting on the
+	# results screen can't lose it.
+	_season_report = profile.add_season(season) if season.state != Season.State.PLAYING else {}
+	overlay.show_results(season, results, _season_report)
+	if not _season_report.is_empty():
+		profile_changed.emit()
 	episode_ended.emit()
 
 

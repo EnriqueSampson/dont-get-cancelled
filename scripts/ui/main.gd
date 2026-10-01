@@ -71,3 +71,5 @@ func _build() -> void:
 	add_child(flow.encounter)
 	flow.overlay = ResultsOverlay.new()
 	add_child(flow.overlay)
+	flow.network = NetworkOverlay.new()
+	add_child(flow.network)
