@@ -70,10 +70,20 @@ func set_lines(lines: Array[String]) -> void:
 ## Says `text` now (it holds, then the cycle resumes). When stacked, a line
 ## too long for the space is shown in pages.
 func say(text: String) -> void:
+	_tag.text = "SYSTEM"
+	_tag.add_theme_color_override("font_color", BroadcastTheme.CYAN)
 	_pages = _paginate(text)
 	_show_page()
 	if auto_hide:
 		visible = true
+
+
+## Someone else has the line: says `text` under another name, until the
+## System next speaks.
+func hijack(text: String, who: String) -> void:
+	say(text)
+	_tag.text = who
+	_tag.add_theme_color_override("font_color", BroadcastTheme.MAGENTA)
 
 
 ## The text on show: the whole line, or the page of it being shown.

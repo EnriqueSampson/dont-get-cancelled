@@ -36,6 +36,9 @@ var fallen: Array[Contestant] = []
 ## Viewers and budget picked up in encounters.
 var bonus_viewers := 0
 var budget_bonus := 0
+## What the contestants made of this episode's choices: up for mercy in a
+## corridor or letting a runner go, down for cruelty. See Profile.trust.
+var trust := 0
 ## Deaths on this desk before the episode and during it: each one pays less
 ## than the last (Content.SHOCK_FATIGUE).
 var deaths_before := 0
@@ -51,14 +54,19 @@ var _airtime_shift := 0
 var _format_airtime := 0
 var _format_name := ""
 var _no_fatigue := false
+var _friendly_acts := false
+var _escape_pay := 1.0
 var _ogre_used := false
 var _rng: RandomNumberGenerator
 
 
 ## With no `room_ids`, every room is the plain first room. `setup` carries
 ## what the season decides: "order", "encounters", "spares", "deaths_before",
-## "no_fatigue", "hand" (cards to open with) and "airtime" (a change to
-## every room's airtime, with "airtime_why" to explain it).
+## "no_fatigue", "hand" (cards to open with), "airtime" (a change to every
+## room's airtime, with "airtime_why" to explain it), "bonus_cards" (extra
+## cards in the opening hand), "friendly_acts" (defiant contestants never
+## act against your hand, airtime or cameras) and "escape_pay" (what an
+## escaped contestant's spectacle is multiplied by).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -70,6 +78,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_no_fatigue = bool(setup.get("no_fatigue", false))
 	_format_airtime = int(setup.get("airtime", 0))
 	_format_name = str(setup.get("airtime_why", ""))
+	_friendly_acts = bool(setup.get("friendly_acts", false))
+	_escape_pay = float(setup.get("escape_pay", 1.0))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -80,6 +90,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	draw_pile = deck.duplicate()
 	_shuffle(draw_pile)
 	_draw(int(setup.get("hand", Content.OPENING_HAND)))
+	for card_id: String in setup.get("bonus_cards", []):
+		hand.append(card_id)
 	_enter_room()
 
 
@@ -295,6 +307,7 @@ func next_room() -> Array[Dictionary]:
 	for contestant in contestants:
 		if contestant.running and contestant.is_alive():
 			contestant.escaped = true
+			trust += 2
 			events.append({"kind": "escaped", "who": contestant, "amount": 0, "text": "%s got away" % contestant.display_name})
 		contestant.running = false
 	room += 1
@@ -344,7 +357,7 @@ func results() -> Dictionary:
 		var multiplier := Content.shock_multiplier(sponsors) * contestant.shock_scale
 		var label := "DIED ON AIR"
 		if contestant.escaped:
-			multiplier = 1.0
+			multiplier = _escape_pay
 			label = "ESCAPED"
 		elif contestant.is_alive():
 			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors)
@@ -376,7 +389,7 @@ func order_factor() -> float:
 ## escaped pays for what was done to them, with no close call on top.
 func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
-		return roundi(contestant.spectacle * Content.VIEWERS_PER_SPECTACLE)
+		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
 	return Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors, contestant.shock_scale)
 
 
@@ -620,6 +633,9 @@ func _defiant_acts() -> Array[Dictionary]:
 		# Nobody runs without the nerve for it, or from the last room: they sit in.
 		if act == "run" and (rebel.defiance < Content.ESCAPE_DEFIANCE or is_last_room()):
 			act = "sitin"
+		# With friends in the green room, nobody goes after the showrunner.
+		if _friendly_acts and ["sabotage", "mic", "camera"].has(act):
+			act = "rally"
 		match act:
 			"sabotage":
 				if not hand.is_empty():
@@ -702,6 +718,7 @@ func _apply_effects(effects: Dictionary) -> Array[Dictionary]:
 	if effects.has("coin"):
 		var sides: Array = effects["coin"]
 		return _apply_effects(sides[_rng.randi_range(0, sides.size() - 1)])
+	trust += int(effects.get("trust", 0))
 	if effects.has("viewers"):
 		bonus_viewers += int(effects["viewers"])
 		events.append({"kind": "bonus", "who": null, "amount": int(effects["viewers"]), "text": "+%d viewers" % int(effects["viewers"])})

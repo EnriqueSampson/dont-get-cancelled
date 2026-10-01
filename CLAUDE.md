@@ -9,7 +9,7 @@ Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card g
 ```sh
 godot --path .                                                 # play, in the 3D control room
 godot --path . res://scenes/Main.tscn                          # play on the flat screen
-godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures
+godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures (a test stopped by a script error counts as one)
 godot --headless --path . --script res://tests/ui_smoke.gd     # plays every kind of roll through both screens
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --import                             # after adding a class_name script
@@ -35,6 +35,7 @@ After adding a `class_name` script while the editor is open, restart the editor 
   - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
   - `season.gd`: episodes, targets, casting, the rival desks, budget and shop;
   - `network.gd`: the Network tree and the season formats (what royalties buy);
+  - `story.gd`: the story beats, endings and what colleagues and contestants say, all as data keyed to the profile's record;
   - `profile.gd`: what carries over between seasons (royalties, nodes owned, the back catalogue of reruns), saved to `user://profile.json`. A `Season` made without a profile has every card, sponsor and room; made with one, only what the tree has unlocked;
   - `system_voice.gd`: the System's lines.
 - The save lives at `~/Library/Application Support/Godot/app_userdata/Don't Get Cancelled/profile.json`. Delete it for a fresh start. The tests never touch it (`ShowFlow.save_path = ""`).

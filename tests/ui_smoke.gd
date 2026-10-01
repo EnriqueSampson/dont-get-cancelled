@@ -122,6 +122,17 @@ func _run(path: String) -> void:
 		_check(_flow.profile.seasons_played == 1 and _flow.profile.royalties >= 30, "a finished season is filed with the Network")
 		_flow.overlay.season_over.emit()
 		_check(_flow.network.visible and not _flow.overlay.visible, "and the Network opens again")
+		_check(_flow.story.visible, "with the first note from the green room")
+		_flow.story.closed.emit()
+		_check(_flow.profile.seen.has("receipt"), "which is put away once read")
+		_flow.profile.bought.append(Network.RESISTANCE_ROOT)
+		_flow.profile.seen.append("hijack")
+		_flow.network.set("_tab", "resistance")
+		_flow.network.refresh()
+		_flow.system.hijack("A TEST OF THE OTHER LINE", "CH 13")
+		_flow.programme.stage.stare(1.0)
+		_flow.profile_changed.emit()
+		await process_frame
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.overlay.call("_show_casting")
 		await process_frame

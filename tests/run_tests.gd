@@ -5,38 +5,33 @@ extends SceneTree
 
 var _checks := 0
 var _failures := 0
+var _finished := false
 
 
 func _initialize() -> void:
-	_test_close_call()
-	_test_hits_and_perks()
-	_test_ogre_and_shield()
-	_test_kill_chance()
-	_test_gasp()
-	_test_rooms()
-	_test_statuses()
-	_test_new_cards()
-	_test_nerves()
-	_test_new_sponsors()
-	_test_fame_and_fatigue()
-	_test_orders()
-	_test_star_acts()
-	_test_defiance()
-	_test_encounters()
-	_test_casting_and_desks()
-	_test_network_tree()
-	_test_profile_seasons()
-	_test_reruns()
-	_test_episode_flow()
-	_test_season_flow()
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
+		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
+
+
+## Runs one test. A script error stops a test where it is without failing
+## anything, so each test sets _finished on its last line and one that
+## doesn't is counted as a failure.
+func _run(test: Callable) -> void:
+	_finished = false
+	test.call()
+	if not _finished:
+		_checks += 1
+		_failures += 1
+		printerr("FAILED: %s stopped early on a script error" % test.get_method())
 
 
 func _test_close_call() -> void:
 	_check(Content.close_call_multiplier(1, 20, []) == 10.0 and Content.close_call_multiplier(1, 20, ["thread"]) == 20.0, "exactly 1 HP is the jackpot (x20 with Thread & Needle)")
 	_check(Content.close_call_multiplier(3, 20, []) == 5.0 and Content.close_call_multiplier(6, 20, []) == 3.0 and Content.close_call_multiplier(10, 20, []) == 1.5 and Content.close_call_multiplier(18, 20, []) == 1.0, "the payout falls as health rises")
 	_check(Content.close_call_multiplier(0, 20, []) == 0.0, "the dead pay no close-call bonus")
+	_finished = true
 
 
 func _test_hits_and_perks() -> void:
@@ -60,6 +55,7 @@ func _test_hits_and_perks() -> void:
 	var preview := Episode.new([chilled] as Array[Contestant], ["blade"] as Array[String], ["splat"], rng)
 	chilled.chill = 3
 	_check(preview.damage_range("blade", chilled) == Vector2i(3 + 3 + 1 - 1, 7 + 3 + 1 - 1) and preview.damage_range("bandage", chilled) == Vector2i.ZERO and preview.damage_range("coin", chilled).x == 0, "the risk preview counts chill, sponsors and perks")
+	_finished = true
 
 
 func _test_ogre_and_shield() -> void:
@@ -78,6 +74,7 @@ func _test_ogre_and_shield() -> void:
 	shielded.shielded = true
 	guarded.play(0, 0)
 	_check(shielded.hp == 20 and not shielded.shielded, "a shield blocks one hit")
+	_finished = true
 
 
 func _test_kill_chance() -> void:
@@ -102,6 +99,7 @@ func _test_kill_chance() -> void:
 	var second := _contestant("plain", 1)
 	var insured := Episode.new([first, second] as Array[Contestant], ["papercuts"] as Array[String], ["ogre"], rng)
 	_check(insured.kill_chance("laser", first) == 0.0 and insured.kill_chance("papercuts", first) == 0.0 and is_equal_approx(insured.kill_chance("papercuts", second), 1.0), "Ogre-Shield covers the first lethal hit, not the second")
+	_finished = true
 
 
 func _test_gasp() -> void:
@@ -132,6 +130,7 @@ func _test_gasp() -> void:
 	safe.gasp = 1.0
 	safe.reset_for_episode()
 	_check(safe.gasp == 0.0, "gasps reset between episodes")
+	_finished = true
 
 
 func _test_rooms() -> void:
@@ -170,6 +169,7 @@ func _test_rooms() -> void:
 	var confess := _episode([weak, strong], [], [], ["green", "confessional"])
 	confess.next_room()
 	_check(weak.spotlight == 2.0 and strong.spotlight == 1.0, "the Confessional puts the weakest contestant in the spotlight")
+	_finished = true
 
 
 func _test_statuses() -> void:
@@ -194,6 +194,7 @@ func _test_statuses() -> void:
 	_play(dare, "dare", 0)
 	var outcomes := dare.hit_outcomes("blade", scared)
 	_check(scared.fear and outcomes.size() == 2 and int(outcomes[0]["damage"]) == 3 and int(outcomes[1]["damage"]) == 7 and is_equal_approx(float(outcomes[0]["chance"]), 0.5), "a terrified contestant's hits roll only the lowest or highest number")
+	_finished = true
 
 
 func _test_new_cards() -> void:
@@ -226,6 +227,7 @@ func _test_new_cards() -> void:
 	_play(montage, "montage", -1)
 	_play(montage, "guillotine", 0)
 	_check(not victim.is_alive() and montage.payout(victim) == roundi(victim.spectacle * Content.SHOCK_MULTIPLIER * 2.0 * Content.VIEWERS_PER_SPECTACLE), "Tearful Montage doubles the shock of a death in its room")
+	_finished = true
 
 
 func _test_nerves() -> void:
@@ -247,6 +249,7 @@ func _test_nerves() -> void:
 	episode.next_room()
 	_play(episode, "laser", 2)
 	_check(fainter.hp == 1 and not fainter.fainted, "they wake in the next room and only faint once an episode")
+	_finished = true
 
 
 func _test_new_sponsors() -> void:
@@ -302,6 +305,7 @@ func _test_new_sponsors() -> void:
 			basic = basic and int(Content.CARDS[card_id]["tier"]) == 0
 		basic = basic and int(Content.SPONSORS[str(offers["sponsor"])]["tier"]) == 0
 	_check(basic, "the shop only offers what the season has unlocked")
+	_finished = true
 
 
 func _test_fame_and_fatigue() -> void:
@@ -316,6 +320,7 @@ func _test_fame_and_fatigue() -> void:
 	_play(tired, "laser", 1)
 	_check(is_equal_approx(first.shock_scale, pow(Content.SHOCK_FATIGUE, 2)) and is_equal_approx(second.shock_scale, pow(Content.SHOCK_FATIGUE, 3)), "each death in a season pays less than the one before")
 	_check(tired.payout(first) == roundi(first.spectacle * Content.SHOCK_MULTIPLIER * pow(Content.SHOCK_FATIGUE, 2) * Content.VIEWERS_PER_SPECTACLE), "a tired audience's shock is what the death pays")
+	_finished = true
 
 
 func _test_orders() -> void:
@@ -345,6 +350,7 @@ func _test_orders() -> void:
 	_check(one.protected != two.protected and nephew.order_factor() == 1.0, "THE SPONSOR'S NEPHEW marks one contestant")
 	_play(nephew, "laser", nephew.contestants.find(favoured))
 	_check(is_equal_approx(nephew.order_factor(), 0.5), "their death costs half the episode's viewers")
+	_finished = true
 
 
 func _test_star_acts() -> void:
@@ -377,6 +383,7 @@ func _test_star_acts() -> void:
 				episode.next_room()
 				seen["camera"] = not unseen.hidden
 	_check(seen.size() == Content.DEFIANT_ACTS.size() and seen.values().all(func(worked: bool) -> bool: return worked), "a defiant contestant can sabotage a card, steal the mic, shield or rally the group, cover a camera, sit in or run")
+	_finished = true
 
 
 func _test_defiance() -> void:
@@ -441,6 +448,7 @@ func _test_defiance() -> void:
 	_check(reasons.blocked_reason(reasons.hand.find("flame")) == "BANNED BY ORDER" and reasons.blocked_reason(reasons.hand.find("wrecking")) == "NEEDS 2 AIRTIME" and reasons.blocked_reason(reasons.hand.find("laser")) == "", "a card that can't be played says why")
 	var notes := Episode.new([plain] as Array[Contestant], [] as Array[String], ["intern"], RandomNumberGenerator.new(), ["lounge"] as Array[String], {"order": "cuts"})
 	_check(notes.airtime == Content.AIRTIME_PER_ROOM + 1 and notes.airtime_notes == PackedStringArray(["+1 Unpaid Intern", "+1 The Sponsor Lounge", "-1 Budget Cuts"]), "the room's airtime explains itself")
+	_finished = true
 
 
 func _test_encounters() -> void:
@@ -480,6 +488,7 @@ func _test_encounters() -> void:
 	rest.next_room()
 	rest.resolve_encounter(0)
 	_check(rest.budget_bonus == 30 and rest.hand.has("bandage") and rester.defiance == 1, "a stunt pays budget; confiscated contraband goes into the hand")
+	_finished = true
 
 
 func _test_casting_and_desks() -> void:
@@ -521,6 +530,7 @@ func _test_casting_and_desks() -> void:
 	_check(shopper.cut_card("pit") and shopper.deck.size() == size - 1 and shopper.budget == 100 - Content.REROLL_PRICE - Content.CUT_PRICE and not shopper.cut_card("wrecking"), "cutting removes one copy of a card you hold, for a price")
 	shopper.deck.resize(Content.MIN_DECK)
 	_check(not shopper.cut_card(shopper.deck[0]), "the deck can't be cut below its minimum")
+	_finished = true
 
 
 func _test_network_tree() -> void:
@@ -529,8 +539,9 @@ func _test_network_tree() -> void:
 	var unlockable := {}
 	for node_id: String in Network.NODES:
 		var node: Dictionary = Network.NODES[node_id]
-		sound = sound and not places.has(node["at"]) and int(node["cost"]) >= 0
-		places[node["at"]] = node_id
+		var place := [node.get("tree", "network"), node["at"]]
+		sound = sound and not places.has(place) and int(node["cost"]) >= 0
+		places[place] = node_id
 		for required: String in node["requires"]:
 			sound = sound and Network.NODES.has(required)
 		for id: String in node.get("unlocks", []):
@@ -554,6 +565,7 @@ func _test_network_tree() -> void:
 	profile.buy("heal")
 	profile.buy("offers")
 	_check(profile.formats() == (["standard"] as Array[String]) and profile.buy("celebrity") and profile.formats().has("celebrity"), "a format node adds a format to choose from")
+	_finished = true
 
 
 func _test_profile_seasons() -> void:
@@ -582,6 +594,7 @@ func _test_profile_seasons() -> void:
 	blood.episode.hand.assign(["papercuts"])
 	blood.episode.play(0, -1)
 	_check(blood.episode.contestants[0].shock_scale == 1.0, "in blood sport a death never pays less")
+	_finished = true
 
 
 func _test_reruns() -> void:
@@ -623,6 +636,113 @@ func _test_reruns() -> void:
 	counted.group[1].hp = 1
 	counted.end_episode()
 	_check(counted.moments == 2, "a season remembers how many it left at exactly 1 HP")
+	_finished = true
+
+
+func _test_trust_and_resistance() -> void:
+	var kind := _contestant("plain", 20)
+	var mercy := _episode([kind], [], [], [], 9, {"encounters": {0: "blindspot", 1: "straggler"}})
+	mercy.resolve_encounter(0)
+	mercy.next_room()
+	mercy.resolve_encounter(2)
+	_check(mercy.trust == 0, "mercy in a corridor earns trust and cruelty loses it")
+	var runner := _contestant("plain", 20)
+	var free := _episode([runner, _contestant("plain", 20)], [], [], [], 9, {"escape_pay": 3.0})
+	runner.running = true
+	runner.spectacle = 10.0
+	free.next_room()
+	_check(free.trust == 2 and free.payout(runner) == 30000, "a runner let go earns trust, and with the staff exit pays three times over")
+	var season := Season.new(61)
+	season.begin_episode()
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 5
+	season.end_episode()
+	var star := season.group[0]
+	star.fame = Content.STAR_FAME
+	_check(season.trust == 1 and season.write_out(star) and season.trust == 3 and season.write_out(season.group[0]) and season.trust == 4, "an episode nobody died in earns trust; so does sending someone home, a star most of all")
+	var profile := Profile.new()
+	season.state = Season.State.CANCELLED
+	var filed := profile.add_season(season)
+	_check(profile.trust == 4 and profile.trust_total == 4 and int(filed["trust"]) == 4, "a season's trust goes to the profile")
+	_check(not profile.can_buy("whisper") and not profile.can_buy(Network.RESISTANCE_ROOT), "the resistance can't be bought into without its contact")
+	var beat := Story.next_beat(profile)
+	_check(str(beat.get("id", "")) == "receipt", "the first season brings a note from the green room")
+	Story.settle(beat, profile)
+	beat = Story.next_beat(profile)
+	Story.settle(beat, profile)
+	_check(str(beat["id"]) == "wendell" and profile.owns(Network.RESISTANCE_ROOT) and Story.next_beat(profile).is_empty(), "enough trust brings Wendell, and the resistance's root with him")
+	_check(profile.buy("whisper") and profile.trust == 1 and profile.royalties == int(filed["royalties"]) and not profile.buy("bandages"), "resistance nodes are paid for in trust, not royalties")
+	profile.trust = 40
+	for node_id: String in ["bandages", "calm", "solidarity", "exit"]:
+		profile.buy(node_id)
+	var backed := Season.new(62, profile)
+	for contestant in backed.cast:
+		contestant.defiance = 3
+	backed.begin_episode()
+	_check(backed.episode.hand.has("bandage") and backed.episode.hand.size() == Content.OPENING_HAND + 1 and backed.group.all(func(contestant: Contestant) -> bool: return contestant.defiance == 2) and is_equal_approx(backed.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.2) and backed.escape_pay == 3.0, "the resistance shapes a season: a bandage in hand, calmer contestants, better healing, paid escapes")
+	var hostile := false
+	for seed_value in range(1, 120):
+		var rebel := _contestant("plain", 20)
+		var friendly := _episode([rebel, _contestant("plain", 20)], ["laser", "laser", "laser"], [], [], seed_value, {"friendly_acts": true})
+		rebel.defiance = 3
+		for event in friendly.next_room():
+			hostile = hostile or event["kind"] == "sabotage" or event["kind"] == "camera"
+	_check(not hostile, "with the whisper network, defiant contestants never go after the showrunner")
+	_check(profile.buy("signal") and profile.formats().has("lastbroadcast"), "the pirate signal opens The Last Broadcast")
+	var last := Season.new(63, profile, "lastbroadcast")
+	last.begin_episode()
+	for contestant in last.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 5
+	last.group[0].hp = 0
+	var ended := last.end_episode()
+	_check(ended["passed"] and ended["broken"] and last.state == Season.State.CANCELLED, "in The Last Broadcast one death ends the season")
+	var clean := Season.new(64, profile, "lastbroadcast")
+	for step in range(clean.episode_count()):
+		clean.begin_episode()
+		for contestant in clean.group:
+			contestant.spectacle = 200.0
+			contestant.hp = 5
+		clean.end_episode()
+	var before := profile.royalties
+	profile.add_season(clean)
+	_check(clean.state == Season.State.RENEWED and profile.endings.has("rebel") and profile.royalties == before and str(Story.next_beat(profile).get("id", "")) != "", "finishing it with nobody dead is the rebel ending, and pays nothing")
+	_finished = true
+
+
+func _test_story() -> void:
+	var profile := Profile.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	_check(Story.next_beat(profile).is_empty() and Story.hijack_line(profile, rng).is_empty() and not Story.colleague_line("dana", profile).is_empty() and not Story.colleague_line("wendell", profile).is_empty(), "a new showrunner has no story yet, only colleagues")
+	profile.seen.append("hijack")
+	_check(Story.HIJACK_LINES.has(Story.hijack_line(profile, rng)), "once the contestants have the line, they use it")
+	profile.renewals = 1
+	profile.seasons_played = 5
+	var ids := PackedStringArray()
+	for step in range(6):
+		var beat := Story.next_beat(profile)
+		if beat.is_empty():
+			break
+		ids.append(str(beat["id"]))
+		Story.settle(beat, profile)
+	_check(ids == PackedStringArray(["receipt", "favourite", "camera"]), "beats arrive once each, in order, as their conditions are met")
+	profile.bought.append("head")
+	var top := Story.next_beat(profile)
+	Story.settle(top, profile)
+	_check(str(top["id"]) == "loyal" and profile.endings.has("loyal") and Story.system_line(profile, rng) != "x", "reaching the top floor is the loyal ending")
+	var ids_seen := {}
+	var unique := true
+	for beat in Story.BEATS:
+		unique = unique and not ids_seen.has(beat["id"]) and not str(beat["text"]).is_empty()
+		ids_seen[beat["id"]] = true
+		if beat.has("grants"):
+			unique = unique and Network.NODES.has(beat["grants"])
+		if (beat["when"] as Dictionary).has("owns"):
+			unique = unique and Network.NODES.has(beat["when"]["owns"])
+	_check(unique, "every beat has its own id, some words, and real nodes behind it")
+	_finished = true
 
 
 func _test_episode_flow() -> void:
@@ -642,6 +762,7 @@ func _test_episode_flow() -> void:
 	group[1].spectacle = 10.0
 	var results := episode.results()
 	_check(results["total"] == 10 * 10 * Content.VIEWERS_PER_SPECTACLE + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE), "a 1 HP survivor pays x10; a death pays the shock once")
+	_finished = true
 
 
 func _test_season_flow() -> void:
@@ -667,6 +788,9 @@ func _test_season_flow() -> void:
 
 ## An episode with plenty of airtime. `rooms` fills from the front; missing
 ## rooms are the plain first room.
+	_finished = true
+
+
 func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_value := 9, setup := {}) -> Episode:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value

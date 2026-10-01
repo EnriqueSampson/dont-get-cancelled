@@ -12,6 +12,8 @@ signal episode_ended
 signal room_entered
 ## Royalties, the Network or the back catalogue have changed.
 signal profile_changed
+## The contestants have taken the System's line for a moment.
+signal hijacked
 
 const SLOT_COUNT := 5
 
@@ -43,6 +45,7 @@ var system: SystemLowerThird
 var overlay: ResultsOverlay
 var encounter: EncounterOverlay
 var network: NetworkOverlay
+var story: StoryOverlay
 var sound: SoundBoard
 
 var _selected_card := -1
@@ -58,6 +61,8 @@ var _line_priority := 0
 var _notices := PackedStringArray()
 ## What the Network made of the season that has just ended.
 var _season_report := {}
+## The story beat on screen, waiting to be put away.
+var _beat := {}
 ## How the stage draws the hits of the card being played (StageView.style_of).
 var _style := "slash"
 var _rng := RandomNumberGenerator.new()
@@ -80,6 +85,7 @@ func start() -> void:
 	overlay.season_over.connect(func() -> void: _open_network(_season_report))
 	encounter.chosen.connect(_on_encounter_chosen)
 	network.start_season.connect(_new_season)
+	story.closed.connect(_on_beat_closed)
 	profile = Profile.load_from(save_path)
 	_open_network({})
 
@@ -94,6 +100,21 @@ func _open_network(report: Dictionary) -> void:
 	var idle := profile.collect(int(Time.get_unix_time_from_system()))
 	network.show_network(profile, {"idle": idle, "season": report})
 	profile_changed.emit()
+	_show_next_beat()
+
+
+## Shows the next story beat that has come due, if there is one.
+func _show_next_beat() -> void:
+	_beat = Story.next_beat(profile)
+	if not _beat.is_empty():
+		story.show_beat(_beat)
+
+
+func _on_beat_closed() -> void:
+	Story.settle(_beat, profile)
+	network.refresh()
+	profile_changed.emit()
+	_show_next_beat()
 
 
 ## A season opens on its first casting call; the episode starts once the
@@ -101,7 +122,8 @@ func _open_network(report: Dictionary) -> void:
 func _new_season(format_id: String) -> void:
 	network.visible = false
 	season = Season.new(0, profile, format_id)
-	system.say(SystemVoice.line("season_start", [], _rng))
+	var greeting := Story.system_line(profile, _rng)
+	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	overlay.show_casting(season)
 
 
@@ -204,6 +226,12 @@ func _enter_next_room() -> void:
 		system.say(SystemVoice.line("room", [], _rng))
 	_refresh()
 	room_entered.emit()
+	# In the third room, once they have it, the contestants take the line.
+	var taken := Story.hijack_line(profile, _rng) if episode.room == 2 else ""
+	if not taken.is_empty():
+		system.hijack(taken, "CH 13")
+		programme.stage.stare(3.0)
+		hijacked.emit()
 
 
 func _wrap_episode() -> void:
@@ -225,7 +253,9 @@ func _wrap_episode() -> void:
 	# A finished season is filed with the Network at once, so quitting on the
 	# results screen can't lose it.
 	_season_report = profile.add_season(season) if season.state != Season.State.PLAYING else {}
-	overlay.show_results(season, results, _season_report)
+	if not _season_report.is_empty():
+		_season_report["show_trust"] = profile.owns(Network.RESISTANCE_ROOT)
+	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng))
 	if not _season_report.is_empty():
 		profile_changed.emit()
 	episode_ended.emit()

@@ -35,8 +35,9 @@ func _init() -> void:
 
 ## Shows the episode `results` (from Season.end_episode) and, depending on
 ## where that left the season, the shop or the final summary. `report` is
-## what the Network made of a season that has just ended.
-func show_results(season: Season, results: Dictionary, report: Dictionary = {}) -> void:
+## what the Network made of a season that has just ended, and `note` is
+## anything the contestants have written on the shop's receipt.
+func show_results(season: Season, results: Dictionary, report: Dictionary = {}, note := "") -> void:
 	_season = season
 	_clear()
 	match season.state:
@@ -58,6 +59,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}) 
 		_line("Executive order broken   x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
 	var target := Content.EPISODE_TARGETS[mini(season.episode_index - (1 if season.state == Season.State.PLAYING else 0), season.episode_count() - 1)]
 	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
+	if results.get("broken", false):
+		_note("Someone died on your watch. The Last Broadcast is over.", BroadcastTheme.DANGER)
 	if results["outranked"]:
 		_note("You hit the target, and every other desk still beat you. Last place clears their desk.", BroadcastTheme.DANGER)
 	elif int(results["cancelled_desk"]) != 0:
@@ -68,6 +71,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}) 
 		_shop.add_theme_constant_override("separation", 6)
 		_box.add_child(_shop)
 		_build_shop()
+		if not note.is_empty():
+			_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
 		_button("TO THE CASTING CALL ▶", _show_casting)
 	else:
 		var stars := PackedStringArray()
@@ -81,6 +86,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}) 
 		if not report.is_empty():
 			var entry: Dictionary = report["entry"]
 			_note("The Network pays %d royalties for it%s." % [int(report["royalties"]), ", and will rerun it for %s an hour" % VitalsPanel.number(snappedf(float(entry["rate"]), 0.1)) if report["kept"] else ""], BroadcastTheme.SAFE)
+			if report.get("show_trust", false) and int(report["trust"]) > 0:
+				_note("The contestants remember how you ran it: +%d trust." % int(report["trust"]), BroadcastTheme.MAGENTA.lightened(0.3))
 		_button("BACK TO THE NETWORK ▶", func() -> void: season_over.emit())
 	visible = true
 

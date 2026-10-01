@@ -7,7 +7,15 @@ extends RefCounted
 
 var path := ""
 var royalties := 0
+## What the contestants think of you, earned by mercy: the resistance
+## tree's currency.
+var trust := 0
+## All the trust ever earned, spent or not: what the story goes by.
+var trust_total := 0
 var bought: Array[String] = [Network.ROOT]
+## Story beats already shown, and endings reached ("loyal", "rebel").
+var seen: Array[String] = []
+var endings: Array[String] = []
 ## Finished seasons still earning as reruns, best first:
 ## {title, format, viewers, episodes, renewed, moments, rate}. `rate` is
 ## royalties per hour.
@@ -32,6 +40,10 @@ static func load_from(save_path: String) -> Profile:
 		return profile
 	var data: Dictionary = parsed
 	profile.royalties = int(data.get("royalties", 0))
+	profile.trust = int(data.get("trust", 0))
+	profile.trust_total = int(data.get("trust_total", profile.trust))
+	profile.seen.assign(data.get("seen", []))
+	profile.endings.assign(data.get("endings", []))
 	profile.seasons_played = int(data.get("seasons_played", 0))
 	profile.renewals = int(data.get("renewals", 0))
 	profile.last_seen = int(data.get("last_seen", 0))
@@ -51,7 +63,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -68,14 +80,30 @@ func revealed(node_id: String) -> bool:
 	return true
 
 
+## Whether a node belongs to the resistance tree (paid for in trust).
+static func is_resistance(node_id: String) -> bool:
+	return str(Network.NODES[node_id].get("tree", "")) == "resistance"
+
+
+## What you have of the currency a node costs: trust for the resistance,
+## royalties for everything else.
+func purse(node_id: String) -> int:
+	return trust if is_resistance(node_id) else royalties
+
+
 func can_buy(node_id: String) -> bool:
-	return not owns(node_id) and revealed(node_id) and royalties >= int(Network.NODES[node_id]["cost"])
+	if is_resistance(node_id) and not owns(Network.RESISTANCE_ROOT):
+		return false
+	return not owns(node_id) and revealed(node_id) and purse(node_id) >= int(Network.NODES[node_id]["cost"])
 
 
 func buy(node_id: String) -> bool:
 	if not can_buy(node_id):
 		return false
-	royalties -= int(Network.NODES[node_id]["cost"])
+	if is_resistance(node_id):
+		trust -= int(Network.NODES[node_id]["cost"])
+	else:
+		royalties -= int(Network.NODES[node_id]["cost"])
 	bought.append(node_id)
 	save()
 	return true
@@ -91,8 +119,9 @@ func unlocks() -> Array[String]:
 
 
 ## The owned nodes' total for a perk: "budget", "casting_extra", "hand",
-## "heal", "shop_cards", "sponsor_slots", "rerun_slots", "idle_hours" or
-## "royalty_bonus".
+## "heal", "shop_cards", "sponsor_slots", "rerun_slots", "idle_hours",
+## "royalty_bonus", and the resistance's "friendly_acts", "bonus_bandage",
+## "calm" and "escape_pay".
 func perk(perk_name: String) -> float:
 	var total := 0.0
 	for node_id in bought:
@@ -144,7 +173,9 @@ func collect(now: int) -> int:
 
 
 ## Files a finished season: pays its royalties at once and puts it in the
-## catalogue if it out-earns what's there. Returns {royalties, entry, kept}.
+## catalogue if it out-earns what's there, and banks the trust it earned.
+## Finishing The Last Broadcast is the rebel ending. Returns {royalties,
+## trust, entry, kept}.
 func add_season(season: Season) -> Dictionary:
 	seasons_played += 1
 	if season.state == Season.State.RENEWED:
@@ -163,9 +194,13 @@ func add_season(season: Season) -> Dictionary:
 		"rate": snappedf((season.total_viewers / 100000.0 * Network.RERUN_PER_100K + season.moments * Network.RERUN_PER_MOMENT) * float(format.get("royalties", 1.0)), 0.01),
 	}
 	royalties += lump
+	trust += season.trust
+	trust_total += season.trust
+	if season.state == Season.State.RENEWED and format.has("no_deaths") and not endings.has("rebel"):
+		endings.append("rebel")
 	catalogue.append(entry)
 	catalogue.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return float(first["rate"]) > float(second["rate"]))
 	if catalogue.size() > rerun_slots():
 		catalogue.resize(rerun_slots())
 	save()
-	return {"royalties": lump, "entry": entry, "kept": catalogue.has(entry)}
+	return {"royalties": lump, "trust": season.trust, "entry": entry, "kept": catalogue.has(entry)}

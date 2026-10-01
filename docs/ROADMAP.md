@@ -174,6 +174,18 @@ Not built: the desk itself growing (more monitors, a better seat). The tree's un
 
 **Question:** do you want to know what the System is hiding?
 
+**Status (October 1, 2026):** a first version is built, waiting on a playtest. It is a skeleton: nine beats and two endings, enough to find out whether the turn is worth more writing.
+
+- **Trust.** The contestants give it for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go. Springing a trap loses it. It is banked when a season ends.
+- **Story beats** arrive on the Network screen as notes, one at a time, when your record earns them: the green room's first note after season one, Dana at Desk 05 with advice from the top of the board, Wendell at Desk 02 once you have 3 trust, the System installing a camera over your desk after a renewal.
+- **The resistance tree** is a second tab that Wendell's note opens, paid for in trust: six nodes that stop defiant contestants going after you, put a bandage in every opening hand, calm the group, improve healing and make escapes pay.
+- **The hijacked line.** Once the contestants have Channel 13, they take the System's line in the third room of an episode, and every figure on the stage turns to look into the camera.
+- **Colleagues.** Looking down the hall, Wendell and Dana each have a line over their desk that changes with your record, and nothing if their desk has been cancelled.
+- **Two endings.** Loyal: buy Head of Programming, the node at the foot of the Network tree. Rebel: buy the Pirate Signal, then finish The Last Broadcast, a season that ends the moment anyone dies. Play carries on after either.
+- **The System** greets a season with a line that follows your record, and the shop's receipts carry notes from the contestants as trust grows.
+
+Not built: a channel that shouldn't exist, getting up from the desk, and any choice inside an episode that defies the network outright.
+
 - The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
 - **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.
 - **The resistance tree:** a second tree, paid for in trust earned by sparing stars, showing mercy in encounters and defying the network.

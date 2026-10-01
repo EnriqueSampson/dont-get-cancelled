@@ -51,6 +51,11 @@ var _view := 0
 ## The set that plays your reruns, and the tapes on the shelf beside it.
 var _reruns: RerunPanel
 var _tapes: Array[Node3D] = []
+## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks,
+## and the camera the System puts over yours.
+var _wendell: Label3D
+var _dana: Label3D
+var _eye: Node3D
 var _monitors: Array[Monitor] = []
 var _vitals_monitors: Array[Monitor] = []
 var _programme: Monitor
@@ -83,6 +88,8 @@ func _ready() -> void:
 	flow.room_entered.connect(func() -> void: _programme.glitch(0.35))
 	flow.episode_ended.connect(_update_hall)
 	flow.profile_changed.connect(_update_corner)
+	flow.profile_changed.connect(_update_colleagues)
+	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
 	flow.start()
 
 
@@ -210,6 +217,40 @@ func _set_monitors_live(live: bool) -> void:
 		monitor.set_live(live)
 
 
+# --- The people down the hall --------------------------------------------------------
+
+## A line of speech hanging over a colleague's desk, turned to face yours.
+func _speech(x: float, facing: float) -> Label3D:
+	var label := Label3D.new()
+	label.font_size = 40
+	label.pixel_size = 0.0022
+	label.outline_size = 8
+	label.shaded = false
+	label.modulate = BroadcastTheme.TEXT
+	label.width = 520.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.position = Vector3(x, 2.05, 0.1)
+	label.rotation.y = facing
+	add_child(label)
+	return label
+
+
+## What your colleagues are saying, if they still have a desk, and whether
+## the System's camera has gone up over yours.
+func _update_colleagues() -> void:
+	if flow.profile == null:
+		return
+	for pair: Array in [[_wendell, "wendell", 2], [_dana, "dana", 5]]:
+		var label: Label3D = pair[0]
+		var here := true
+		if flow.season != null:
+			for rival in flow.season.rivals:
+				if int(rival["desk"]) == int(pair[2]):
+					here = rival["alive"]
+		label.text = Story.colleague_line(str(pair[1]), flow.profile) if here else ""
+	_eye.visible = flow.profile.seen.has("camera")
+
+
 # --- Your corner ----------------------------------------------------------------------
 
 ## Behind the chair: a set playing your reruns and a shelf of tapes, one for
@@ -234,6 +275,17 @@ func _build_corner() -> void:
 	plaque.rotation.y = PI
 	add_child(plaque)
 	_light(Vector3(0.0, 1.5, 0.9), Color("ffd9a0"), 0.7, 2.2)
+	# The System's camera, once it has put one up: over the shelf, on you.
+	_eye = Node3D.new()
+	_eye.position = Vector3(-1.0, 2.0, SHELF_AT.z + 0.1)
+	_eye.visible = false
+	add_child(_eye)
+	var body := _box(Vector3(0.16, 0.1, 0.22), Vector3.ZERO, Color("0b0a10"))
+	var lens := _box(Vector3(0.03, 0.03, 0.02), Vector3(0.05, -0.02, -0.12), BroadcastTheme.LIVE_RED)
+	(lens.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for part: Node3D in [body, lens]:
+		remove_child(part)
+		_eye.add_child(part)
 
 
 ## Lines the shelf up with the catalogue: a tape for each season kept, and
@@ -299,6 +351,7 @@ func _update_hall() -> void:
 		lines.append("%d   %s   %s" % [index + 1, row["name"], LiveBadge.format_count(int(row["total"]))] if row["alive"] else "—   %s   CANCELLED" % row["name"])
 	lines.append("LAST PLACE CLEARS THEIR DESK")
 	_board.text = "\n".join(lines)
+	_update_colleagues()
 
 
 # --- Building the room ------------------------------------------------------------------
@@ -403,6 +456,8 @@ func _build_hall() -> void:
 	_board.position = Vector3(HALL_LEFT + 0.13, 1.75, BOARD_Z)
 	_board.rotation.y = PI * 0.5
 	add_child(_board)
+	_wendell = _speech(RIVAL_DESKS[1], PI * 0.5)
+	_dana = _speech(RIVAL_DESKS[3], -PI * 0.5)
 	_box(Vector3(0.06, 2.1, 0.95), Vector3(HALL_RIGHT - 0.09, 1.05, 0.6), Color("120a0d"))
 	var exit := Label3D.new()
 	exit.font = BroadcastTheme.HEADLINE_FONT
@@ -496,6 +551,8 @@ func _build_hud() -> void:
 	root.add_child(flow.overlay)
 	flow.network = NetworkOverlay.new()
 	root.add_child(flow.network)
+	flow.story = StoryOverlay.new()
+	root.add_child(flow.story)
 
 
 func _box(extent: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

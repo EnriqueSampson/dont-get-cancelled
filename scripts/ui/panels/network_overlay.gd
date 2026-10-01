@@ -3,18 +3,25 @@ extends ColorRect
 
 ## The Network: the screen between seasons. It shows your royalties, the
 ## tree they buy (scripts/game/network.gd), the back catalogue earning them,
-## and the way into the next season.
+## and the way into the next season. Once the story has handed over the
+## resistance's root, a second tab shows that tree and the trust it costs.
 
 signal start_season(format_id: String)
 
-const NODE_SIZE := Vector2(144, 58)
+const NODE_SIZE := Vector2(144, 54)
 const COLUMN_STEP := 152.0
-const ROW_STEP := 76.0
+const ROW_STEP := 68.0
+## The resistance tree is small: its columns sit wider apart, in the middle.
+const RESISTANCE_STEP := 220.0
 ## Where the first column and the first row of nodes start in the tree.
 const ORIGIN := Vector2(8, 24)
 
 var _profile: Profile
 var _format := "standard"
+## Which tree is on show: "network" or "resistance".
+var _tab := "network"
+var _title: Label
+var _tabs: HBoxContainer
 var _royalties: Label
 var _news: Label
 var _tree: Control
@@ -40,11 +47,14 @@ func _init() -> void:
 
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	var title := Label.new()
-	title.text = "THE NETWORK"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	BroadcastTheme.headline(title, 36, BroadcastTheme.GOLD)
-	header.add_child(title)
+	header.add_theme_constant_override("separation", 16)
+	_title = Label.new()
+	BroadcastTheme.headline(_title, 36, BroadcastTheme.GOLD)
+	header.add_child(_title)
+	_tabs = HBoxContainer.new()
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_tabs)
 	_royalties = Label.new()
 	BroadcastTheme.headline(_royalties, 30, BroadcastTheme.SAFE)
 	header.add_child(_royalties)
@@ -57,7 +67,7 @@ func _init() -> void:
 	var tree_row := CenterContainer.new()
 	column.add_child(tree_row)
 	_tree = Control.new()
-	_tree.custom_minimum_size = Vector2(ORIGIN.x * 2.0 + COLUMN_STEP * (Network.COLUMNS.size() - 1) + NODE_SIZE.x, ORIGIN.y + ROW_STEP * 5.0)
+	_tree.custom_minimum_size = Vector2(ORIGIN.x * 2.0 + COLUMN_STEP * (Network.COLUMNS.size() - 1) + NODE_SIZE.x, ORIGIN.y + ROW_STEP * 6.0)
 	_tree.draw.connect(_draw_tree)
 	tree_row.add_child(_tree)
 
@@ -102,6 +112,8 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	_profile = profile
 	if not profile.formats().has(_format):
 		_format = "standard"
+	if not profile.owns(Network.RESISTANCE_ROOT):
+		_tab = "network"
 	var news := PackedStringArray()
 	var season: Dictionary = report.get("season", {})
 	if not season.is_empty():
@@ -116,8 +128,32 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	visible = true
 
 
+## Redraws everything from the profile: after a purchase, or after a story
+## beat has changed what it holds.
+func refresh() -> void:
+	_refresh()
+
+
 func _refresh() -> void:
-	_royalties.text = "ROYALTIES  %d" % _profile.royalties
+	var underground := _profile.owns(Network.RESISTANCE_ROOT)
+	_royalties.text = "ROYALTIES  %d%s" % [_profile.royalties, "     TRUST  %d" % _profile.trust if underground else ""]
+	_title.text = "THE RESISTANCE" if _tab == "resistance" else "THE NETWORK"
+	_title.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.2) if _tab == "resistance" else BroadcastTheme.GOLD)
+	for child in _tabs.get_children():
+		_tabs.remove_child(child)
+		child.queue_free()
+	if underground:
+		for tab: String in ["network", "resistance"]:
+			var button := Button.new()
+			button.text = "THE NETWORK" if tab == "network" else "THE OTHER LEDGER"
+			button.toggle_mode = true
+			button.button_pressed = tab == _tab
+			button.add_theme_font_size_override("font_size", 13)
+			button.focus_mode = Control.FOCUS_NONE
+			button.pressed.connect(func() -> void:
+				_tab = tab
+				_refresh())
+			_tabs.add_child(button)
 	_rebuild_tree()
 	_rebuild_formats()
 	_show_format()
@@ -134,17 +170,19 @@ func _rebuild_tree() -> void:
 	for child in _tree.get_children():
 		_tree.remove_child(child)
 		child.queue_free()
-	for index in range(Network.COLUMNS.size()):
+	for index in range(Network.COLUMNS.size() if _tab == "network" else 0):
 		var heading := Label.new()
 		heading.text = Network.COLUMNS[index]
-		heading.position = Vector2(ORIGIN.x + index * COLUMN_STEP, ORIGIN.y + ROW_STEP - 17.0)
-		heading.size = Vector2(NODE_SIZE.x, 18)
+		heading.position = Vector2(ORIGIN.x + index * COLUMN_STEP, ORIGIN.y + ROW_STEP - 15.0)
+		heading.size = Vector2(NODE_SIZE.x, 14)
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heading.add_theme_font_size_override("font_size", 11)
 		heading.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		_tree.add_child(heading)
 	for node_id: String in Network.NODES:
 		var node: Dictionary = Network.NODES[node_id]
+		if not _on_tab(node_id):
+			continue
 		var button := Button.new()
 		button.position = _place(node_id)
 		button.size = NODE_SIZE
@@ -165,7 +203,7 @@ func _rebuild_tree() -> void:
 			button.add_theme_color_override("font_color", BroadcastTheme.GOLD)
 			button.add_theme_color_override("font_hover_color", BroadcastTheme.GOLD)
 		elif _profile.revealed(node_id):
-			button.text = "%s\n%d" % [node["name"], int(node["cost"])]
+			button.text = "%s\n%d%s" % [node["name"], int(node["cost"]), " trust" if Profile.is_resistance(node_id) else ""]
 			if not _profile.can_buy(node_id):
 				button.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 			button.pressed.connect(_buy.bind(node_id))
@@ -212,7 +250,7 @@ func _describe(node_id: String) -> void:
 		_info.text = "Something further down this branch. Buy what leads to it to find out."
 		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		return
-	var cost := "Owned." if _profile.owns(node_id) else "%d royalties%s." % [int(node["cost"]), "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.royalties]
+	var cost := "Owned." if _profile.owns(node_id) else "%d %s%s." % [int(node["cost"]), "trust" if Profile.is_resistance(node_id) else "royalties", "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.purse(node_id)]
 	_info.text = "%s   %s   %s" % [node["name"], Network.describe(node_id), cost]
 	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 
@@ -220,20 +258,35 @@ func _describe(node_id: String) -> void:
 ## The info line's resting state: the format the next season will use.
 func _show_format() -> void:
 	var format: Dictionary = Network.FORMATS[_format]
+	if _tab == "resistance":
+		_info.text = "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."
+		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+		return
 	_info.text = "NEXT: %s   %s" % [format["name"], format["text"]]
 	_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 
 
+## Whether a node belongs to the tree on show.
+func _on_tab(node_id: String) -> bool:
+	return Profile.is_resistance(node_id) == (_tab == "resistance")
+
+
 func _place(node_id: String) -> Vector2:
-	var at: Vector2i = Network.NODES[node_id]["at"]
-	# The pilot sits above the middle of the tree.
-	var column := (Network.COLUMNS.size() - 1) * 0.5 if node_id == Network.ROOT else float(at.x)
-	return ORIGIN + Vector2(column * COLUMN_STEP, at.y * ROW_STEP)
+	var node: Dictionary = Network.NODES[node_id]
+	var at: Vector2i = node["at"]
+	var middle := (Network.COLUMNS.size() - 1) * 0.5 * COLUMN_STEP
+	if Profile.is_resistance(node_id):
+		return ORIGIN + Vector2(middle + (at.x - 1) * RESISTANCE_STEP, (at.y + 0.5) * ROW_STEP)
+	# The pilot, and the top floor, sit over the middle of the tree.
+	var across := middle if node_id == Network.ROOT or node.get("centre", false) else at.x * COLUMN_STEP
+	return ORIGIN + Vector2(across, at.y * ROW_STEP)
 
 
 ## The lines from each node to what it requires: gold where both are owned.
 func _draw_tree() -> void:
 	for node_id: String in Network.NODES:
+		if _profile == null or not _on_tab(node_id):
+			continue
 		var top := _place(node_id) + Vector2(NODE_SIZE.x * 0.5, 0.0)
 		for required: String in Network.NODES[node_id]["requires"]:
 			var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)

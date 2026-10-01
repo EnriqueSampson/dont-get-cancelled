@@ -40,6 +40,15 @@ var opening_hand := Content.OPENING_HAND
 var shop_cards := 3
 var heal_bonus := 0.0
 var target_scale := 1.0
+## What the contestants make of you this season: mercy in the corridors, a
+## runner let go, an episode nobody died in, someone sent home alive. It
+## goes to Profile.trust when the season ends.
+var trust := 0
+## What the resistance has arranged (see Network's resistance nodes).
+var friendly_acts := false
+var bonus_cards: Array[String] = []
+var calm := 0
+var escape_pay := 1.0
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
@@ -71,6 +80,11 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		opening_hand += int(profile.perk("hand"))
 		shop_cards += int(profile.perk("shop_cards"))
 		heal_bonus = profile.perk("heal")
+		friendly_acts = profile.perk("friendly_acts") > 0.0
+		calm = int(profile.perk("calm"))
+		escape_pay += profile.perk("escape_pay")
+		if profile.perk("bonus_bandage") > 0.0:
+			bonus_cards.append("bandage")
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
@@ -133,6 +147,7 @@ func write_out(contestant: Contestant) -> bool:
 	if state != State.PLAYING or not group.has(contestant) or not contestant.is_alive():
 		return false
 	group.erase(contestant)
+	trust += 2 if contestant.is_star() else 1
 	return true
 
 
@@ -168,19 +183,22 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 			cast.push_front(candidate)
 	candidates.clear()
 	group.append_array(chosen)
+	for contestant in group:
+		contestant.defiance = maxi(0, contestant.defiance - calm)
 	var spares: Array[Contestant] = []
 	while spares.size() < 2 and not cast.is_empty():
 		spares.append(cast.pop_back())
 	var rules: Dictionary = Network.FORMATS[format]
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize()}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay}
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	return episode
 
 
 ## Scores the episode and moves the season on. Returns the episode results
 ## plus "passed", "budget_earned", "rank" (your place among the desks still
-## running), "outranked" (you came last and were cancelled for it) and
-## "cancelled_desk" (the rival desk that came last instead, or 0).
+## running), "outranked" (you came last and were cancelled for it),
+## "cancelled_desk" (the rival desk that came last instead, or 0) and
+## "broken" (someone died in a format that forbids it).
 func end_episode() -> Dictionary:
 	var results := episode.results()
 	var viewers: int = results["total"]
@@ -201,6 +219,7 @@ func end_episode() -> Dictionary:
 		elif contestant.hp <= 0:
 			dead += 1
 	deaths += dead
+	trust = maxi(0, trust + episode.trust + (1 if dead == 0 else 0))
 	if sponsors.has("obituary"):
 		earned += 15 * dead
 		budget += 15 * dead
@@ -213,7 +232,9 @@ func end_episode() -> Dictionary:
 		_advance_rivals(results)
 	results["rank"] = my_rank()
 	_rerolls = 0
-	if not results["passed"] or results["outranked"]:
+	# Some formats end the season the moment anyone dies.
+	results["broken"] = dead > 0 and Network.FORMATS[format].has("no_deaths")
+	if not results["passed"] or results["outranked"] or results["broken"]:
 		state = State.CANCELLED
 	elif is_finale():
 		state = State.RENEWED

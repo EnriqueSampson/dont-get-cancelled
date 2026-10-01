@@ -80,6 +80,8 @@ var _unrest_level := 0
 ## A word across the whole stage, and how long it has been up (-1: none).
 var _shout := ""
 var _shout_age := -1.0
+## Seconds left of everyone standing still and looking into the camera.
+var _stare := 0.0
 ## A hit's flourish on a figure: {style, slot, age}.
 var _effects: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
@@ -247,6 +249,11 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, "DEFIANCE!", BroadcastTheme.MAGENTA)
 
 
+## Everyone alive stops and looks straight into the camera for a few seconds.
+func stare(seconds: float) -> void:
+	_stare = seconds
+
+
 ## Puts one word across the whole stage for a couple of seconds.
 func shout(text: String) -> void:
 	_shout = text
@@ -283,6 +290,7 @@ func _process(delta: float) -> void:
 		floater["age"] = float(floater["age"]) + delta
 	for effect in _effects:
 		effect["age"] = float(effect["age"]) + delta
+	_stare = maxf(0.0, _stare - delta)
 	if _shout_age >= 0.0:
 		_shout_age += delta
 		if _shout_age > 2.2:
@@ -520,7 +528,7 @@ func _draw_actor(slot: int) -> void:
 		turn = 0.16
 	if walking:
 		lift -= absf(sin(_time * 11.0 + actor.phase)) * 5.0 * scale_by
-	elif alive and not lying:
+	elif alive and not lying and _stare <= 0.0:
 		lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
 	draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
 	var grey := 0.0 if alive else 0.65
@@ -562,6 +570,11 @@ func _draw_actor(slot: int) -> void:
 		draw_line(head + Vector2(3.0, -2.0), head + Vector2(7.0, -2.0), ink, 1.5)
 	else:
 		var wide := 2.8 if actor.terrified or actor.braced or brink else 1.8
+		if _stare > 0.0:
+			# Looking at you: wide white eyes, small pupils dead centre.
+			draw_circle(head + Vector2(-5.0, -2.0), 3.6, Color.WHITE)
+			draw_circle(head + Vector2(5.0, -2.0), 3.6, Color.WHITE)
+			wide = 1.4
 		draw_circle(head + Vector2(-5.0, -2.0), wide, ink)
 		draw_circle(head + Vector2(5.0, -2.0), wide, ink)
 		if actor.knock > 0.2 or brink or actor.terrified:

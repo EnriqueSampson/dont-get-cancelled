@@ -12,8 +12,14 @@ extends RefCounted
 ## ids), "perks" ({name: amount}, see Profile.perk) and "format" (an id in
 ## FORMATS). A node is revealed once everything it requires is owned; until
 ## then the tree shows only that something is there.
+##
+## There is a second tree, the resistance: nodes with "tree": "resistance".
+## It is paid for in trust, which the contestants give for mercy, and it
+## stays out of sight until the story hands over its root (see Story).
 
 const ROOT := "pilot"
+## The resistance tree's root, given by a story beat rather than bought.
+const RESISTANCE_ROOT := "contact"
 ## Seasons the back catalogue holds, and hours of rerun income that build up
 ## while you're away, before any node adds to them.
 const RERUN_SLOTS := 3
@@ -66,16 +72,28 @@ const NODES := {
 	"rooms2": {"name": "THE WEST WING", "cost": 50, "requires": ["rooms1"], "at": Vector2i(7, 2), "unlocks": ["lounge", "confessional"]},
 	"rooms3": {"name": "THE BASEMENT", "cost": 70, "requires": ["rooms2"], "at": Vector2i(7, 3), "unlocks": ["dark", "locker"]},
 	"corridors": {"name": "THE BACK CORRIDORS", "cost": 60, "requires": ["rooms3"], "at": Vector2i(7, 4), "unlocks": ["blindspot", "contraband", "door"]},
+	# The top of the ladder. Owning it is the loyal ending.
+	"head": {"name": "HEAD OF PROGRAMMING", "text": "The top floor. All royalties are doubled, and the System reports to you.", "cost": 400, "requires": ["royalty1", "budget2", "sales3"], "at": Vector2i(3, 5), "centre": true, "perks": {"royalty_bonus": 1.0}},
+	# The resistance: bought with trust.
+	"contact": {"tree": "resistance", "name": "DESK 02", "text": "Wendell has been here longer than the System. He knows which doors stick.", "cost": 0, "requires": [], "at": Vector2i(1, 0)},
+	"whisper": {"tree": "resistance", "name": "THE WHISPER NETWORK", "text": "Defiant contestants stop going after you: no more sabotaged cards, stolen mics or covered cameras. They rally each other instead.", "cost": 3, "requires": ["contact"], "at": Vector2i(0, 1), "perks": {"friendly_acts": 1}},
+	"bandages": {"tree": "resistance", "name": "SMUGGLED BANDAGES", "text": "Every episode opens with an extra Bandage Drone in hand.", "cost": 3, "requires": ["contact"], "at": Vector2i(1, 1), "perks": {"bonus_bandage": 1}},
+	"calm": {"tree": "resistance", "name": "A WORD IN THE GREEN ROOM", "text": "Everyone's defiance drops by 1 at the start of every episode.", "cost": 4, "requires": ["contact"], "at": Vector2i(2, 1), "perks": {"calm": 1}},
+	"solidarity": {"tree": "resistance", "name": "SOLIDARITY", "text": "Survivors heal 20% more between episodes.", "cost": 5, "requires": ["whisper"], "at": Vector2i(0, 2), "perks": {"heal": 0.2}},
+	"exit": {"tree": "resistance", "name": "THE STAFF EXIT", "text": "A contestant who escapes pays three times their spectacle: the audience loves a getaway.", "cost": 5, "requires": ["bandages"], "at": Vector2i(1, 2), "perks": {"escape_pay": 2.0}},
+	"signal": {"tree": "resistance", "name": "THE PIRATE SIGNAL", "text": "A new format.", "cost": 8, "requires": ["solidarity", "exit", "calm"], "at": Vector2i(1, 3), "format": "lastbroadcast"},
 }
 
 ## Season formats. "fame" and "defiance" are what every contestant starts
 ## with; "airtime" changes airtime in every room; "target_scale" scales the
 ## viewer targets; "no_fatigue" stops deaths paying less each time;
-## "royalties" scales what the season earns the Network.
+## "royalties" scales what the season earns the Network; "no_deaths" ends
+## the season the moment an episode finishes with anyone dead.
 const FORMATS := {
 	"standard": {"name": "THE STANDARD SEASON", "text": "A hundred nobodies, five episodes."},
 	"celebrity": {"name": "CELEBRITY SEASON", "text": "Everyone arrives famous: their hits count 40% more from the first episode, and they arrive with a grudge. Royalties +25%.", "fame": 2, "defiance": 1, "royalties": 1.25},
 	"shoestring": {"name": "SHOESTRING SEASON", "text": "1 less airtime in every room, and targets 20% lower. Royalties +50%.", "airtime": -1, "target_scale": 0.8, "royalties": 1.5},
+	"lastbroadcast": {"name": "THE LAST BROADCAST", "text": "Nobody dies on your watch: finish an episode with anyone dead and the season is over. Targets are halved, and it pays no royalties. Get all five episodes out and the doors open.", "no_deaths": true, "target_scale": 0.5, "royalties": 0.0},
 	"bloodsport": {"name": "BLOOD SPORT", "text": "The audience never tires of a death, and the contestants know it: everyone starts with 2 defiance. Royalties +25%.", "no_fatigue": true, "defiance": 2, "royalties": 1.25},
 }
 
