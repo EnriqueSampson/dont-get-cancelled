@@ -11,6 +11,7 @@ godot --path .                                                 # play, in the 3D
 godot --path . res://scenes/Main.tscn                          # play on the flat screen
 godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures (a test stopped by a script error counts as one)
 godot --headless --path . --script res://tests/ui_smoke.gd     # plays every kind of roll through both screens
+godot --headless --path . --script res://tests/ui_fuzz.gd -- 40 # random play through whole seasons on both screens; fails if it stalls
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool
 godot --headless --path . --import                             # after adding a class_name script
