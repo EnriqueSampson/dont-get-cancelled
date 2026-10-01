@@ -58,6 +58,8 @@ var spares: Array[Contestant] = []
 var fallen: Array[Contestant] = []
 ## Viewers and budget picked up in encounters.
 var bonus_viewers := 0
+## Viewers a mutiny brought in (Pay-Per-View Uprisings).
+var mutiny_viewers := 0
 var budget_bonus := 0
 ## Viewers already watching when the episode opened (a backstage choice).
 var head_start := 0
@@ -234,6 +236,9 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		if data.has("spotlight"):
 			target.spotlight += float(data["spotlight"])
 			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s is in the spotlight" % target.display_name})
+		if data.has("calm") or data.has("rile"):
+			target.defiance = maxi(0, target.defiance - int(data.get("calm", 0)) + int(data.get("rile", 0)))
+			events.append({"kind": "status", "who": target, "amount": 0, "text": "RILED" if data.has("rile") else "CALMER"})
 		if data.has("heal_min"):
 			events.append_array(_heal(target, _rng.randi_range(int(data["heal_min"]), int(data["heal_max"]))))
 			_heals_played += 1
@@ -244,6 +249,11 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
 		if target.is_alive():
 			events.append_array(_afflict(target, data))
+		if data.has("cow"):
+			for witness in alive():
+				if witness != target:
+					witness.defiance = maxi(0, witness.defiance - int(data["cow"]))
+			events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: the others take the hint" % data["name"]})
 		events.append_array(_gasp(target, risks[index]))
 	return events
 
@@ -366,6 +376,14 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	_draw(Content.DRAW_PER_ROOM)
 	events.append({"kind": "draw", "who": null, "amount": Content.DRAW_PER_ROOM, "text": "Entering %s" % room_data()["name"]})
 	events.append_array(_enter_room())
+	if sponsors.has("goodcop"):
+		var angriest: Contestant = null
+		for contestant in alive():
+			if contestant.defiance > 0 and (angriest == null or contestant.defiance > angriest.defiance):
+				angriest = contestant
+		if angriest != null:
+			angriest.defiance -= 1
+			events.append({"kind": "bonus", "who": null, "amount": 0, "text": "Good Cop Coffee Co.: %s calms down a little" % angriest.display_name})
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
 	if not cut_in.is_empty() and int(cut_in["room"]) == room and not standing().is_empty():
@@ -475,6 +493,7 @@ func act_chance(contestant: Contestant) -> float:
 ## Final tally: each contestant's state, spectacle, multiplier and viewers,
 ## plus "bonus" (sponsor money on top), "encounters" (viewers picked up in
 ## corridors), "head_start" (viewers who were watching before it began),
+## "unrest_bonus" and "mutiny" (what the defiance sponsors paid),
 ## "order_factor" (what an executive order kept of it all) and the "total".
 func results() -> Dictionary:
 	var rows: Array[Dictionary] = []
@@ -496,8 +515,9 @@ func results() -> Dictionary:
 	var bonus := 0
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
+	var unrest_bonus := roundi(total * Content.RIOT_PER_UNREST * unrest()) if sponsors.has("riot") else 0
 	var factor := order_factor() * favourite_factor()
-	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start) * factor)}
+	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "unrest_bonus": unrest_bonus, "mutiny": mutiny_viewers, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start + unrest_bonus + mutiny_viewers) * factor)}
 
 
 ## Whether the sponsor's demand is met as things stand (false with no demand).
@@ -783,6 +803,9 @@ func _mutiny() -> Array[Dictionary]:
 			text = "They have barricaded the hazard bay: 2 cards lost"
 	for contestant in alive():
 		contestant.defiance = maxi(0, contestant.defiance - Content.MUTINY_RELIEF)
+	if sponsors.has("ppv"):
+		mutiny_viewers += Content.PPV_VIEWERS
+		text += ". Pay-Per-View Uprisings: +%d viewers" % Content.PPV_VIEWERS
 	events.append({"kind": "mutiny", "who": null, "amount": 0, "text": text})
 	return events
 

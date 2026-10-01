@@ -26,6 +26,8 @@ static func mark(data: Dictionary) -> Dictionary:
 		return {"glyph": "≈", "color": Color("4fb4ff")}
 	if data.has("bleed"):
 		return {"glyph": "♦", "color": BroadcastTheme.DANGER}
+	if data.has("calm") or data.has("rile") or data.has("cow"):
+		return {"glyph": "⚑", "color": BroadcastTheme.MAGENTA.lightened(0.25)}
 	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear"):
 		return {"glyph": "★", "color": BroadcastTheme.GOLD}
 	if data.has("coin") or data.has("extremes") or int(data.get("max", 0)) - int(data.get("min", 0)) >= 8:

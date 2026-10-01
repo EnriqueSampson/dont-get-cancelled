@@ -241,7 +241,10 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		_set_preview("HEALS %d-%d" % [int(data["heal_min"]), int(data["heal_max"])], BroadcastTheme.SAFE)
 		return
 	if data.has("spotlight"):
-		_set_preview("SPOTLIGHT: HITS COUNT +%d%%" % roundi(float(data["spotlight"]) * 100.0), BroadcastTheme.GOLD)
+		_set_preview("SPOTLIGHT: HITS COUNT +%d%%%s" % [roundi(float(data["spotlight"]) * 100.0), "  ·  DEFIANCE +%d" % int(data["rile"]) if data.has("rile") else ""], BroadcastTheme.GOLD)
+		return
+	if data.has("calm"):
+		_set_preview("DEFIANCE -%d" % mini(int(data["calm"]), _contestant.defiance) if _contestant.defiance > 0 else "NO GRUDGE TO SETTLE", BroadcastTheme.SAFE if _contestant.defiance > 0 else BroadcastTheme.MUTED)
 		return
 	var damage := episode.damage_range(card_id, _contestant)
 	if damage == Vector2i.ZERO:

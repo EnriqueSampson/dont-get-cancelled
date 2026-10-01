@@ -551,6 +551,8 @@ func _show_event(event: Dictionary) -> void:
 			sound.play("click")
 			if str(event["text"]).begins_with("Cliffhanger Cola"):
 				sponsors.pulse("cola")
+			elif str(event["text"]).begins_with("Good Cop"):
+				sponsors.pulse("goodcop")
 		"draw":
 			if str(event["text"]).begins_with("Measure Twice"):
 				sponsors.pulse("ruler")
@@ -597,6 +599,7 @@ func _show_event(event: Dictionary) -> void:
 			_offer_line(1, "unrest")
 		"mutiny":
 			programme.stage.shout("MUTINY")
+			sponsors.pulse("ppv")
 			sound.play("death")
 			_notices.append(str(event["text"]))
 			_offer_line(5, "mutiny")

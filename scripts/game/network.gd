@@ -63,6 +63,7 @@ const NODES := {
 	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["tack", "half", "trustfall"]},
 	"medical": {"name": "THE MEDICAL WING", "cost": 40, "requires": ["precision"], "at": Vector2i(3, 2), "unlocks": ["adrenaline", "wind"]},
 	"sharp": {"name": "SHARP OBJECTS", "cost": 55, "requires": ["medical"], "at": Vector2i(3, 3), "unlocks": ["razor", "leeches"]},
+	"labour": {"name": "LABOUR RELATIONS", "cost": 70, "requires": ["sharp"], "at": Vector2i(3, 4), "unlocks": ["hush", "example", "openmic", "riot", "goodcop", "ppv"]},
 	"chaos": {"name": "STANDARDS & MALPRACTICE", "cost": 30, "requires": ["pilot"], "at": Vector2i(4, 1), "unlocks": ["mystery", "dice"]},
 	"chaos2": {"name": "LIVE WITHOUT A NET", "cost": 55, "requires": ["chaos"], "at": Vector2i(4, 2), "unlocks": ["dare", "sudden"]},
 	"shock": {"name": "SHOCK VALUE", "cost": 80, "requires": ["chaos2"], "at": Vector2i(4, 3), "unlocks": ["guillotine", "montage"]},

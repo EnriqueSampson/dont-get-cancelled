@@ -86,11 +86,19 @@ const REROLL_PRICE := 10
 const BRIBE_PRICE := 30
 const MIN_DECK := 8
 
+## What the defiance sponsors pay: Riot Gear Rentals adds this share of the
+## episode's viewers per point of unrest at the end, and Pay-Per-View
+## Uprisings adds this many viewers when the group mutinies.
+const RIOT_PER_UNREST := 0.04
+const PPV_VIEWERS := 40000
+
 ## target: "one" (pick a contestant), "all" (everyone standing), "none" (the room).
 ## Damage: "min"/"max" (a roll), "coin" (that much or nothing), "half" (half
 ## their HP, ignoring perks), "extremes" (rolls only min or max), "shock"
 ## (doubled on the wet). Statuses put on the target: "chill", "bleed", "wet",
-## "fear". Room effects: "room_bonus", "gasp_bonus", "death_bonus".
+## "fear". Room effects: "room_bonus", "gasp_bonus", "death_bonus". Defiance:
+## "calm" (the target loses that much), "rile" (the target gains it), "cow"
+## (everyone else loses it).
 const CARDS := {
 	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "price": 20, "tier": 0},
 	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "price": 15, "tier": 0},
@@ -129,6 +137,10 @@ const CARDS := {
 	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "price": 30, "tier": 2},
 	# Shock value: deaths as a business plan.
 	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "price": 35, "tier": 2},
+	# Defiance: a grudge is a resource.
+	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "price": 25, "tier": 2},
+	"example": {"name": "Make an Example", "cost": 2, "min": 3, "max": 6, "cow": 1, "target": "one", "text": "3-6 damage. Everyone else's defiance falls by 1.", "price": 35, "tier": 2},
+	"openmic": {"name": "Open Mic", "cost": 0, "spotlight": 2.0, "rile": 2, "target": "one", "text": "No damage. Their hits this room count triple. Their defiance rises by 2.", "price": 30, "tier": 2},
 	"montage": {"name": "Tearful Montage", "cost": 1, "death_bonus": 1.0, "target": "none", "text": "Deaths this room pay double.", "price": 30, "tier": 2},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "pit", "laser", "laser", "flame", "papercuts", "bandage", "bandage", "frost", "guilt"]
@@ -150,6 +162,9 @@ const SPONSORS := {
 	"carpet": {"name": "Red Carpet Cleaners", "text": "Bleeding counts triple spectacle.", "price": 45, "tier": 2},
 	"obituary": {"name": "The Daily Obituary", "text": "Every death earns $15.", "price": 35, "tier": 2},
 	"agent": {"name": "Ruthless Talent Agency", "text": "Stars' hits count +50% spectacle.", "price": 55, "tier": 2},
+	"riot": {"name": "Riot Gear Rentals", "text": "+4% viewers for every point of unrest when the episode ends.", "price": 55, "tier": 2},
+	"goodcop": {"name": "Good Cop Coffee Co.", "text": "Entering each room, the most defiant contestant loses 1 defiance.", "price": 45, "tier": 2},
+	"ppv": {"name": "Pay-Per-View Uprisings", "text": "A mutiny adds 40,000 viewers.", "price": 50, "tier": 2},
 }
 
 ## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.

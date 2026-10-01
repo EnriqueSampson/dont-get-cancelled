@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1082,6 +1082,46 @@ func _test_daily() -> void:
 	late.state = Season.State.CANCELLED
 	profile.add_season(late)
 	_check(profile.daily_streak == 1, "a gap starts the streak again")
+	_finished = true
+
+
+func _test_defiance_build() -> void:
+	var angry := _contestant("plain", 20)
+	angry.defiance = 3
+	var other := _contestant("plain", 20)
+	other.defiance = 2
+	var episode := _episode([angry, other], ["hush", "openmic", "example", "laser"], [], [])
+	_play(episode, "hush", 0)
+	_check(angry.defiance == 1 and angry.hp == 20, "Hush Money takes 2 off a contestant's defiance")
+	_play(episode, "openmic", 0)
+	_play(episode, "laser", 0)
+	_check(angry.defiance == 3 and is_equal_approx(angry.spectacle, 2.0 * 3.0), "Open Mic triples their hits for the room and riles them")
+	_play(episode, "example", 0)
+	_check(angry.hp < 18 and angry.defiance == 3 and other.defiance == 1, "Make an Example hurts one and cows the rest")
+	var first := _contestant("plain", 20)
+	first.defiance = 4
+	var second := _contestant("plain", 20)
+	second.defiance = 2
+	var riot := _episode([first, second], [], ["riot"], [])
+	first.spectacle = 10.0
+	_check(int(riot.results()["unrest_bonus"]) == roundi(10000 * Content.RIOT_PER_UNREST * 6) and int(riot.results()["total"]) == 10000 + int(riot.results()["unrest_bonus"]), "Riot Gear Rentals pays for every point of unrest")
+	var calmed := _contestant("plain", 20)
+	calmed.defiance = 1
+	var quiet := _contestant("plain", 20)
+	var cop := _episode([calmed, quiet], [], ["goodcop"], [])
+	var events := cop.next_room()
+	_check(calmed.defiance == 0 and events.any(func(event: Dictionary) -> bool: return str(event["text"]).begins_with("Good Cop")), "Good Cop Coffee takes 1 off the angriest contestant in each room")
+	cop.next_room()
+	_check(calmed.defiance == 0, "and leaves a calm group alone")
+	var rebels: Array = []
+	for index in range(4):
+		var rebel := _contestant("plain", 20)
+		rebel.defiance = 3
+		rebels.append(rebel)
+	var uprising := _episode(rebels, [], ["ppv"], [])
+	uprising.next_room()
+	_check(uprising.mutiny_viewers == Content.PPV_VIEWERS and int(uprising.results()["mutiny"]) == Content.PPV_VIEWERS and int(uprising.results()["total"]) >= Content.PPV_VIEWERS, "Pay-Per-View Uprisings pays when the group mutinies")
+	_check(DeskPanel.mark(Content.CARDS["hush"]) == DeskPanel.mark(Content.CARDS["openmic"]) and DeskPanel.mark(Content.CARDS["hush"]) != DeskPanel.mark(Content.CARDS["guilt"]), "the defiance cards carry a mark of their own")
 	_finished = true
 
 

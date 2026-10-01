@@ -77,6 +77,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_line("Packed House Seating Co.   nobody died   +%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
 	if int(results.get("head_start", 0)) > 0:
 		_line("Already watching when it opened   +%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
+	if int(results.get("unrest_bonus", 0)) > 0:
+		_line("Riot Gear Rentals   %d unrest   +%s" % [season.episode.unrest(), LiveBadge.format_count(int(results["unrest_bonus"]))], BroadcastTheme.SAFE)
+	if int(results.get("mutiny", 0)) > 0:
+		_line("Pay-Per-View Uprisings   the mutiny   +%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE)
 	if int(results["encounters"]) > 0:
 		_line("In the corridors   +%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
