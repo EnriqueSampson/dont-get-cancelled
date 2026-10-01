@@ -129,6 +129,12 @@ func _run(path: String) -> void:
 	_flow.profile.royalties = 60
 	_flow.network.call("_buy", "precision")
 	_check(_flow.profile.owns("precision") and _flow.profile.royalties == 30, "a node can be bought from the tree")
+	if _scene == "ControlRoom":
+		_flow.profile.royalties = 40
+		_flow.network.call("_buy", "yourdesk")
+		var wall: Array = screen.get("_monitors")
+		_check(_flow.profile.owns("yourdesk") and not ((wall[0] as Monitor).get("_tape") as Node3D).visible, "the room changes as soon as a node is bought: Your Desk services the sets")
+		_flow.profile.royalties = 30
 	_flow.call("_new_season", "standard")
 	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("tack"), "a season opens on the casting call, with what the Network has unlocked")
 	_flow.call("_start_episode", false)
@@ -313,6 +319,16 @@ func _run(path: String) -> void:
 		_flow.programme.stage.stare(1.0)
 		_flow.profile_changed.emit()
 		await process_frame
+		if _scene == "ControlRoom":
+			var corner: Corner = screen.get("_corner")
+			var bare := (corner.get("_things") as Node3D).get_child_count()
+			for node_id: String in Network.NODES:
+				if not _flow.profile.owns(node_id):
+					_flow.profile.bought.append(node_id)
+			_flow.profile.renewals = 2
+			_flow.profile_changed.emit()
+			await process_frame
+			_check((corner.get("_things") as Node3D).get_child_count() > bare + 40 and not (corner.get("_hands") as Array).is_empty(), "the corner fills up as the trees do")
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])

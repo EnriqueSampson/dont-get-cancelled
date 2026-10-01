@@ -110,6 +110,8 @@ func start() -> void:
 	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
 	network.menu_requested.connect(_pause)
+	# What a node puts in the room turns up as soon as it is bought.
+	network.bought.connect(func(_node_id: String) -> void: profile_changed.emit())
 	menu.slot_chosen.connect(_on_slot_chosen)
 	menu.title_requested.connect(_open_title)
 	menu.handbook_requested.connect(func() -> void: handbook.toggle())

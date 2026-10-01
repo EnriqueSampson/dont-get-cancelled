@@ -13,6 +13,8 @@ uniform float curvature = 0.045;
 uniform float line_strength = 0.14;
 // 0 to 1: how much of the picture is static (a channel change).
 uniform float noise = 0.0;
+// 0 to 1: a worn set's mains hum, a dark band crawling up the picture.
+uniform float hum = 0.0;
 
 float hash(vec2 at) {
 	return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
@@ -37,6 +39,8 @@ void fragment() {
 	float roll = fract(uv.y - TIME * 0.11);
 	colour *= 1.0 + 0.06 * smoothstep(0.0, 0.08, roll) * (1.0 - smoothstep(0.08, 0.22, roll));
 	colour *= 0.985 + 0.015 * sin(TIME * 50.0);
+	float crawl = fract(uv.y + TIME * 0.07);
+	colour *= 1.0 - hum * 0.1 * smoothstep(0.0, 0.1, crawl) * (1.0 - smoothstep(0.1, 0.3, crawl));
 	float grain = hash(floor(uv * vec2(aspect, 1.0) * line_count * 2.0) + fract(TIME) * 97.0);
 	colour += (grain - 0.5) * 0.04;
 	colour = mix(colour, vec3(grain), noise);

@@ -202,6 +202,17 @@ func buy(node_id: String) -> bool:
 	return true
 
 
+## What the owned nodes have put in the room (Network.PROPS), as {prop id:
+## ranks owned}.
+func props() -> Dictionary:
+	var out := {}
+	for node_id in bought:
+		var node: Dictionary = Network.NODES[node_id]
+		if node.has("prop"):
+			out[str(node["prop"])] = int(out.get(str(node["prop"]), 0)) + rank(node_id)
+	return out
+
+
 ## Every content id (card, sponsor, room, encounter) the owned nodes unlock.
 func unlocks() -> Array[String]:
 	var ids: Array[String] = []

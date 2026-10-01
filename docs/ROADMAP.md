@@ -14,6 +14,35 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Your desk grows (October 1, 2026)
+
+The last part of phase 5 that wasn't built: unlocks you can see in the room. The wall view has no space to spare (the monitors and a hand of eight cards fill it), so the growth goes where there is room: the sets themselves, and the corner behind the chair.
+
+- **Worn sets.** A new showrunner's eight sets were bought one at a time from wherever was selling: the casings don't match, three have a corner taped up, some are missing a knob, and most have a faint mains hum crawling up the picture. Every number on them reads as before. Your Desk (the root of that tree, 40 royalties) gets them serviced. Head of Programming replaces them with black-and-gold sets.
+- **Your corner (S).** It used to be a cabinet, the rerun set and the tape shelf. A new showrunner's corner is now still in moving boxes ("DESK 03 MISC.", "FRAGILE"). Your Desk clears them, and 14 more nodes across every tree put something there:
+
+  | Tree | Node | What turns up |
+  |---|---|---|
+  | The Network | Late-Night Slots | a small set per rank, playing reruns |
+  | | Better Lawyers | a filing cabinet marked LEGAL |
+  | | The Vault | a safe |
+  | | Craft Services | a coffee machine and a No.1 mug |
+  | | The Water Cooler | a water cooler |
+  | | Regional Sales | your first sponsor's poster |
+  | | Head of Programming | a brass nameplate on the wall |
+  | The Backlot | The Backlot | a prop crate |
+  | | Human Resources | a pot plant |
+  | The Talent Agency | The Talent Agency | a red phone |
+  | Your Desk | The Money Shot | a neon sign: 1 HP, HANGING BY A THREAD |
+  | | A Friend in Scheduling | a clock on network time (the real time) |
+  | | A Standing Deal | the deal, framed |
+  | The resistance | The Whisper Network | a radio tuned to 13 |
+
+  Every renewal adds a gold cup to a trophy shelf, up to five. The System's camera is still there once it has put one up.
+- **Each node says so.** A node's description on the Network ends with what it puts in the room ("Behind you: a water cooler."). The handbook has a line on it, and the room changes the moment a node is bought. Before this, the tape shelf only grew the next time the Network was opened.
+- **Not built: a better seat.** You sit in the chair, so no view shows it. If it matters, it needs a view of the desk itself (looking down), which the frame section always planned for.
+- `tests/ui_shots.gd` shoots the corner new and full. The frame rate hasn't been measured on the Mac with the corner in place. It only draws while you face it, and it is about 60 boxes with one extra light (the neon).
+
 ## The kill switch (October 1, 2026)
 
 Phase 6 still lacked a choice inside an episode that defies the network outright. This is it.
@@ -275,7 +304,9 @@ Everything on the list below is now built. Events between episodes, a rival show
 
 - **Today's broadcast** (added October 1, 2026). The Network offers one season a day that is the same for every showrunner: the cast, rooms and shop come from the date, everything is unlocked, and none of your Network's perks apply. The first one you finish each day pays 15 royalties on top, plus 5 for each day in a row before it (up to 5 days). You can play it again the same day for a better score, and the Network shows your best. For a new showrunner it is also a look at the cards and rooms they haven't unlocked yet.
 
-Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
+- **Your desk grows** (added later, see above): worn sets that get serviced, and a corner behind the chair that fills up as the trees do.
+
+Not built: a better seat. The tree's unlocks are otherwise content, numbers and the things in the room.
 
 - **A save file.**
 - **Reruns.** Every finished season, renewed or cancelled, joins the back catalogue and earns while you're away, at a rate set by its best moments.

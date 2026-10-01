@@ -57,6 +57,9 @@ func _run() -> void:
 		var viewport := _viewport(SIZE, network)
 		network.set("_tab", tab)
 		network.show_network(profile, {})
+		# A node that puts something in the room, described.
+		if tab == "desk":
+			network.call("_describe", "yourdesk")
 		await _save(viewport, "%s/network_%s.png" % [folder, tab])
 	# The busiest casting call there is: everything owned, nine candidates.
 	var everything := Profile.new()
@@ -99,9 +102,13 @@ func _run() -> void:
 		root.add_child(screen)
 		await process_frame
 		var flow: ShowFlow = screen.get("flow")
+		# A new showrunner's corner, behind the chair: moving boxes.
+		if tag == "controlroom":
+			await _shoot_corner(screen, flow, "%s/controlroom_corner_new.png" % folder)
 		for node_id: String in Network.NODES:
 			if not flow.profile.bought.has(node_id):
 				flow.profile.bought.append(node_id)
+		flow.profile_changed.emit()
 		flow.network.start_season.emit("standard")
 		flow.season.sponsors = ["splat", "ruler", "riot"]
 		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
@@ -170,10 +177,29 @@ func _run() -> void:
 			await _shoot("%s/%s_backstage.png" % [folder, tag])
 		flow.handbook.toggle()
 		await _shoot("%s/%s_handbook.png" % [folder, tag])
+		flow.handbook.toggle()
+		# The same corner with every tree bought and three renewals.
+		if tag == "controlroom":
+			flow.profile.renewals = 3
+			flow.profile.seen.append("camera")
+			await _shoot_corner(screen, flow, "%s/controlroom_corner_full.png" % folder)
 		screen.free()
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))
 	quit()
+
+
+## Turns the control room's chair to the corner behind it, with nothing
+## over the room, and saves it.
+func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
+	for panel: Control in [flow.network, flow.overlay, flow.story, flow.encounter]:
+		panel.visible = false
+	flow.profile_changed.emit()
+	var camera: Camera3D = screen.get("_camera")
+	var facing := camera.rotation.y
+	camera.rotation.y = PI
+	await _shoot(path)
+	camera.rotation.y = facing
 
 
 ## Saves what the window is showing, after giving it time to settle.

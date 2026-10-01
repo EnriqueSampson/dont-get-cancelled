@@ -6,8 +6,9 @@ extends Node3D
 ## ShowFlow runs the game.
 ##
 ## You stay seated. A and D (or the arrow keys) look down the hall and back,
-## and S turns to the shelf behind you, where your back catalogue sits; the
-## game is played facing the wall. F3 shows the frame rate.
+## and S turns to your corner behind you (scripts/room/corner.gd), where your
+## back catalogue sits and the trees put what they buy; the game is played
+## facing the wall. F3 shows the frame rate.
 
 const EYE := Vector3(0.0, 1.25, 0.0)
 ## Horizontal field of view at the window shape the room was laid out for.
@@ -37,9 +38,6 @@ const BEHIND := 2
 ## below the middle of their monitors its top sits (in metres on the wall).
 const BUBBLE_WIDTH := 640.0
 const BUBBLE_DROP := 0.275
-## Where the shelf of tapes starts, behind the chair, and the gap between tapes.
-const SHELF_AT := Vector3(0.62, 1.02, 1.62)
-const TAPE_STEP := 0.085
 const FLOOR := Color("15131c")
 const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
@@ -55,16 +53,13 @@ var flow: ShowFlow
 
 var _camera: Camera3D
 ## -1 looking left down the hall, 0 facing the wall, 1 looking right,
-## BEHIND turned to the shelf.
+## BEHIND turned to your corner.
 var _view := 0
-## The set that plays your reruns, and the tapes on the shelf beside it.
-var _reruns: RerunPanel
-var _tapes: Array[Node3D] = []
-## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks,
-## and the camera the System puts over yours.
+## Your corner, behind the chair: the reruns and what the trees put there.
+var _corner: Corner
+## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks.
 var _wendell: Label3D
 var _dana: Label3D
-var _eye: Node3D
 var _monitors: Array[Monitor] = []
 var _vitals_monitors: Array[Monitor] = []
 var _programme: Monitor
@@ -316,8 +311,7 @@ func _speech(x: float, facing: float) -> Label3D:
 	return label
 
 
-## What your colleagues are saying, if they still have a desk, and whether
-## the System's camera has gone up over yours.
+## What your colleagues are saying, if they still have a desk.
 func _update_colleagues() -> void:
 	if flow.profile == null:
 		return
@@ -329,77 +323,24 @@ func _update_colleagues() -> void:
 				if int(rival["desk"]) == int(pair[2]):
 					here = rival["alive"]
 		label.text = Story.colleague_line(str(pair[1]), flow.profile) if here else ""
-	_eye.visible = flow.profile.seen.has("camera")
 
 
-# --- Your corner ----------------------------------------------------------------------
+# --- Your corner and the state of your sets ---------------------------------------------
 
-## Behind the chair: a set playing your reruns and a shelf of tapes, one for
-## each season in the back catalogue. The Network's shelves make it longer.
 func _build_corner() -> void:
-	_box(Vector3(2.8, 2.4, 0.06), Vector3(0.0, 1.2, SHELF_AT.z + 0.22), WALLS)
-	_box(Vector3(2.0, 0.72, 0.42), Vector3(0.0, 0.36, SHELF_AT.z), FURNITURE)
-	_reruns = RerunPanel.new()
-	var monitor := Monitor.new(_reruns, Vector2i(300, 210), "RERUNS", clampi(roundi(DisplayServer.screen_get_scale()), 1, 2))
-	monitor.position = Vector3(-0.5, 0.72 + 0.21, SHELF_AT.z - 0.1)
-	monitor.rotation.y = PI
-	add_child(monitor)
-	var plaque := Label3D.new()
-	plaque.font = BroadcastTheme.HEADLINE_FONT
-	plaque.font_size = 48
-	plaque.pixel_size = 0.001
-	plaque.outline_size = 0
-	plaque.shaded = false
-	plaque.modulate = BroadcastTheme.MUTED
-	plaque.text = "BACK CATALOGUE"
-	plaque.position = Vector3(SHELF_AT.x - 0.28, SHELF_AT.y + 0.36, SHELF_AT.z + 0.18)
-	plaque.rotation.y = PI
-	add_child(plaque)
-	_light(Vector3(0.0, 1.5, 0.9), Color("ffd9a0"), 0.7, 2.2)
-	# The System's camera, once it has put one up: over the shelf, on you.
-	_eye = Node3D.new()
-	_eye.position = Vector3(-1.0, 2.0, SHELF_AT.z + 0.1)
-	_eye.visible = false
-	add_child(_eye)
-	var body := _box(Vector3(0.16, 0.1, 0.22), Vector3.ZERO, Color("0b0a10"))
-	var lens := _box(Vector3(0.03, 0.03, 0.02), Vector3(0.05, -0.02, -0.12), BroadcastTheme.LIVE_RED)
-	(lens.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for part: Node3D in [body, lens]:
-		remove_child(part)
-		_eye.add_child(part)
+	_corner = Corner.new()
+	add_child(_corner)
 
 
-## Lines the shelf up with the catalogue: a tape for each season kept, and
-## an empty space for each shelf still free.
+## Your corner fills up as the trees do, and the wall's sets go from worn
+## (a new showrunner's) to serviced (Your Desk) to black and gold (Head of
+## Programming).
 func _update_corner() -> void:
-	var profile := flow.profile
-	_reruns.show_profile(profile)
-	for tape in _tapes:
-		remove_child(tape)
-		tape.queue_free()
-	_tapes.clear()
-	var slots := profile.rerun_slots()
-	var board := _box(Vector3(slots * TAPE_STEP + 0.06, 0.025, 0.2), Vector3(SHELF_AT.x - (slots - 1) * TAPE_STEP * 0.5, SHELF_AT.y - 0.0125, SHELF_AT.z), FURNITURE.lightened(0.08))
-	_tapes.append(board)
-	for slot in range(slots):
-		var at := Vector3(SHELF_AT.x - slot * TAPE_STEP, SHELF_AT.y + 0.1, SHELF_AT.z)
-		if slot >= profile.catalogue.size():
-			_tapes.append(_box(Vector3(0.05, 0.004, 0.12), at - Vector3(0.0, 0.098, 0.0), Color("09080d")))
-			continue
-		var entry := profile.catalogue[slot]
-		var tape := _box(Vector3(0.05, 0.2, 0.13), at, Color("17141f"))
-		var spine := Label3D.new()
-		spine.font = BroadcastTheme.HEADLINE_FONT
-		spine.font_size = 40
-		spine.pixel_size = 0.0007
-		spine.outline_size = 0
-		spine.shaded = false
-		spine.modulate = BroadcastTheme.GOLD if entry.get("renewed", false) else BroadcastTheme.TEXT
-		spine.text = str(entry["title"]).to_upper()
-		spine.position = Vector3(0.0, 0.0, -0.067)
-		spine.rotation = Vector3(0.0, PI, PI * 0.5)
-		tape.add_child(spine)
-		_tapes.append(tape)
+	_corner.show_profile(flow.profile)
+	var props := flow.profile.props()
+	var condition := "executive" if props.has("office") else ("serviced" if props.has("sets") else "worn")
+	for index in range(_monitors.size()):
+		_monitors[index].set_condition(condition, index)
 
 
 # --- The ranking board ----------------------------------------------------------------
@@ -634,7 +575,7 @@ func _build_hud() -> void:
 	layer.add_child(root)
 	var help := Label.new()
 	# One quiet line along the top of the wall, clear of the desk.
-	help.text = "H  handbook      Esc  menu      A / D  look around      S  your shelf      right-click  put a card back"
+	help.text = "H  handbook      Esc  menu      A / D  look around      S  your corner      right-click  put a card back"
 	help.add_theme_font_size_override("font_size", 11)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.3))
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)

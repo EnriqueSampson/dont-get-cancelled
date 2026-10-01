@@ -15,6 +15,8 @@ signal resume_season
 signal abandon_season
 ## The player wants the pause menu: the way to the title screen and out.
 signal menu_requested
+## A node, or its next rank, has just been bought.
+signal bought(node_id: String)
 
 const NODE_SIZE := Vector2(144, 54)
 const COLUMN_STEP := 152.0
@@ -364,6 +366,7 @@ func _buy(node_id: String) -> void:
 	if _profile.buy(node_id):
 		_refresh()
 		_describe(node_id)
+		bought.emit(node_id)
 
 
 ## Puts a node's details on the info line.

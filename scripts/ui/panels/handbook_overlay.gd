@@ -201,6 +201,7 @@ static func pages() -> Array[Dictionary]:
 				"The Backlot.  What the show hasn't used yet: more cards, rooms, corridors, backstage events, sponsors and formats.",
 				"The Talent Agency.  Who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers, cheaper contracts.",
 				"Your Desk.  How you play: airtime, what exactly 1 HP and a gasp pay, the shop's prices, the deck you start with, and a stay of execution when you fall just short.",
+				"Your corner.  A lot of what the trees sell turns up in the control room: press S to turn round and see it. A new showrunner's sets are worn and their corner is still in boxes; Your Desk gets the sets serviced.",
 				"Ranks.  A box with pips (●●○) can be bought once for each pip. Every rank adds its effect again and costs %d%% more than the last." % roundi((Network.RANK_GROWTH - 1.0) * 100.0),
 			]},
 			{"heading": "TODAY'S BROADCAST", "lines": [
