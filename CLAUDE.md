@@ -16,6 +16,7 @@ godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool
 godot --headless --path . --import                             # after adding a class_name script
+tools/export.sh                                                # release zips for Windows, macOS and Linux in builds/ (see docs/RELEASING.md)
 ```
 
 This project treats "type inferred from a Variant" as an error: give such variables explicit types.

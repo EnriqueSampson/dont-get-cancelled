@@ -1,0 +1,37 @@
+DON'T GET CANCELLED
+A prototype. Thank you for trying it.
+
+You are the showrunner of a deadly game show. Play hazard cards on your
+contestants for ratings, and keep them alive for next week: a contestant
+left at exactly 1 HP is worth ten times one who is merely bruised.
+
+STARTING IT
+  Windows   Run DontGetCancelled.exe. Windows may say it "protected your
+            PC" because the game isn't signed: click "More info", then
+            "Run anyway".
+  Mac       Unzip, then right-click the app and choose Open (the first
+            time only). If macOS says it is damaged or can't be opened,
+            open Terminal and run:
+                xattr -cr "/path/to/Don't Get Cancelled.app"
+            then open it again.
+  Linux     Make DontGetCancelled.x86_64 executable and run it.
+
+PLAYING
+  Click a card, then a contestant (their monitor or their figure).
+  Right-click puts a card back.
+  H         the handbook: every rule, on six pages
+  Esc       the menu: sound, full screen, save and quit
+  A / D     look around the control room
+  S         the shelf behind you
+
+The game saves by itself. There are three save slots on the title screen.
+
+KNOWN ROUGH EDGES
+  The sounds are placeholders and there is no music.
+  The art is drawn from boxes.
+  Balance is a first pass: a first season is meant to be hard.
+
+WHAT WOULD HELP MOST
+  Where did you stop understanding what was happening?
+  Did you ever play a risky card when a safe one would have done?
+  Did you want another season after being cancelled?

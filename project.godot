@@ -12,9 +12,10 @@ config_version=5
 
 config/name="Don't Get Cancelled"
 config/description="Prototype: keep your contestants alive by one hit point, for the ratings."
-config/version="0.0.1"
+config/version="0.1.0"
 run/main_scene="res://scenes/ControlRoom.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
 
 [autoload]
 

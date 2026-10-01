@@ -20,6 +20,7 @@ The plan is a build on itch.io for friends to try. Before that:
 
 - **A title screen.** The game opens on it: three save slots, each saying what is in it (seasons aired and renewed, royalties, nodes owned, the season under way, when it was last played), with CONTINUE or NEW GAME, and DELETE behind a confirmation. Handbook, sound (100%, 60%, 30%, off), full screen and quit are along the bottom. The save that existed before slots becomes slot 1.
 - **A pause menu on Esc,** from anywhere: resume, handbook, sound, full screen, save and go to the title screen, save and quit. Mid-episode it says that leaving restarts the episode from its casting call. Esc still puts a chosen card back first.
+- **Builds.** `tools/export.sh` makes Windows, macOS and Linux zips in `builds/` from a clean copy of the project, without the development plugin, tests or docs. The game has an icon and a version (0.1.0, shown on the title screen). The Mac build has been booted; the Windows and Linux builds have not been run on a real machine. See `docs/RELEASING.md`.
 - **Saving between episodes.** A season used to be saved only as an episode started, so closing the game in the shop replayed the episode just finished. It is now saved when an episode ends too, and again on the way out through the pause menu, and a game left in the shop comes back to the shop with its budget and its backstage event.
 
 ## Content pass (October 1, 2026)
