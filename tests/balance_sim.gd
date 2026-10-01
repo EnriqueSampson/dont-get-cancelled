@@ -1,20 +1,41 @@
 extends SceneTree
 
-## Plays many seasons with a cautious bot (never risks a kill, never heals)
-## and reports viewers per episode against the targets. A human pushing their
-## luck should beat this bot; the targets should still worry it.
+## Plays many seasons with three bots and reports viewers per episode against
+## the targets:
+##   cautious  takes the best-paying play that can't kill anyone;
+##   gambler   takes the best-paying play on average, kill chance included,
+##             counting what a contestant would be worth in later episodes;
+##   butcher   hits the weakest contestant as hard as it can.
+## The gambler should out-earn the cautious bot, and the butcher should get
+## cancelled. None of them heals.
 ##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons]
+
+const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
+## Roughly what a living contestant brings in per later episode, in viewers.
+const FUTURE_WORTH := 40000.0
+
+
+## Episodes still to come after the one being played.
+var _episodes_left := 0
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := int(args[0]) if not args.is_empty() else 200
+	for bot in BOTS:
+		_run(bot, seasons)
+	quit()
+
+
+func _run(bot: String, seasons: int) -> void:
 	var reached: Array[int] = []
 	var viewers: Array[Array] = []
 	for episode_index in range(Content.EPISODE_TARGETS.size()):
 		reached.append(0)
 		viewers.append([])
 	var renewed := 0
+	var deaths := 0
+	var episodes := 0
 	for seed_value in range(1, seasons + 1):
 		var season := Season.new(seed_value)
 		var guard := 0
@@ -22,85 +43,124 @@ func _initialize() -> void:
 			guard += 1
 			var index := season.episode_index
 			reached[index] += 1
+			episodes += 1
 			var episode := season.begin_episode()
-			_play_cautious(episode)
+			_episodes_left = season.episode_count() - 1 - season.episode_index
+			_play_episode(episode, bot)
 			var results := season.end_episode()
 			viewers[index].append(int(results["total"]))
 			_shop(season)
+		deaths += season.deaths
 		if season.state == Season.State.RENEWED:
 			renewed += 1
+	print("== %s ==" % bot)
 	for index in range(Content.EPISODE_TARGETS.size()):
 		var list: Array = viewers[index]
 		list.sort()
 		var median := int(list[list.size() / 2]) if not list.is_empty() else 0
 		var passed := list.filter(func(value: int) -> bool: return value >= Content.EPISODE_TARGETS[index]).size()
 		print("episode %d  target %6d  reached %3d  median %6d  passed %3d" % [index + 1, Content.EPISODE_TARGETS[index], reached[index], median, passed])
-	print("renewed %d of %d seasons" % [renewed, seasons])
-	quit()
+	print("renewed %d of %d seasons  ·  %.1f deaths per episode" % [renewed, seasons, deaths / float(maxi(1, episodes))])
 
 
-## Safe plays only: the worst roll must leave the target at 1 HP or more.
-func _play_cautious(episode: Episode) -> void:
+func _play_episode(episode: Episode, bot: String) -> void:
 	while true:
-		var played := true
-		while played:
-			played = false
-			var best := _best_play(episode)
-			if not best.is_empty():
-				episode.play(int(best["hand"]), int(best["target"]))
-				played = true
+		var best := _best_play(episode, bot)
+		while not best.is_empty():
+			episode.play(int(best["hand"]), int(best["target"]))
+			best = _best_play(episode, bot)
 		if episode.is_last_room():
 			return
+		# In a corridor the cautious bot takes the last, quiet option; the
+		# others take the first, if it's open to them.
+		var options := episode.encounter_options()
+		if not options.is_empty():
+			var bold: bool = bot != "cautious" and options[0]["enabled"] and (bot == "butcher" or (options[0]["risk"] as PackedStringArray).is_empty())
+			episode.resolve_encounter(0 if bold else options.size() - 1)
 		episode.next_room()
 
 
-func _best_play(episode: Episode) -> Dictionary:
+## The bot's next play as {hand, target, cost}, or {} to move on. Before a
+## hit, the cautious bot and the gambler set it up with Guilt Trip and Laugh
+## Track when they hold them.
+func _best_play(episode: Episode, bot: String) -> Dictionary:
 	var best := {}
 	var best_value := 0.0
 	for hand_index in range(episode.hand.size()):
+		var card_id := episode.hand[hand_index]
 		var data := episode.card(hand_index)
-		if int(data["cost"]) > episode.airtime:
+		var cost := int(data["cost"])
+		# playable() also rules out cards an executive order forbids.
+		if not episode.playable(hand_index) or not _hurts(data):
 			continue
-		if data.has("spotlight"):
-			var biggest := _healthiest(episode)
-			if biggest >= 0 and episode.contestants[biggest].spotlight <= 1.0:
-				return {"hand": hand_index, "target": biggest}
-			continue
-		if data.has("room_bonus") and episode.room_bonus == 0.0:
-			return {"hand": hand_index, "target": -1}
-		if not data.has("min"):
-			continue
-		var worst := int(data["max"]) + (1 if episode.sponsors.has("splat") else 0)
-		if str(data["target"]) == "all":
-			var safe := true
-			for contestant in episode.alive():
-				safe = safe and contestant.hp - (worst + contestant.chill + (1 if contestant.perk == "fragile" else 0)) >= 1
-			var value := (int(data["min"]) + int(data["max"])) * 0.5 * episode.alive().size() / float(data["cost"])
-			if safe and value > best_value:
-				best = {"hand": hand_index, "target": -1}
+		var targets: Array[int] = [-1]
+		if str(data["target"]) == "one":
+			targets.clear()
+			for slot in range(episode.contestants.size()):
+				if episode.standing().has(episode.contestants[slot]):
+					targets.append(slot)
+		for target in targets:
+			var hit: Array[Contestant] = episode.standing()
+			if target >= 0:
+				hit.assign([episode.contestants[target]])
+			var value := (_carnage(episode, card_id, hit) if bot == "butcher" else _expected_gain(episode, card_id, hit, bot == "gambler")) / maxf(0.5, float(cost))
+			if value > best_value:
+				best = {"hand": hand_index, "target": target, "cost": cost}
 				best_value = value
-		else:
-			for target in range(episode.contestants.size()):
-				var contestant := episode.contestants[target]
-				if not contestant.is_alive():
-					continue
-				var damage_worst := worst + contestant.chill + (1 if contestant.perk == "fragile" else 0)
-				if contestant.hp - damage_worst < 1:
-					continue
-				var value := (int(data["min"]) + int(data["max"])) * 0.5 * contestant.spotlight / maxf(0.5, float(data["cost"]))
-				if value > best_value:
-					best = {"hand": hand_index, "target": target}
-					best_value = value
+	if best.is_empty() or bot == "butcher":
+		return best
+	for hand_index in range(episode.hand.size()):
+		var data := episode.card(hand_index)
+		var cost := int(data["cost"])
+		if data.has("spotlight") and int(best["target"]) >= 0 and episode.contestants[int(best["target"])].spotlight <= 1.0:
+			return {"hand": hand_index, "target": int(best["target"]), "cost": cost}
+		if data.has("room_bonus") and episode.room_bonus == 0.0 and episode.airtime >= cost + int(best["cost"]):
+			return {"hand": hand_index, "target": -1, "cost": cost}
 	return best
 
 
-func _healthiest(episode: Episode) -> int:
-	var best := -1
-	for index in range(episode.contestants.size()):
-		var contestant := episode.contestants[index]
-		if contestant.is_alive() and (best < 0 or contestant.hp > episode.contestants[best].hp):
-			best = index
-	return best
+## Viewers the play adds on average, counting the close call, the gasp and
+## what a death throws away. Negative if `allow_risk` is off and it could kill.
+func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], allow_risk: bool) -> float:
+	var gain := 0.0
+	for contestant in hit:
+		var risk := episode.kill_chance(card_id, contestant)
+		if risk > 0.0 and not allow_risk:
+			return -1.0
+		var doom := _doom(episode, contestant)
+		var now := float(Content.payout(contestant.hp - doom, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors))
+		var weight := episode.spectacle_weight(contestant)
+		for outcome in episode.hit_outcomes(card_id, contestant):
+			var damage := int(outcome["damage"])
+			# With no kill chance, a lethal roll is one Ogre-Shield will catch.
+			if damage >= contestant.hp and risk == 0.0:
+				damage = contestant.hp - 1
+			var hp := contestant.hp - damage
+			var gasp := contestant.gasp + (risk * episode.gasp_rate() if hp > 0 else 0.0)
+			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors) - now)
+			if hp <= 0:
+				# A death also throws away what they'd have earned later, as a
+				# better-known contestant each time.
+				gain -= float(outcome["chance"]) * _episodes_left * FUTURE_WORTH * (1.0 + Content.FAME_BONUS * (contestant.fame + 1))
+	return gain
+
+
+## Damage `contestant` can't avoid in the rooms still ahead: their bleeding
+## and anything a room does on the way in. The bots plan to land 1 HP above it.
+func _doom(episode: Episode, contestant: Contestant) -> int:
+	var doom := 0
+	for index in range(episode.room + 1, episode.room_count()):
+		doom += contestant.bleed + int(episode.room_data(index).get("enter_damage", 0))
+	return doom
+
+
+## What the butcher wants: a likely kill first, then the biggest hit on the
+## weakest contestant.
+func _carnage(episode: Episode, card_id: String, hit: Array[Contestant]) -> float:
+	var value := 0.0
+	for contestant in hit:
+		value += episode.kill_chance(card_id, contestant) * 100.0 + episode.damage_range(card_id, contestant).y + 20.0 / contestant.hp
+	return value
 
 
 func _shop(season: Season) -> void:
@@ -110,5 +170,11 @@ func _shop(season: Season) -> void:
 	if not str(offers["sponsor"]).is_empty():
 		season.buy_sponsor(str(offers["sponsor"]))
 	for card_id in offers["cards"]:
-		if Content.CARDS[card_id].has("min"):
+		if _hurts(Content.CARDS[card_id]):
 			season.buy_card(card_id)
+
+
+## Whether a card deals damage. The bots ignore the rest, except Guilt Trip
+## and Laugh Track.
+func _hurts(data: Dictionary) -> bool:
+	return data.has("min") or data.has("coin") or data.has("half")

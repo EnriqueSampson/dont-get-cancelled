@@ -6,15 +6,24 @@ extends PanelContainer
 
 const CHARS_PER_SECOND := 45.0
 const HOLD_SECONDS := 6.0
+## When stacked, the line gets this many rows. A longer line is shown a page
+## at a time, each page holding this long before the next types out.
+const STACKED_LINES := 3
+const PAGE_SECONDS := 2.4
 
 ## In game: hidden until the System speaks, and hidden again after the hold.
 @export var auto_hide := false
+## Puts the SYSTEM tag above the line instead of beside it, for a narrow
+## space such as a monitor in the control room.
+@export var stacked := false
 
 var _tag: Label
 var _line: Label
 var _lines: Array[String] = []
 var _next_index := 0
 var _full_text := ""
+## What is still to come of a line too long to show at once.
+var _pages: Array[String] = []
 var _typed := 0.0
 var _hold := 0.0
 
@@ -30,19 +39,21 @@ func _ready() -> void:
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", style)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	var row: BoxContainer = VBoxContainer.new() if stacked else HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2 if stacked else 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_tag = Label.new()
 	_tag.text = "SYSTEM"
-	BroadcastTheme.headline(_tag, 20, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
+	BroadcastTheme.headline(_tag, 16 if stacked else 20, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
 	row.add_child(_tag)
 	_line = Label.new()
-	_line.add_theme_font_size_override("font_size", 16)
+	_line.add_theme_font_size_override("font_size", 14 if stacked else 16)
 	_line.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if stacked:
+		_line.max_lines_visible = STACKED_LINES
 	row.add_child(_line)
 	if auto_hide:
 		visible = false
@@ -56,16 +67,16 @@ func set_lines(lines: Array[String]) -> void:
 	_advance()
 
 
-## Says `text` now (it holds, then the cycle resumes).
+## Says `text` now (it holds, then the cycle resumes). When stacked, a line
+## too long for the space is shown in pages.
 func say(text: String) -> void:
-	_full_text = text
-	_typed = 0.0
-	_hold = HOLD_SECONDS
-	_line.text = ""
+	_pages = _paginate(text)
+	_show_page()
 	if auto_hide:
 		visible = true
 
 
+## The text on show: the whole line, or the page of it being shown.
 func current_text() -> String:
 	return _full_text
 
@@ -76,9 +87,13 @@ func _process(delta: float) -> void:
 		_line.text = _full_text.left(int(_typed))
 		return
 	_hold -= delta
-	if _hold <= 0.0 and not _lines.is_empty():
+	if _hold > 0.0:
+		return
+	if not _pages.is_empty():
+		_show_page()
+	elif not _lines.is_empty():
 		_advance()
-	elif _hold <= 0.0 and auto_hide:
+	elif auto_hide:
 		visible = false
 
 
@@ -87,3 +102,33 @@ func _advance() -> void:
 		return
 	say(_lines[_next_index % _lines.size()])
 	_next_index += 1
+
+
+func _show_page() -> void:
+	_full_text = _pages.pop_front()
+	_typed = 0.0
+	_hold = PAGE_SECONDS if not _pages.is_empty() else HOLD_SECONDS
+	_line.text = ""
+
+
+## Splits `text` into pages that each fit the stacked line's rows. A page
+## that isn't the last ends in an ellipsis. Not stacked, it's one page.
+func _paginate(text: String) -> Array[String]:
+	var pages: Array[String] = []
+	var width := _line.size.x - 4.0
+	if not stacked or width < 40.0:
+		pages.append(text)
+		return pages
+	var font := _line.get_theme_font("font")
+	var font_size := _line.get_theme_font_size("font_size")
+	var limit := font.get_height(font_size) * STACKED_LINES + 1.0
+	var page := ""
+	for word in text.split(" "):
+		var longer := word if page.is_empty() else page + " " + word
+		if not page.is_empty() and font.get_multiline_string_size(longer + " …", HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y > limit:
+			pages.append(page + " …")
+			page = word
+		else:
+			page = longer
+	pages.append(page)
+	return pages

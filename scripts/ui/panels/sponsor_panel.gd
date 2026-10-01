@@ -1,0 +1,62 @@
+class_name SponsorPanel
+extends PanelContainer
+
+## The sponsor monitor: the season's ad slots and the budget. A sponsor's
+## name lights up when its effect fires.
+
+var _header: Label
+var _slots: Array[Label] = []
+## What each sponsor does, under its name (only when built `detailed`).
+var _texts: Array[Label] = []
+var _ids: Array = []
+
+
+## `detailed` spells out what each sponsor does under its name, for the
+## control room, where there are no tooltips. Otherwise that's the tooltip.
+func _init(detailed := false) -> void:
+	custom_minimum_size.x = 0 if detailed else 290
+	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(10))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	add_child(column)
+	_header = Label.new()
+	BroadcastTheme.headline(_header, 18, BroadcastTheme.SAFE, Color(0, 0, 0, 0.6))
+	column.add_child(_header)
+	for slot in range(Content.SPONSOR_SLOTS):
+		var label := Label.new()
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.clip_text = true
+		label.add_theme_font_size_override("font_size", 13)
+		column.add_child(label)
+		_slots.append(label)
+		if detailed:
+			var text := Label.new()
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text.add_theme_font_size_override("font_size", 12)
+			text.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+			column.add_child(text)
+			_texts.append(text)
+
+
+func show_season(season: Season) -> void:
+	_ids = season.sponsors
+	_header.text = "SPONSORS  ·  BUDGET $%d" % season.budget
+	for slot in range(_slots.size()):
+		var label := _slots[slot]
+		var signed := slot < season.sponsors.size()
+		var data: Dictionary = Content.SPONSORS[season.sponsors[slot]] if signed else {}
+		label.text = str(data["name"]) if signed else "open slot"
+		label.tooltip_text = str(data["text"]) if signed else ""
+		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed else BroadcastTheme.MUTED.darkened(0.2))
+		if slot < _texts.size():
+			_texts[slot].text = str(data["text"]) if signed else ""
+
+
+## Lights up `sponsor_id`'s slot: its effect just fired.
+func pulse(sponsor_id: String) -> void:
+	var slot := _ids.find(sponsor_id)
+	if slot < 0 or slot >= _slots.size():
+		return
+	var label := _slots[slot]
+	label.modulate = BroadcastTheme.GOLD * 1.6
+	label.create_tween().tween_property(label, "modulate", Color.WHITE, 1.2)

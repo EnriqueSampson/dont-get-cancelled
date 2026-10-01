@@ -14,16 +14,48 @@ var fame := 0
 var defiance := 0
 ## Extra damage on their next hit (Frost Vent).
 var chill := 0
+## Damage they take on entering each room. A heal card stops it.
+var bleed := 0
+## Their next shock hit deals double.
+var wet := false
+## Terrified this room: hits on them roll only the lowest or highest number.
+var fear := false
+## Out cold this room: nothing can hit them. A Fainter does it once an episode.
+var fainted := false
+var has_fainted := false
 ## Spectacle multiplier this room (Guilt Trip adds to it).
 var spotlight := 1.0
 ## Blocks their next damaging hit (a star shielded them).
 var shielded := false
 ## Damage taken this episode, weighted by bonuses: the show's raw material.
 var spectacle := 0.0
+## Share added to their payout this episode for surviving hits that could
+## have killed them (0.8 = +80%).
+var gasp := 0.0
+## What their death pays, as a share of the full shock: set when they die,
+## from shock fatigue and anything raising the stakes in that room.
+var shock_scale := 1.0
+## A star has covered their camera this room: you can't see their vitals.
+var hidden := false
+## An executive order says this one must survive the episode.
+var protected := false
+## Sitting in protest this room: nothing can be aimed at them.
+var refusing := false
+## Making a run for it: unless a hit lands on them this room, they escape
+## when the group moves on.
+var running := false
+## Got away. They are out of the show, alive.
+var escaped := false
 
 
+## Still in the show: not dead, and not escaped.
 func is_alive() -> bool:
-	return hp > 0
+	return hp > 0 and not escaped
+
+
+## Whether a card can reach them: in the show, conscious and not sitting in.
+func can_be_hit() -> bool:
+	return is_alive() and not fainted and not refusing
 
 
 func is_star() -> bool:
@@ -36,6 +68,17 @@ func perk_name() -> String:
 
 func reset_for_episode() -> void:
 	chill = 0
+	bleed = 0
+	wet = false
+	fear = false
+	fainted = false
+	has_fainted = false
 	spotlight = 1.0
 	shielded = false
 	spectacle = 0.0
+	gasp = 0.0
+	shock_scale = 1.0
+	hidden = false
+	protected = false
+	refusing = false
+	running = false

@@ -23,6 +23,32 @@ const LINES := {
 		"%s is hanging by a thread. This is what we pay you for.",
 		"%s: one HP. I may need a moment.",
 	],
+	"gasp": [
+		"%s should be dead. Nobody is changing the channel.",
+		"That nearly killed %s. Nearly is where the money is.",
+		"%s lives. The whole audience forgot to breathe. I never started.",
+	],
+	"mutiny": [
+		"They're organising. I hate it when they organise.",
+		"A mutiny! On my show! ...It's rating well. Carry on.",
+	],
+	"unrest": [
+		"They saw that. They'll remember it.",
+		"The group is muttering. Muttering is how unions start.",
+	],
+	"sitin": [
+		"%s has sat down and won't get up. Passive resistance: the worst kind for television.",
+	],
+	"run": [
+		"%s is making a run for it. Stop them. Nobody tunes in for an empty slot.",
+	],
+	"escaped": [
+		"%s got out. Security is embarrassed. So am I.",
+	],
+	"faint": [
+		"%s is out cold. Leave them. Unconscious people test badly.",
+		"%s has fainted. Rude. We'll pick this up in the next room.",
+	],
 	"low": [
 		"%s is barely standing. Beautiful.",
 		"Look at %s wobble. The viewers love a wobble.",

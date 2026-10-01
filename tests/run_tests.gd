@@ -11,6 +11,19 @@ func _initialize() -> void:
 	_test_close_call()
 	_test_hits_and_perks()
 	_test_ogre_and_shield()
+	_test_kill_chance()
+	_test_gasp()
+	_test_rooms()
+	_test_statuses()
+	_test_new_cards()
+	_test_nerves()
+	_test_new_sponsors()
+	_test_fame_and_fatigue()
+	_test_orders()
+	_test_star_acts()
+	_test_defiance()
+	_test_encounters()
+	_test_casting_and_desks()
 	_test_episode_flow()
 	_test_season_flow()
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
@@ -64,6 +77,448 @@ func _test_ogre_and_shield() -> void:
 	_check(shielded.hp == 20 and not shielded.shielded, "a shield blocks one hit")
 
 
+func _test_kill_chance() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var weak := _contestant("plain", 5)
+	var lucky := _contestant("lucky", 5)
+	var healthy := _contestant("plain", 20)
+	var guarded := _contestant("plain", 5)
+	guarded.shielded = true
+	var episode := Episode.new([weak, lucky, healthy, guarded] as Array[Contestant], ["blade"] as Array[String], [], rng)
+	guarded.shielded = true
+	_check(is_equal_approx(episode.kill_chance("blade", weak), 0.6), "a 3-7 blade kills a 5 HP contestant on three rolls in five")
+	_check(is_equal_approx(episode.kill_chance("blade", lucky), 0.45), "a lucky contestant's dodge lowers the kill chance")
+	_check(episode.kill_chance("blade", healthy) == 0.0 and episode.kill_chance("blade", guarded) == 0.0 and episode.kill_chance("bandage", weak) == 0.0, "no kill chance against the healthy or the shielded, or from a heal")
+	_check(is_equal_approx(episode.kill_chance("coin", weak), 0.5) and is_equal_approx(episode.kill_chance("laser", _contestant("plain", 2)), 1.0), "a coin flip is 50%; a certain kill is 100%")
+	var total := 0.0
+	for outcome in episode.hit_outcomes("blade", lucky):
+		total += float(outcome["chance"])
+	_check(is_equal_approx(total, 1.0) and episode.hit_outcomes("guilt", weak).is_empty(), "a card's outcomes add up to 1; a harmless card has none")
+	var first := _contestant("plain", 1)
+	var second := _contestant("plain", 1)
+	var insured := Episode.new([first, second] as Array[Contestant], ["papercuts"] as Array[String], ["ogre"], rng)
+	_check(insured.kill_chance("laser", first) == 0.0 and insured.kill_chance("papercuts", first) == 0.0 and is_equal_approx(insured.kill_chance("papercuts", second), 1.0), "Ogre-Shield covers the first lethal hit, not the second")
+
+
+func _test_gasp() -> void:
+	var survived := false
+	var died := false
+	for seed_value in range(1, 60):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var target := _contestant("plain", 5)
+		var episode := Episode.new([target] as Array[Contestant], ["blade"] as Array[String], [], rng)
+		var events := episode.play(0, 0)
+		var gasped := events.any(func(event: Dictionary) -> bool: return event["kind"] == "gasp")
+		var row: Dictionary = episode.results()["rows"][0]
+		if target.is_alive() and not survived:
+			survived = true
+			var expected := roundi(target.spectacle * Content.close_call_multiplier(target.hp, target.max_hp, []) * (1.0 + 0.6 * Content.GASP_PER_KILL_CHANCE) * Content.VIEWERS_PER_SPECTACLE)
+			_check(gasped and is_equal_approx(target.gasp, 0.6 * Content.GASP_PER_KILL_CHANCE) and int(row["viewers"]) == expected, "surviving a 60% kill chance pays a gasp bonus on top of the close call")
+		elif not target.is_alive() and not died:
+			died = true
+			_check(not gasped and int(row["viewers"]) == roundi(target.spectacle * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE) and float(row["gasp"]) == 0.0, "a death pays the shock and no gasp")
+	_check(survived and died, "the gasp check saw both a survivor and a death")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var safe := _contestant("plain", 20)
+	var calm := Episode.new([safe] as Array[Contestant], ["blade"] as Array[String], [], rng)
+	var calm_events := calm.play(0, 0)
+	_check(safe.gasp == 0.0 and not calm_events.any(func(event: Dictionary) -> bool: return event["kind"] == "gasp"), "a hit that couldn't kill earns no gasp")
+	safe.gasp = 1.0
+	safe.reset_for_episode()
+	_check(safe.gasp == 0.0, "gasps reset between episodes")
+
+
+func _test_rooms() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6
+	var drawn := Content.draw_rooms(rng, Content.TOP_TIER)
+	_check(drawn.size() == Content.ROOMS_PER_EPISODE and drawn[0] == Content.FIRST_ROOM and drawn[3] == Content.LAST_ROOM and drawn[1] != drawn[2] and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[1]) and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[2]), "an episode runs the first room, two different middle rooms and the finale")
+	_check(Content.draw_rooms(rng, 0).all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "a season only draws rooms it has unlocked")
+	var plain := _contestant("plain", 20)
+	var blades := _episode([plain], ["laser", "papercuts"], [], ["blades"])
+	_check(blades.damage_range("laser", plain) == Vector2i(2, 4) and blades.damage_range("papercuts", plain) == Vector2i(1, 2), "Blade Hall lets single-target hits roll 2 higher, and leaves hit-everyone cards alone")
+	var finale := _episode([plain], ["laser"], [], ["finale"])
+	_play(finale, "laser", 0)
+	_check(is_equal_approx(plain.spectacle, 2.0 * 1.5), "the finale stage pays +50% spectacle")
+	var healthy := _contestant("plain", 20)
+	var doomed := _contestant("plain", 20)
+	var boiler := _episode([healthy, doomed], [], [], ["green", "boiler", "infirmary", "lounge"])
+	doomed.hp = 1
+	var events := boiler.next_room()
+	_check(healthy.hp == 19 and not doomed.is_alive() and events.any(func(event: Dictionary) -> bool: return event["kind"] == "death"), "the Boiler Room costs everyone 1 HP on the way in, which can kill")
+	boiler.next_room()
+	_check(healthy.hp == 20, "the Infirmary heals on the way in, up to full health")
+	boiler.next_room()
+	_check(boiler.airtime == Content.AIRTIME_PER_ROOM + 1, "the Sponsor Lounge gives +1 airtime")
+	var weak := _contestant("plain", 20)
+	var strong := _contestant("plain", 20)
+	var moods := _episode([weak, strong], [], [], ["green", "splash", "dark", "locker"])
+	weak.hp = 8
+	moods.next_room()
+	_check(weak.wet and strong.wet, "the Splash Zone soaks everyone")
+	moods.next_room()
+	_check(weak.fear and moods.is_terrified(strong), "the Dark Corridor terrifies everyone")
+	moods.next_room()
+	_check(weak.chill == 2 and not weak.fear, "the Meat Locker chills everyone; terror ends with its room")
+	var confess := _episode([weak, strong], [], [], ["green", "confessional"])
+	confess.next_room()
+	_check(weak.spotlight == 2.0 and strong.spotlight == 1.0, "the Confessional puts the weakest contestant in the spotlight")
+
+
+func _test_statuses() -> void:
+	var bleeder := _contestant("plain", 20)
+	var episode := _episode([bleeder], ["razor", "bandage"], ["carpet"], [])
+	_play(episode, "razor", 0)
+	var after_cut := bleeder.hp
+	var spectacle := bleeder.spectacle
+	var events := episode.next_room()
+	_check(bleeder.bleed == 1 and bleeder.hp == after_cut - 1 and events.any(func(event: Dictionary) -> bool: return event["kind"] == "bleed"), "a bleeding contestant takes damage entering each room")
+	_check(is_equal_approx(bleeder.spectacle, spectacle + 3.0), "Red Carpet Cleaners makes bleeding count triple")
+	_play(episode, "bandage", 0)
+	_check(bleeder.bleed == 0, "a heal card stops the bleeding")
+	var soaked := _contestant("plain", 20)
+	var shock := _episode([soaked], ["bucket", "buzzer"], ["batteries"], [])
+	_play(shock, "bucket", 0)
+	_check(soaked.wet and soaked.hp == 19 and shock.damage_range("buzzer", soaked) == Vector2i((2 + 2) * 2, (3 + 2) * 2), "a shock hit on a wet contestant is doubled, after Zap Brothers' +2")
+	_play(shock, "buzzer", 0)
+	_check(not soaked.wet and soaked.hp <= 19 - 8, "the shock dries them off")
+	var scared := _contestant("plain", 20)
+	var dare := _episode([scared], ["dare", "blade"], [], [])
+	_play(dare, "dare", 0)
+	var outcomes := dare.hit_outcomes("blade", scared)
+	_check(scared.fear and outcomes.size() == 2 and int(outcomes[0]["damage"]) == 3 and int(outcomes[1]["damage"]) == 7 and is_equal_approx(float(outcomes[0]["chance"]), 0.5), "a terrified contestant's hits roll only the lowest or highest number")
+
+
+func _test_new_cards() -> void:
+	var fragile := _contestant("fragile", 20)
+	var episode := _episode([fragile], ["half", "half", "dice", "tack", "mystery"], [], [])
+	_play(episode, "half", 0)
+	_check(fragile.hp == 10 and episode.kill_chance("half", fragile) == 0.0, "Measured Drop takes half their HP, ignores perks and can't kill")
+	fragile.hp = 1
+	var events := _play(episode, "half", 0)
+	_check(fragile.hp == 1 and events.any(func(event: Dictionary) -> bool: return event["kind"] == "dodge"), "Measured Drop does nothing to a contestant at 1 HP")
+	fragile.hp = 20
+	_check(episode.hit_outcomes("dice", fragile).size() == 2 and episode.damage_range("dice", fragile) == Vector2i(2, 7), "Loaded Dice rolls its lowest or highest number, nothing between")
+	_check(episode.damage_range("mystery", fragile) == Vector2i(2, 13) and episode.damage_range("tack", fragile) == Vector2i(2, 2), "the new single-target cards roll what they say, plus perks")
+	var first := _contestant("plain", 20)
+	var second := _contestant("plain", 20)
+	var crowd := _episode([first, second], ["trustfall", "sprinklers", "wirefloor", "leeches", "adrenaline"], ["megaphone"], [])
+	_play(crowd, "trustfall", -1)
+	_check(first.hp == 18 and second.hp == 18, "Megaphone Mike's adds 1 to hit-everyone cards")
+	_play(crowd, "sprinklers", -1)
+	_check(first.wet and second.wet and crowd.damage_range("wirefloor", first) == Vector2i(4, 8), "Sprinkler Test soaks everyone for the Live Wire Floor")
+	_play(crowd, "leeches", 0)
+	_check(first.bleed == 2 and first.hp == 18, "Leech Tank deals no damage now and bleeds 2 a room")
+	first.hp = 10
+	_play(crowd, "adrenaline", 0)
+	_check(first.hp >= 12 and first.spotlight == 1.5 and first.bleed == 0, "Adrenaline Shot heals and makes their hits count +50%")
+	var victim := _contestant("plain", 5)
+	var montage := _episode([victim], ["montage", "guillotine", "sudden"], [], [])
+	_play(montage, "sudden", -1)
+	_check(is_equal_approx(montage.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 2.0), "Sudden Death Round doubles gasps for the room")
+	_play(montage, "montage", -1)
+	_play(montage, "guillotine", 0)
+	_check(not victim.is_alive() and montage.payout(victim) == roundi(victim.spectacle * Content.SHOCK_MULTIPLIER * 2.0 * Content.VIEWERS_PER_SPECTACLE), "Tearful Montage doubles the shock of a death in its room")
+
+
+func _test_nerves() -> void:
+	var pleader := _contestant("pleader", 20)
+	var jumpy := _contestant("jumpy", 20)
+	var fainter := _contestant("fainter", 20)
+	var episode := _episode([pleader, jumpy, fainter], ["laser", "laser", "laser", "papercuts"], [], [])
+	_check(episode.spectacle_weight(pleader) == 1.0 and not episode.is_terrified(jumpy), "nerves hold while a contestant is healthy")
+	pleader.hp = Content.NERVE_HP
+	jumpy.hp = Content.NERVE_HP
+	_check(episode.spectacle_weight(pleader) == 2.0 and episode.is_terrified(jumpy), "at 5 HP a Pleader's hits count double and a Jumpy contestant panics")
+	fainter.hp = 5
+	var events := _play(episode, "laser", 2)
+	_check(fainter.hp == 3 and fainter.fainted and events.any(func(event: Dictionary) -> bool: return event["kind"] == "faint"), "a hit that leaves a Fainter at 3 HP knocks them out")
+	episode.airtime = 5
+	_check(not episode.can_play(episode.hand.find("laser"), 2) and not episode.standing().has(fainter), "nothing can target a contestant who is out cold")
+	_play(episode, "papercuts", -1)
+	_check(fainter.hp == 3, "hit-everyone cards miss them too")
+	episode.next_room()
+	_play(episode, "laser", 2)
+	_check(fainter.hp == 1 and not fainter.fainted, "they wake in the next room and only faint once an episode")
+
+
+func _test_new_sponsors() -> void:
+	var landed := _contestant("plain", 3)
+	var ruler := _episode([landed], ["laser", "pit", "pit", "pit", "pit", "pit", "pit"], ["ruler"], [])
+	var held := ruler.hand.size()
+	ruler.hand.append("laser")
+	_play(ruler, "laser", 0)
+	_check(landed.hp == 1 and ruler.hand.size() == held + 1, "Measure Twice draws a card for landing on exactly 1 HP")
+	var patient := _contestant("plain", 20)
+	var plasters := _episode([patient], ["bandage"], ["plasters", "casino"], [])
+	patient.hp = 18
+	_play(plasters, "bandage", 0)
+	_check(patient.hp == 20 and is_equal_approx(patient.spectacle, 1.0) and is_equal_approx(plasters.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 1.5), "Patch-It counts healing as half spectacle; Double Down pays gasps half as much again")
+	var fizzy := false
+	for seed_value in range(1, 60):
+		var gambler := _contestant("plain", 5)
+		var cola := _episode([gambler], ["blade"], ["cola"], [], seed_value)
+		cola.airtime = 1
+		cola.play(0, 0)
+		if gambler.is_alive():
+			fizzy = cola.airtime == 1
+			break
+	_check(fizzy, "Cliffhanger Cola gives back 1 airtime for a gasp")
+	var one := _contestant("plain", 20)
+	var two := _contestant("plain", 20)
+	var packed := _episode([one, two], [], ["packed"], [])
+	one.spectacle = 10.0
+	two.spectacle = 10.0
+	_check(int(packed.results()["bonus"]) == 5000 and int(packed.results()["total"]) == 25000, "Packed House pays +25% when nobody has died")
+	two.hp = 0
+	_check(int(packed.results()["bonus"]) == 0, "and nothing once someone has")
+	var star := _contestant("plain", 20)
+	star.fame = Content.STAR_FAME
+	var agency := _episode([star], [], ["agent"], [])
+	_check(is_equal_approx(agency.spectacle_weight(star), 1.5 * (1.0 + Content.FAME_BONUS * Content.STAR_FAME)), "the Talent Agency makes stars' hits count +50%, on top of their fame")
+	var season := Season.new(11)
+	season.sponsors = ["gym", "obituary"]
+	season.begin_episode()
+	season.group[0].hp = 1
+	season.group[1].hp = 0
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+	var budget_from_viewers := roundi(season.episode.results()["total"] / 1000.0 * Content.BUDGET_PER_K_VIEWERS)
+	var results := season.end_episode()
+	_check(season.group[0].hp == 1 + ceili(season.group[0].max_hp * 0.6) and int(results["budget_earned"]) == budget_from_viewers + 15 and season.budget == budget_from_viewers + 15, "Second Wind Gym heals survivors 60%; the Daily Obituary pays $15 a death")
+	var shopper := Season.new(12)
+	shopper.tier = 0
+	var basic := true
+	for attempt in range(20):
+		var offers := shopper.shop_offers()
+		for card_id: String in offers["cards"]:
+			basic = basic and int(Content.CARDS[card_id]["tier"]) == 0
+		basic = basic and int(Content.SPONSORS[str(offers["sponsor"])]["tier"]) == 0
+	_check(basic, "the shop only offers what the season has unlocked")
+
+
+func _test_fame_and_fatigue() -> void:
+	var veteran := _contestant("plain", 20)
+	veteran.fame = 1
+	var episode := _episode([veteran], ["laser"], [], [])
+	_check(is_equal_approx(episode.spectacle_weight(veteran), 1.0 + Content.FAME_BONUS), "each episode survived makes a contestant's hits count for more")
+	var first := _contestant("plain", 2)
+	var second := _contestant("plain", 2)
+	var tired := _episode([first, second], ["laser", "laser"], [], [], 9, {"deaths_before": 2})
+	_play(tired, "laser", 0)
+	_play(tired, "laser", 1)
+	_check(is_equal_approx(first.shock_scale, pow(Content.SHOCK_FATIGUE, 2)) and is_equal_approx(second.shock_scale, pow(Content.SHOCK_FATIGUE, 3)), "each death in a season pays less than the one before")
+	_check(tired.payout(first) == roundi(first.spectacle * Content.SHOCK_MULTIPLIER * pow(Content.SHOCK_FATIGUE, 2) * Content.VIEWERS_PER_SPECTACLE), "a tired audience's shock is what the death pays")
+
+
+func _test_orders() -> void:
+	var plain := _contestant("plain", 20)
+	var legal := _episode([plain], ["flame", "laser"], [], [], 9, {"order": "nogroups"})
+	_check(not legal.playable(legal.hand.find("flame")) and legal.playable(legal.hand.find("laser")) and _play(legal, "flame", -1).is_empty(), "NO GROUP HAZARDS forbids hit-everyone cards")
+	var cuts := Episode.new([plain] as Array[Contestant], [] as Array[String], [], RandomNumberGenerator.new(), [] as Array[String], {"order": "cuts"})
+	_check(cuts.airtime == Content.AIRTIME_PER_ROOM - 1, "BUDGET CUTS takes 1 airtime from every room")
+	var quiet := true
+	for seed_value in range(1, 40):
+		var gambler := _contestant("plain", 5)
+		var family := _episode([gambler], ["blade"], [], [], seed_value, {"order": "family"})
+		family.play(0, 0)
+		quiet = quiet and gambler.gasp == 0.0
+	_check(quiet, "FAMILY HOUR pays nothing for gasps")
+	var victim := _contestant("plain", 2)
+	var bystander := _contestant("plain", 20)
+	var blood := _episode([victim, bystander], ["laser"], [], [], 9, {"order": "blood"})
+	bystander.spectacle = 10.0
+	_check(is_equal_approx(blood.order_factor(), 0.7) and int(blood.results()["total"]) == 7000, "SOMEONE DIES TONIGHT costs 30% of the viewers while everyone lives")
+	_play(blood, "laser", 0)
+	_check(blood.order_factor() == 1.0, "and nothing once someone has died")
+	var one := _contestant("plain", 2)
+	var two := _contestant("plain", 2)
+	var nephew := _episode([one, two], ["laser"], [], [], 9, {"order": "nephew"})
+	var favoured := one if one.protected else two
+	_check(one.protected != two.protected and nephew.order_factor() == 1.0, "THE SPONSOR'S NEPHEW marks one contestant")
+	_play(nephew, "laser", nephew.contestants.find(favoured))
+	_check(is_equal_approx(nephew.order_factor(), 0.5), "their death costs half the episode's viewers")
+
+
+func _test_star_acts() -> void:
+	var seen := {}
+	for seed_value in range(1, 300):
+		var rebel := _contestant("plain", 20)
+		var other := _contestant("plain", 20)
+		var episode := _episode([rebel, other], ["laser", "laser", "laser"], [], [], seed_value)
+		rebel.defiance = Content.ESCAPE_DEFIANCE
+		other.hp = 10
+		for event in episode.next_room():
+			var text := str(event["text"])
+			if text.contains("sabotaged your"):
+				seen["sabotage"] = episode.hand.size() < 5
+			elif text.contains("stole the mic"):
+				seen["mic"] = episode.airtime == Content.AIRTIME_PER_ROOM - 1 and episode.airtime_notes == PackedStringArray(["-1 mic stolen"])
+			elif event["kind"] == "shield":
+				seen["shield"] = other.shielded
+			elif event["kind"] == "rally":
+				seen["rally"] = other.hp == 12
+			elif event["kind"] == "sitin":
+				episode.airtime = 5
+				var blocked := not episode.can_play(0, 0) and not episode.standing().has(rebel)
+				episode.next_room()
+				seen["sitin"] = blocked and not rebel.refusing
+			elif event["kind"] == "run":
+				seen["run"] = rebel.running
+			elif event["kind"] == "camera":
+				var unseen: Contestant = event["who"]
+				episode.next_room()
+				seen["camera"] = not unseen.hidden
+	_check(seen.size() == Content.DEFIANT_ACTS.size() and seen.values().all(func(worked: bool) -> bool: return worked), "a defiant contestant can sabotage a card, steal the mic, shield or rally the group, cover a camera, sit in or run")
+
+
+func _test_defiance() -> void:
+	var calm := _contestant("plain", 20)
+	var angry := _contestant("plain", 20)
+	var episode := _episode([calm, angry], ["bandage"], [], [])
+	angry.defiance = 3
+	_check(episode.act_chance(calm) == 0.0 and is_equal_approx(episode.act_chance(angry), 0.6) and episode.unrest() == 3 and episode.unrest_level() == 1, "defiance sets a contestant's chance to act, and adds up to the group's unrest")
+	angry.defiance = 9
+	_check(is_equal_approx(episode.act_chance(angry), Content.MAX_ACT_CHANCE) and episode.unrest_level() == 2, "the chance to act is capped")
+	angry.hp = 10
+	_play(episode, "bandage", 1)
+	_check(angry.defiance == 8, "a heal card eases defiance by 1")
+	var victim := _contestant("plain", 2)
+	var witness := _contestant("plain", 20)
+	var grim := _episode([victim, witness], ["laser"], [], [])
+	var events := _play(grim, "laser", 0)
+	_check(witness.defiance == 1 and events.any(func(event: Dictionary) -> bool: return event["kind"] == "unrest"), "watching someone die raises everyone's defiance")
+	var runner := _contestant("plain", 20)
+	var bystander := _contestant("plain", 20)
+	var chase := _episode([runner, bystander], ["laser"], [], [])
+	runner.running = true
+	_play(chase, "laser", 0)
+	_check(not runner.running and runner.is_alive(), "a hit stops a contestant who is making a run for it")
+	runner.running = true
+	runner.spectacle = 10.0
+	var gone := chase.next_room()
+	_check(runner.escaped and not runner.is_alive() and gone.any(func(event: Dictionary) -> bool: return event["kind"] == "escaped") and chase.payout(runner) == 10000 and str(chase.results()["rows"][0]["label"]) == "ESCAPED", "left alone, they escape when the group moves on, and pay no close call")
+	var season := Season.new(31)
+	season.begin_episode()
+	season.group[0].escaped = true
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 1
+	season.end_episode()
+	season.begin_episode()
+	_check(season.deaths == 0 and season.group.all(func(contestant: Contestant) -> bool: return not contestant.escaped) and season.group.size() == Content.GROUP_SIZE, "an escape is not a death, and their place is recast")
+	var mutinies := {}
+	for seed_value in range(1, 80):
+		var first := _contestant("plain", 20)
+		var second := _contestant("plain", 20)
+		var uprising := _episode([first, second], ["laser", "laser", "laser", "laser"], [], [], seed_value)
+		first.defiance = 5
+		second.defiance = 5
+		var hand := uprising.hand.size()
+		for event in uprising.next_room():
+			if event["kind"] != "mutiny":
+				continue
+			var text := str(event["text"])
+			if text.contains("strike"):
+				mutinies["strike"] = uprising.airtime_notes.has("-2 strike")
+			elif text.contains("camera"):
+				mutinies["blackout"] = true
+			elif text.contains("barricaded"):
+				mutinies["barricade"] = uprising.hand.size() <= hand
+		var again := uprising.next_room()
+		mutinies["once"] = mutinies.get("once", true) and first.defiance <= 5 and not again.any(func(event: Dictionary) -> bool: return event["kind"] == "mutiny")
+	_check(mutinies.size() == Content.MUTINIES.size() + 1 and mutinies.values().all(func(worked: bool) -> bool: return worked), "at full unrest the group mutinies once an episode: a strike, a blackout or a barricade")
+	var plain := _contestant("plain", 20)
+	var reasons := _episode([plain], ["flame", "wrecking", "laser"], [], [], 9, {"order": "nogroups"})
+	reasons.airtime = 1
+	_check(reasons.blocked_reason(reasons.hand.find("flame")) == "BANNED BY ORDER" and reasons.blocked_reason(reasons.hand.find("wrecking")) == "NEEDS 2 AIRTIME" and reasons.blocked_reason(reasons.hand.find("laser")) == "", "a card that can't be played says why")
+	var notes := Episode.new([plain] as Array[Contestant], [] as Array[String], ["intern"], RandomNumberGenerator.new(), ["lounge"] as Array[String], {"order": "cuts"})
+	_check(notes.airtime == Content.AIRTIME_PER_ROOM + 1 and notes.airtime_notes == PackedStringArray(["+1 Unpaid Intern", "+1 The Sponsor Lounge", "-1 Budget Cuts"]), "the room's airtime explains itself")
+
+
+func _test_encounters() -> void:
+	var strong := _contestant("plain", 20)
+	var weak := _contestant("plain", 3)
+	var spare := _contestant("plain", 18)
+	spare.display_name = "spare"
+	var episode := _episode([strong, weak], [], [], [], 9, {"encounters": {0: "rivals", 1: "straggler"}, "spares": [spare]})
+	var options := episode.encounter_options()
+	_check(episode.pending_encounter() == "rivals" and options.size() == 3 and (options[0]["risk"] as PackedStringArray) == PackedStringArray(["plain"]) and options[1]["enabled"], "a corridor's encounter lists its options, and who a risky one could kill")
+	var events := episode.resolve_encounter(1)
+	_check(episode.contestants[1] == spare and episode.spares.is_empty() and episode.pending_encounter() == "" and events.any(func(event: Dictionary) -> bool: return event["kind"] == "joined"), "swapping sends the weakest away and brings a fresh contestant in")
+	_check(episode.resolve_encounter(0).is_empty(), "an encounter can only be answered once")
+	episode.next_room()
+	_check(episode.pending_encounter() == "straggler" and not episode.encounter_options()[1]["enabled"], "nobody can join while the group is full, or with nobody in the wings")
+	episode.resolve_encounter(0)
+	_check(episode.bonus_viewers == 25000 and strong.defiance == 1 and int(episode.results()["total"]) == 25000 and int(episode.results()["encounters"]) == 25000, "airing the rescue pays viewers and raises defiance")
+	var brawler := _contestant("plain", 20)
+	var brawl := _episode([brawler], [], [], [], 9, {"encounters": {0: "rivals"}})
+	brawl.resolve_encounter(0)
+	_check(brawler.hp <= 19 and brawler.hp >= 16 and brawl.bonus_viewers == 20000, "letting them fight hurts everyone and pays")
+	var dead := _contestant("plain", 20)
+	var survivor := _contestant("plain", 20)
+	var recruit := _contestant("plain", 20)
+	var rescue := _episode([dead, survivor], ["laser"], [], [], 9, {"encounters": {0: "straggler"}, "spares": [recruit]})
+	dead.hp = 2
+	_play(rescue, "laser", 0)
+	rescue.resolve_encounter(1)
+	_check(rescue.contestants[0] == recruit and recruit.hp == 8 and rescue.fallen == ([dead] as Array[Contestant]) and (rescue.results()["rows"] as Array).size() == 3, "a straggler takes a dead contestant's place, and the dead still pay their shock")
+	var rester := _contestant("plain", 20)
+	var rest := _episode([rester], [], [], [], 9, {"encounters": {0: "blindspot", 1: "stunt", 2: "contraband"}})
+	rester.hp = 10
+	rest.resolve_encounter(0)
+	rest.next_room()
+	_check(rester.hp == 13 and rest.airtime == Content.AIRTIME_PER_ROOM - 1, "resting in the blind spot heals and costs airtime in the next room")
+	rest.resolve_encounter(0)
+	rest.next_room()
+	rest.resolve_encounter(0)
+	_check(rest.budget_bonus == 30 and rest.hand.has("bandage") and rester.defiance == 1, "a stunt pays budget; confiscated contraband goes into the hand")
+
+
+func _test_casting_and_desks() -> void:
+	var season := Season.new(21)
+	var call := season.casting_call()
+	_check(call.size() == Content.GROUP_SIZE + Content.CASTING_EXTRA and season.open_slots() == Content.GROUP_SIZE, "the first casting call shows two more candidates than there are places")
+	var picks: Array[Contestant] = call.slice(2)
+	var passed_over: Contestant = call[0]
+	season.begin_episode(picks)
+	_check(season.group == picks and season.cast.has(passed_over) and season.remaining() == Content.CAST_SIZE, "the group is who you picked; the rest go back to the cast")
+	_check(season.rivals.size() == Content.RIVAL_DESKS and season.rivals.all(func(rival: Dictionary) -> bool: return int(rival["desk"]) != Season.MY_DESK) and season.desks_running() == Content.RIVAL_DESKS + 1, "five other desks run alongside yours")
+	_check(season.episode.order.is_empty() and season.episode.encounters.size() == 1, "an early episode has one encounter and no executive order")
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 1
+	var results := season.end_episode()
+	_check(results["passed"] and not results["outranked"] and int(results["cancelled_desk"]) != 0 and season.desks_running() == Content.RIVAL_DESKS and int(results["rank"]) == 1, "after each episode the desk in last place is cancelled")
+	var star := season.group[0]
+	star.defiance = 3
+	season.budget = 100
+	_check(season.bribe(star) and star.defiance == 0 and season.budget == 100 - Content.BRIBE_PRICE, "a bribe settles a contestant's defiance")
+	_check(season.write_out(star) and season.open_slots() == 1 and season.casting_call().size() == 1 + Content.CASTING_EXTRA, "writing a survivor out opens a place and widens the casting call")
+	season.episode_index = Content.ORDER_EPISODES[0]
+	season.begin_episode()
+	_check(not season.episode.order.is_empty() and season.episode.encounters.size() == 2 and season.group.size() == Content.GROUP_SIZE, "a later episode has an executive order and two encounters")
+	var beaten := Season.new(22)
+	beaten.begin_episode()
+	for contestant in beaten.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 1
+	for rival in beaten.rivals:
+		rival["total"] = 100000000
+	var verdict := beaten.end_episode()
+	_check(verdict["passed"] and verdict["outranked"] and beaten.state == Season.State.CANCELLED, "hitting the target isn't enough if every other desk beat you")
+	var shopper := Season.new(23)
+	shopper.budget = 100
+	var size := shopper.deck.size()
+	_check(shopper.reroll_price() == Content.REROLL_PRICE and shopper.reroll() and shopper.reroll_price() == Content.REROLL_PRICE * 2 and shopper.budget == 100 - Content.REROLL_PRICE, "a reroll costs more each time in one visit")
+	_check(shopper.cut_card("pit") and shopper.deck.size() == size - 1 and shopper.budget == 100 - Content.REROLL_PRICE - Content.CUT_PRICE and not shopper.cut_card("wrecking"), "cutting removes one copy of a card you hold, for a price")
+	shopper.deck.resize(Content.MIN_DECK)
+	_check(not shopper.cut_card(shopper.deck[0]), "the deck can't be cut below its minimum")
+
+
 func _test_episode_flow() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -74,7 +529,7 @@ func _test_episode_flow() -> void:
 	while not episode.is_last_room():
 		episode.next_room()
 		steps += 1
-	_check(steps == Content.ROOMS.size() - 1 and episode.hand.size() == mini(Content.MAX_HAND, Content.OPENING_HAND + steps * Content.DRAW_PER_ROOM), "each room draws more cards, up to the hand limit")
+	_check(steps == Content.ROOMS_PER_EPISODE - 1 and episode.hand.size() == mini(Content.MAX_HAND, Content.OPENING_HAND + steps * Content.DRAW_PER_ROOM), "each room draws more cards, up to the hand limit")
 	group[0].hp = 1
 	group[0].spectacle = 10.0
 	group[1].hp = 0
@@ -102,6 +557,27 @@ func _test_season_flow() -> void:
 	shop.budget = 1000
 	var offers := shop.shop_offers()
 	_check((offers["cards"] as Array).size() == 3 and shop.buy_sponsor(str(offers["sponsor"])) and shop.buy_card(offers["cards"][0]), "the shop sells cards and sponsors")
+
+
+## An episode with plenty of airtime. `rooms` fills from the front; missing
+## rooms are the plain first room.
+func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_value := 9, setup := {}) -> Episode:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var typed_group: Array[Contestant] = []
+	typed_group.assign(group)
+	var typed_deck: Array[String] = []
+	typed_deck.assign(deck)
+	var typed_rooms: Array[String] = []
+	typed_rooms.assign(rooms)
+	var episode := Episode.new(typed_group, typed_deck, sponsors, rng, typed_rooms, setup)
+	episode.airtime = 10
+	return episode
+
+
+## Plays `card_id` from the hand, wherever it was drawn.
+func _play(episode: Episode, card_id: String, target: int) -> Array[Dictionary]:
+	return episode.play(episode.hand.find(card_id), target)
 
 
 func _contestant(perk: String, hp: int) -> Contestant:

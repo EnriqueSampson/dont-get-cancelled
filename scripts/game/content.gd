@@ -1,58 +1,219 @@
 class_name Content
 extends RefCounted
 
-## Every card, sponsor, room and number the prototype runs on, in one place
+## Every card, sponsor, room, perk and number the game runs on, in one place
 ## so tuning means editing this file.
+##
+## Cards, sponsors and rooms carry a "tier": the Network tree will unlock
+## them tier by tier. Until it exists, a season has everything (TOP_TIER).
 
 const GROUP_SIZE := 5
 const CAST_SIZE := 100
-const ROOMS: Array[String] = ["THE GREEN ROOM", "BLADE HALL", "THE SPLASH ZONE", "THE FINALE STAGE"]
-const EPISODE_TARGETS: Array[int] = [40000, 70000, 105000, 145000, 200000]
+const EPISODE_TARGETS: Array[int] = [40000, 70000, 130000, 220000, 340000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
 const MAX_HAND := 8
+const TOP_TIER := 2
 ## Survivors heal this share of their max HP between episodes.
 const HEAL_BETWEEN_EPISODES := 0.3
 ## Survive this many episodes to become a star.
 const STAR_FAME := 2
-## Stars act against you once their defiance reaches this.
+## Defiance is a contestant's grudge against the show. Stars gain 1 for every
+## episode they survive; everyone gains 1 when they watch someone die;
+## corridor choices push it either way; a heal card or a bribe eases it.
+## From DEFIANCE_TO_ACT, a contestant may act against the show on entering a
+## room, with DEFIANCE_ACT_CHANCE per point of defiance (never more than
+## MAX_ACT_CHANCE). At ESCAPE_DEFIANCE they may make a run for it.
 const DEFIANCE_TO_ACT := 2
-const DEFIANCE_ACT_CHANCE := 0.4
+const DEFIANCE_ACT_CHANCE := 0.2
+const MAX_ACT_CHANCE := 0.8
+const ESCAPE_DEFIANCE := 4
+## What a defiant contestant may do (see Episode._defiant_acts).
+const DEFIANT_ACTS: Array[String] = ["sabotage", "shield", "rally", "mic", "camera", "sitin", "run"]
+## Unrest is the group's defiance added up. It is named by the highest of
+## these it has reached, and at the last of them the group mutinies (once an
+## episode): one of MUTINIES happens, and everyone's defiance drops by
+## MUTINY_RELIEF.
+const UNREST_LEVELS: Array[int] = [0, 3, 6, 10]
+const UNREST_NAMES: Array[String] = ["CALM", "RESTLESS", "DEFIANT", "MUTINY"]
+const MUTINIES: Array[String] = ["strike", "blackout", "barricade"]
+const MUTINY_RELIEF := 2
 ## Viewers per point of spectacle (damage taken, with bonuses).
 const VIEWERS_PER_SPECTACLE := 1000
 ## A death pays its spectacle once at this multiplier (the shock), then the
 ## contestant is gone.
 const SHOCK_MULTIPLIER := 1.5
+## Surviving a hit that could have killed adds this to a contestant's payout
+## per point of kill chance: a 40% chance survived pays +120%. At 3, a gamble
+## pays for itself this episode up to a two-in-three kill chance and is worth
+## most at one in three. What a death costs in later episodes is on top.
+const GASP_PER_KILL_CHANCE := 3.0
+## Share of hits a Lucky contestant dodges.
+const LUCKY_DODGE_CHANCE := 0.25
+## At this HP or less a Pleader begs and a Jumpy contestant panics.
+const NERVE_HP := 5
+## A hit that leaves a Fainter at this HP or less knocks them out for the room.
+const FAINT_HP := 3
 ## Budget earned per 1,000 viewers.
 const BUDGET_PER_K_VIEWERS := 1.0
 const SPONSOR_SLOTS := 3
+## Each episode survived makes a contestant's hits count this much more: the
+## audience knows them now.
+const FAME_BONUS := 0.2
+## Each death in a season pays this share of what the one before it paid.
+const SHOCK_FATIGUE := 0.8
+## A casting call shows this many more candidates than there are places.
+const CASTING_EXTRA := 2
+## Other showrunners' desks. After each episode the desk with the fewest
+## viewers this season is cancelled, and that can be yours.
+const RIVAL_DESKS := 5
+## Shop services: cutting a card from the deck, rerolling the offers (the
+## price rises with each reroll in one visit), and settling a star's
+## defiance. The deck can't be cut below MIN_DECK cards.
+const CUT_PRICE := 20
+const REROLL_PRICE := 10
+const BRIBE_PRICE := 30
+const MIN_DECK := 8
 
-## target: "one" (pick a contestant), "all" (everyone alive), "none" (the room).
+## target: "one" (pick a contestant), "all" (everyone standing), "none" (the room).
+## Damage: "min"/"max" (a roll), "coin" (that much or nothing), "half" (half
+## their HP, ignoring perks), "extremes" (rolls only min or max), "shock"
+## (doubled on the wet). Statuses put on the target: "chill", "bleed", "wet",
+## "fear". Room effects: "room_bonus", "gasp_bonus", "death_bonus".
 const CARDS := {
-	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "price": 20},
-	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "price": 15},
-	"laser": {"name": "Precision Laser", "cost": 1, "min": 2, "max": 2, "target": "one", "text": "Exactly 2 damage. Surgical.", "price": 30},
-	"mimic": {"name": "Snapping Mimic", "cost": 1, "min": 4, "max": 6, "target": "one", "text": "4-6 damage.", "price": 25},
-	"wrecking": {"name": "Wrecking Ball", "cost": 2, "min": 6, "max": 12, "target": "one", "text": "6-12 damage. Subtle.", "price": 35},
-	"frost": {"name": "Frost Vent", "cost": 1, "min": 1, "max": 3, "chill": 3, "target": "one", "text": "1-3 damage. Their next hit deals +3.", "price": 30},
-	"coin": {"name": "Rigged Coin", "cost": 1, "coin": 10, "target": "one", "text": "50%: 10 damage. 50%: nothing. Fun!", "price": 25},
-	"papercuts": {"name": "Paper Cut Storm", "cost": 1, "min": 1, "max": 2, "target": "all", "text": "1-2 damage to everyone.", "price": 25},
-	"flame": {"name": "Flame Jet", "cost": 2, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "price": 35},
-	"ceiling": {"name": "Collapsing Ceiling", "cost": 3, "min": 3, "max": 6, "target": "all", "text": "3-6 damage to everyone.", "price": 45},
-	"bandage": {"name": "Bandage Drone", "cost": 1, "heal_min": 3, "heal_max": 6, "target": "one", "text": "Heal 3-6. For when you overdid it.", "price": 20},
-	"medic": {"name": "Medic Intern", "cost": 2, "heal_min": 1, "heal_max": 3, "target": "all", "text": "Heal everyone 1-3. He's trying his best.", "price": 30},
-	"guilt": {"name": "Guilt Trip", "cost": 0, "spotlight": 1.0, "target": "one", "text": "No damage. Their hits this room count double.", "price": 30},
-	"laugh": {"name": "Laugh Track", "cost": 1, "room_bonus": 0.5, "target": "none", "text": "Every hit this room is worth +50% spectacle.", "price": 30},
+	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "price": 20, "tier": 0},
+	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "price": 15, "tier": 0},
+	"laser": {"name": "Precision Laser", "cost": 1, "min": 2, "max": 2, "target": "one", "text": "Exactly 2 damage. Surgical.", "price": 30, "tier": 0},
+	"mimic": {"name": "Snapping Mimic", "cost": 1, "min": 4, "max": 6, "target": "one", "text": "4-6 damage.", "price": 25, "tier": 0},
+	"wrecking": {"name": "Wrecking Ball", "cost": 2, "min": 6, "max": 12, "target": "one", "text": "6-12 damage. Subtle.", "price": 35, "tier": 0},
+	"frost": {"name": "Frost Vent", "cost": 1, "min": 1, "max": 3, "chill": 3, "target": "one", "text": "1-3 damage. Their next hit deals +3.", "price": 30, "tier": 0},
+	"coin": {"name": "Rigged Coin", "cost": 1, "coin": 10, "target": "one", "text": "50%: 10 damage. 50%: nothing. Fun!", "price": 25, "tier": 0},
+	"papercuts": {"name": "Paper Cut Storm", "cost": 1, "min": 1, "max": 2, "target": "all", "text": "1-2 damage to everyone.", "price": 25, "tier": 0},
+	"flame": {"name": "Flame Jet", "cost": 2, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "price": 35, "tier": 0},
+	"ceiling": {"name": "Collapsing Ceiling", "cost": 3, "min": 3, "max": 6, "target": "all", "text": "3-6 damage to everyone.", "price": 45, "tier": 0},
+	"bandage": {"name": "Bandage Drone", "cost": 1, "heal_min": 3, "heal_max": 6, "target": "one", "text": "Heal 3-6. Stops bleeding.", "price": 20, "tier": 0},
+	"medic": {"name": "Medic Intern", "cost": 2, "heal_min": 1, "heal_max": 3, "target": "all", "text": "Heal everyone 1-3. He's trying his best.", "price": 30, "tier": 0},
+	"guilt": {"name": "Guilt Trip", "cost": 0, "spotlight": 1.0, "target": "one", "text": "No damage. Their hits this room count double.", "price": 30, "tier": 0},
+	"laugh": {"name": "Laugh Track", "cost": 1, "room_bonus": 0.5, "target": "none", "text": "Every hit this room is worth +50% spectacle.", "price": 30, "tier": 0},
+	# Precision: land exactly where you mean to.
+	"tack": {"name": "Tack on the Chair", "cost": 0, "min": 1, "max": 1, "target": "one", "text": "Exactly 1 damage.", "price": 35, "tier": 1},
+	"half": {"name": "Measured Drop", "cost": 2, "half": true, "target": "one", "text": "Half their HP, rounded down. Ignores perks.", "price": 40, "tier": 1},
+	"trustfall": {"name": "Trust Fall", "cost": 1, "min": 1, "max": 1, "target": "all", "text": "Exactly 1 damage to everyone.", "price": 25, "tier": 1},
+	# Chaos: wide rolls and big gasps.
+	"mystery": {"name": "Mystery Box", "cost": 1, "min": 1, "max": 12, "target": "one", "text": "1-12 damage. Nobody knows.", "price": 25, "tier": 1},
+	"dice": {"name": "Loaded Dice", "cost": 1, "min": 1, "max": 6, "extremes": true, "target": "one", "text": "1 damage or 6. Nothing between.", "price": 25, "tier": 1},
+	"dare": {"name": "The Dare", "cost": 0, "fear": true, "target": "one", "text": "No damage. Terrified this room: hits roll lowest or highest.", "price": 25, "tier": 2},
+	"sudden": {"name": "Sudden Death Round", "cost": 1, "gasp_bonus": 1.0, "target": "none", "text": "Gasps this room pay double.", "price": 35, "tier": 2},
+	# Yo-yo: patch them up and hurt them again.
+	"adrenaline": {"name": "Adrenaline Shot", "cost": 1, "heal_min": 2, "heal_max": 4, "spotlight": 0.5, "target": "one", "text": "Heal 2-4. Their hits this room count +50%.", "price": 30, "tier": 1},
+	"wind": {"name": "Second Wind", "cost": 2, "heal_min": 8, "heal_max": 12, "target": "one", "text": "Heal 8-12. Back on your feet!", "price": 35, "tier": 2},
+	# Water and electricity.
+	"bucket": {"name": "Bucket of Water", "cost": 0, "min": 1, "max": 1, "wet": true, "target": "one", "text": "1 damage. They're wet.", "price": 25, "tier": 1},
+	"sprinklers": {"name": "Sprinkler Test", "cost": 1, "wet": true, "target": "all", "text": "No damage. Everyone is wet.", "price": 20, "tier": 1},
+	"buzzer": {"name": "Joy Buzzer", "cost": 1, "min": 2, "max": 3, "shock": true, "target": "one", "text": "2-3 shock damage. Double on the wet.", "price": 25, "tier": 1},
+	"toaster": {"name": "Bathtub Toaster", "cost": 2, "min": 4, "max": 8, "shock": true, "target": "one", "text": "4-8 shock damage. Double on the wet.", "price": 35, "tier": 2},
+	"wirefloor": {"name": "Live Wire Floor", "cost": 2, "min": 1, "max": 3, "shock": true, "target": "all", "text": "1-3 shock damage to everyone. Double on the wet.", "price": 40, "tier": 2},
+	# Bleed: damage that keeps coming, room after room.
+	"razor": {"name": "Razor Wire", "cost": 1, "min": 1, "max": 2, "bleed": 1, "target": "one", "text": "1-2 damage. They bleed 1 entering each room.", "price": 25, "tier": 1},
+	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "price": 30, "tier": 2},
+	# Shock value: deaths as a business plan.
+	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "price": 35, "tier": 2},
+	"montage": {"name": "Tearful Montage", "cost": 1, "death_bonus": 1.0, "target": "none", "text": "Deaths this room pay double.", "price": 30, "tier": 2},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "pit", "laser", "laser", "flame", "papercuts", "bandage", "bandage", "frost", "guilt"]
 
 const SPONSORS := {
-	"coffins": {"name": "Grimsby's Discount Coffins", "text": "Deaths pay double shock viewers.", "price": 50},
-	"thread": {"name": "Thread & Needle Co.", "text": "Exactly 1 HP pays x20 instead of x10.", "price": 60},
-	"splat": {"name": "Splat Energy Slurry", "text": "Every damaging hit deals +1.", "price": 40},
-	"ogre": {"name": "Ogre-Shield Insurance", "text": "Once per episode, a lethal hit leaves them at 1 HP instead.", "price": 70},
-	"intern": {"name": "Unpaid Intern Solutions", "text": "+1 airtime every room.", "price": 80},
+	"coffins": {"name": "Grimsby's Discount Coffins", "text": "Deaths pay double shock viewers.", "price": 50, "tier": 0},
+	"thread": {"name": "Thread & Needle Co.", "text": "Exactly 1 HP pays x20 instead of x10.", "price": 60, "tier": 0},
+	"splat": {"name": "Splat Energy Slurry", "text": "Every damaging hit deals +1.", "price": 40, "tier": 0},
+	"ogre": {"name": "Ogre-Shield Insurance", "text": "Once per episode, a lethal hit leaves them at 1 HP instead.", "price": 70, "tier": 0},
+	"intern": {"name": "Unpaid Intern Solutions", "text": "+1 airtime every room.", "price": 80, "tier": 0},
+	"ruler": {"name": "Measure Twice Tape Co.", "text": "A hit that leaves someone at exactly 1 HP draws a card.", "price": 45, "tier": 1},
+	"casino": {"name": "Double Down Casino", "text": "Gasps pay 50% more.", "price": 55, "tier": 1},
+	"cola": {"name": "Cliffhanger Cola", "text": "Every gasp gives +1 airtime.", "price": 60, "tier": 2},
+	"plasters": {"name": "Patch-It Plasters", "text": "Healing counts as spectacle, at half value.", "price": 45, "tier": 1},
+	"gym": {"name": "Second Wind Gym", "text": "Survivors heal 60% between episodes, not 30%.", "price": 50, "tier": 1},
+	"megaphone": {"name": "Megaphone Mike's", "text": "Hit-everyone cards deal +1.", "price": 45, "tier": 1},
+	"packed": {"name": "Packed House Seating Co.", "text": "+25% viewers if nobody dies this episode.", "price": 55, "tier": 1},
+	"batteries": {"name": "Zap Brothers Batteries", "text": "Shock damage deals +2.", "price": 45, "tier": 2},
+	"carpet": {"name": "Red Carpet Cleaners", "text": "Bleeding counts triple spectacle.", "price": 45, "tier": 2},
+	"obituary": {"name": "The Daily Obituary", "text": "Every death earns $15.", "price": 35, "tier": 2},
+	"agent": {"name": "Ruthless Talent Agency", "text": "Stars' hits count +50% spectacle.", "price": 55, "tier": 2},
+}
+
+## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.
+## Each room's rule applies while the contestants are in it.
+const ROOMS_PER_EPISODE := 4
+const FIRST_ROOM := "green"
+const LAST_ROOM := "finale"
+const ROOMS := {
+	"green": {"name": "THE GREEN ROOM", "text": "No rule here. One contestant on the brink out-rates five with bruises.", "tier": 0},
+	"blades": {"name": "BLADE HALL", "text": "Single-target hits can roll 2 higher.", "single_max": 2, "tier": 0},
+	"splash": {"name": "THE SPLASH ZONE", "text": "Everyone enters wet: their next shock hit is doubled.", "enter_wet": true, "tier": 0},
+	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1},
+	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 1},
+	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 1},
+	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 1},
+	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 1},
+	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 1},
+	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0},
+}
+
+## Executive orders: on the episodes in ORDER_EPISODES (counted from 0), a
+## network executive adds one of these for the whole episode. "ban_target"
+## forbids cards with that target; "airtime" changes airtime per room;
+## "no_gasp" turns gasps off; "protect" marks one contestant whose death
+## costs "penalty" of the episode's viewers; "need_death" costs "penalty"
+## if nobody dies.
+const ORDER_EPISODES: Array[int] = [2, 4]
+const ORDERS := {
+	"nogroups": {"name": "NO GROUP HAZARDS", "text": "Legal says no hit-everyone cards this week.", "ban_target": "all"},
+	"nephew": {"name": "THE SPONSOR'S NEPHEW", "text": "One contestant must survive, or the episode loses half its viewers.", "protect": true, "penalty": 0.5},
+	"blood": {"name": "SOMEONE DIES TONIGHT", "text": "If nobody dies, the episode loses 30% of its viewers.", "need_death": true, "penalty": 0.3},
+	"cuts": {"name": "BUDGET CUTS", "text": "1 less airtime in every room.", "airtime": -1},
+	"family": {"name": "FAMILY HOUR", "text": "Gasps pay nothing this week.", "no_gasp": true},
+}
+
+## Encounters: what the group can run into in a corridor between rooms. The
+## showrunner picks one option. An option's effects: "viewers" and "budget"
+## (flat gains), "damage" ([least, most], to everyone standing, and it can
+## kill), "heal" (everyone), "heal_lowest", "defiance" (everyone, up or
+## down), "airtime" (in the next room), "card" (into the hand for this
+## episode), "trade" (the weakest contestant leaves and a fresh one joins),
+## "join" (a newcomer takes a dead contestant's place), and "coin" (two
+## effect sets, one picked at random).
+const ENCOUNTERS := {
+	"rivals": {"name": "ANOTHER DESK'S GROUP", "text": "Somebody else's contestants come round the corner. Their showrunner is watching you over the top of a monitor.", "options": [
+		{"label": "LET THEM FIGHT", "text": "Everyone takes 1-4 damage. +20,000 viewers.", "damage": [1, 4], "viewers": 20000},
+		{"label": "SWAP ONE", "text": "Your weakest contestant goes with them. A fresh one joins you.", "trade": true},
+		{"label": "STEER THEM APART", "text": "Nothing happens. The audience checks its phone."},
+	]},
+	"straggler": {"name": "A STRAGGLER", "text": "A contestant from a cancelled desk is slumped against the wall. Your group wants to help.", "options": [
+		{"label": "AIR THE RESCUE", "text": "+25,000 viewers. Everyone's defiance rises by 1.", "viewers": 25000, "defiance": 1},
+		{"label": "LET THEM JOIN", "text": "They take a dead contestant's place, at low health.", "join": true},
+		{"label": "SPRING A TRAP", "text": "Everyone takes 1-3 damage. +30,000 viewers. Defiance rises by 2.", "damage": [1, 3], "viewers": 30000, "defiance": 2},
+		{"label": "CUT TO COMMERCIAL", "text": "+$15. Nobody sees a thing.", "budget": 15},
+	]},
+	"blindspot": {"name": "A CAMERA BLIND SPOT", "text": "The group has found a corner the cameras can't see, and sat down in it.", "options": [
+		{"label": "LET THEM REST", "text": "Everyone heals 3. 1 less airtime in the next room.", "heal": 3, "airtime": -1},
+		{"label": "FLUSH THEM OUT", "text": "Everyone takes 1 damage. +1 airtime in the next room. Defiance rises by 1.", "damage": [1, 1], "airtime": 1, "defiance": 1},
+		{"label": "PRETEND YOU DIDN'T SEE", "text": "Everyone's defiance falls by 1.", "defiance": -1},
+	]},
+	"stunt": {"name": "A SPONSOR STUNT", "text": "A sponsor would like the contestants to try the product. The product is not ready.", "options": [
+		{"label": "DO THE STUNT", "text": "+$30. Everyone takes 1-2 damage.", "budget": 30, "damage": [1, 2]},
+		{"label": "DO IT TWICE", "text": "+$60. Everyone takes 2-4 damage. Defiance rises by 1.", "budget": 60, "damage": [2, 4], "defiance": 1},
+		{"label": "DECLINE POLITELY", "text": "Nothing happens."},
+	]},
+	"contraband": {"name": "CONTRABAND", "text": "One of them has been hiding a first-aid kit since the green room.", "options": [
+		{"label": "CONFISCATE IT", "text": "A Bandage Drone goes into your hand. Defiance rises by 1.", "card": "bandage", "defiance": 1},
+		{"label": "LET THEM USE IT", "text": "Your weakest contestant heals 5. Everyone's defiance falls by 1.", "heal_lowest": 5, "defiance": -1},
+		{"label": "MAKE IT A SEGMENT", "text": "+15,000 viewers. Everyone heals 2.", "viewers": 15000, "heal": 2},
+	]},
+	"door": {"name": "A DOOR THAT ISN'T ON THE FLOOR PLAN", "text": "It wasn't there last week. The System has no comment.", "options": [
+		{"label": "OPEN IT", "text": "Even odds: +40,000 viewers, or everyone takes 2 damage.", "coin": [{"viewers": 40000}, {"damage": [2, 2]}]},
+		{"label": "BOARD IT UP", "text": "Nothing happens. Probably."},
+	]},
 }
 
 ## Perks shape how a contestant takes damage. Weights pick them for the cast.
@@ -62,7 +223,32 @@ const PERKS := {
 	"fragile": {"name": "Fragile", "weight": 2, "text": "Takes 1 more damage per hit."},
 	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits."},
 	"dramatic": {"name": "Dramatic", "weight": 2, "text": "Their spectacle counts 50% more."},
+	"pleader": {"name": "Pleader", "weight": 1, "text": "Begs at 5 HP or less: their hits count double."},
+	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room."},
+	"jumpy": {"name": "Jumpy", "weight": 1, "text": "Panics at 5 HP or less: hits roll lowest or highest only."},
 }
+
+
+## Ids from `pool` (CARDS, SPONSORS or ROOMS) unlocked at `tier`.
+static func unlocked(pool: Dictionary, tier: int) -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in pool:
+		if int(pool[id]["tier"]) <= tier:
+			ids.append(id)
+	return ids
+
+
+## The rooms for one episode: the first, two different ones from the middle
+## pool, and the last.
+static func draw_rooms(rng: RandomNumberGenerator, tier: int) -> Array[String]:
+	var middle := unlocked(ROOMS, tier)
+	middle.erase(FIRST_ROOM)
+	middle.erase(LAST_ROOM)
+	var rooms: Array[String] = [FIRST_ROOM]
+	while rooms.size() < ROOMS_PER_EPISODE - 1 and not middle.is_empty():
+		rooms.append(middle.pop_at(rng.randi_range(0, middle.size() - 1)))
+	rooms.append(LAST_ROOM)
+	return rooms
 
 
 ## Survivor payout by how close to zero they ended: the closer, the better.
@@ -79,6 +265,30 @@ static func close_call_multiplier(hp: int, max_hp: int, sponsors: Array) -> floa
 	if ratio <= 0.5:
 		return 1.5
 	return 1.0
+
+
+## The highest HP below `hp` that pays a better multiplier, or 0 at 1 HP.
+static func next_close_call_hp(hp: int, max_hp: int, sponsors: Array) -> int:
+	var current := close_call_multiplier(hp, max_hp, sponsors)
+	for lower in range(hp - 1, 0, -1):
+		if close_call_multiplier(lower, max_hp, sponsors) > current:
+			return lower
+	return 0
+
+
+## What a death pays, as a multiple of the contestant's spectacle.
+static func shock_multiplier(sponsors: Array) -> float:
+	return SHOCK_MULTIPLIER * (2.0 if sponsors.has("coffins") else 1.0)
+
+
+## Viewers a contestant in this state brings in when the episode ends.
+## Survivors are paid for how close they came, plus their gasps; the dead
+## pay the shock, scaled by `shock_scale` (fatigue, and anything that raised
+## the stakes in the room they died in).
+static func payout(hp: int, max_hp: int, spectacle: float, gasp: float, sponsors: Array, shock_scale := 1.0) -> int:
+	if hp <= 0:
+		return roundi(spectacle * shock_multiplier(sponsors) * shock_scale * VIEWERS_PER_SPECTACLE)
+	return roundi(spectacle * close_call_multiplier(hp, max_hp, sponsors) * (1.0 + gasp) * VIEWERS_PER_SPECTACLE)
 
 
 static func close_call_label(multiplier: float) -> String:

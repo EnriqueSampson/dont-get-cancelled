@@ -1,0 +1,499 @@
+class_name ShowFlow
+extends Node
+
+## Runs the show on screen: the season's flow, each card played and each
+## roll played out. It owns no layout. Whoever builds the screen (the flat
+## screen in main.gd, the control room in scripts/room/) creates the panels,
+## hands them over and calls start(). The rules live in scripts/game/.
+
+signal episode_started
+signal episode_ended
+## The group has walked into the next room.
+signal room_entered
+
+const SLOT_COUNT := 5
+## How long the reel spins, the extra when the roll could kill, the silent
+## beat before that roll lands, the gap between contestants hit by one card,
+## and the pause before a gasp. A click skips whatever is left.
+const SPIN_SECONDS := 0.45
+const RISK_SECONDS := 0.9
+const HUSH_SECONDS := 0.45
+const STAGGER_SECONDS := 0.14
+const GASP_SECONDS := 0.45
+
+var season: Season
+var episode: Episode
+
+## The panels, set by the screen before start().
+var programme: ProgrammePanel
+var vitals: Array[VitalsPanel] = []
+var ratings: RatingsPanel
+var sponsors: SponsorPanel
+## A DeskPanel or a Desk3D: anything with show_hand() and the card_pressed,
+## card_hovered and next_pressed signals.
+var desk: Node
+var system: SystemLowerThird
+var overlay: ResultsOverlay
+var encounter: EncounterOverlay
+var sound: SoundBoard
+
+var _selected_card := -1
+var _hovered_card := -1
+## A roll is playing out: input waits, and a click skips to the result.
+var _busy := false
+var _skip := false
+## The System's pick of what to say about the events being shown.
+var _line := ""
+var _line_priority := 0
+## What contestants did against the show in the events being shown, for
+## the programme monitor's notice line.
+var _notices := PackedStringArray()
+## How the stage draws the hits of the card being played (StageView.style_of).
+var _style := "slash"
+var _rng := RandomNumberGenerator.new()
+
+
+## Wires the panels up and starts a season. Call once, after this node and
+## every panel are in the tree.
+func start() -> void:
+	_rng.randomize()
+	sound = SoundBoard.new()
+	add_child(sound)
+	programme.ticked.connect(func() -> void: sound.play("tick"))
+	for slot in range(vitals.size()):
+		vitals[slot].picked.connect(_on_contestant_picked.bind(slot))
+	programme.stage.picked.connect(_on_contestant_picked)
+	desk.connect("card_pressed", _on_card_pressed)
+	desk.connect("card_hovered", _on_card_hovered)
+	desk.connect("next_pressed", _on_next_pressed)
+	overlay.next_episode.connect(func(picks: Array[Contestant]) -> void: _start_episode(true, picks))
+	overlay.new_season.connect(_new_season)
+	encounter.chosen.connect(_on_encounter_chosen)
+	_new_season()
+
+
+# --- Flow ----------------------------------------------------------------------
+
+## A season opens on its first casting call; the episode starts once the
+## player has picked their group.
+func _new_season() -> void:
+	season = Season.new()
+	system.say(SystemVoice.line("season_start", [], _rng))
+	overlay.show_casting(season)
+
+
+## Starts the next episode with `picks` from the casting call (or, with
+## none, whoever is first in line).
+func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
+	episode = season.begin_episode(picks)
+	_selected_card = -1
+	_hovered_card = -1
+	overlay.visible = false
+	encounter.visible = false
+	if not episode.order.is_empty():
+		var order := episode.order_data()
+		system.say("Executive order: %s. %s" % [str(order["name"]).capitalize(), order["text"]])
+	elif announce:
+		system.say(SystemVoice.line("episode_start", [season.episode_index + 1, LiveBadge.format_count(season.target())], _rng))
+	programme.idle(episode)
+	programme.stage.show_episode(episode)
+	ratings.set_viewers(0, season.target(), false)
+	_refresh()
+	episode_started.emit()
+
+
+func _on_card_pressed(hand_index: int) -> void:
+	if _busy or episode == null:
+		return
+	if _selected_card == hand_index:
+		_selected_card = -1
+		_refresh()
+		return
+	var data := episode.card(hand_index)
+	if not episode.playable(hand_index):
+		return
+	if str(data["target"]) == "one":
+		_selected_card = hand_index
+		sound.play("click")
+		_refresh()
+	else:
+		_play(hand_index, -1)
+
+
+func _on_card_hovered(hand_index: int) -> void:
+	_hovered_card = hand_index
+	if not _busy and episode != null:
+		_refresh_previews()
+
+
+func _on_contestant_picked(slot: int) -> void:
+	if not _busy and episode != null and _selected_card >= 0 and episode.can_play(_selected_card, slot):
+		_play(_selected_card, slot)
+
+
+## The button that moves the show on: out of the last room it wraps the
+## episode; otherwise the group heads for the next room, by way of whatever
+## is waiting in the corridor.
+func _on_next_pressed() -> void:
+	if _busy or episode == null or encounter.visible:
+		return
+	_selected_card = -1
+	if episode.is_last_room():
+		_wrap_episode()
+		return
+	if not episode.pending_encounter().is_empty():
+		_refresh()
+		programme.stage.show_encounter(episode.pending_encounter())
+		programme.corridor(str(Content.ENCOUNTERS[episode.pending_encounter()]["name"]))
+		encounter.show_encounter(episode)
+		sound.play("click")
+		return
+	_enter_next_room()
+
+
+## The player answered the corridor's encounter: show what it did, then
+## carry on into the room.
+func _on_encounter_chosen(option: int) -> void:
+	var label := str(Content.ENCOUNTERS[episode.pending_encounter()]["options"][option]["label"])
+	var events := episode.resolve_encounter(option)
+	encounter.visible = false
+	_busy = true
+	_skip = false
+	_style = "slash"
+	_refresh_desk()
+	programme.stage.recast(episode)
+	await _land(events, label)
+	await _wait(1.0)
+	_busy = false
+	programme.stage.show_encounter("")
+	_enter_next_room()
+
+
+func _enter_next_room() -> void:
+	var events := episode.next_room()
+	programme.idle(episode)
+	programme.stage.enter_room(episode)
+	_style = "slash"
+	_begin_line()
+	for event in events:
+		_show_event(event)
+	if not _say_line():
+		system.say(SystemVoice.line("room", [], _rng))
+	_refresh()
+	room_entered.emit()
+
+
+func _wrap_episode() -> void:
+	var results := season.end_episode()
+	var total := int(results["total"])
+	match season.state:
+		Season.State.CANCELLED:
+			system.say(SystemVoice.line("cancelled", [LiveBadge.format_count(total)], _rng))
+			sound.play("death")
+		Season.State.RENEWED:
+			system.say(SystemVoice.line("renewed", [], _rng))
+			sound.play("fanfare")
+		_:
+			system.say(SystemVoice.line("passed", [LiveBadge.format_count(total)], _rng))
+			sound.play("fanfare")
+			for contestant in season.group:
+				if contestant.is_alive() and contestant.fame == Content.STAR_FAME:
+					system.say(SystemVoice.line("star", [contestant.display_name], _rng))
+	overlay.show_results(season, results)
+	episode_ended.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if _busy and event is InputEventMouseButton and event.pressed:
+		_skip = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var cancel: bool = (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
+	if cancel and _selected_card >= 0 and not _busy:
+		_selected_card = -1
+		_refresh()
+
+
+# --- The roll ----------------------------------------------------------------------
+
+## Plays a card. The rules resolve at once; the screen then plays the result
+## out: the reel spins, holds its breath if someone could die, and lands.
+func _play(hand_index: int, target: int) -> void:
+	var card_id := episode.hand[hand_index]
+	var data: Dictionary = Content.CARDS[card_id]
+	var hit: Array[Contestant] = []
+	match str(data["target"]):
+		"one":
+			hit.append(episode.contestants[target])
+		"all":
+			hit = episode.standing()
+	var values: Array[int] = []
+	var slots: Array[int] = []
+	var risk := 0.0
+	_style = StageView.style_of(card_id)
+	for contestant in hit:
+		slots.append(episode.contestants.find(contestant))
+		risk = maxf(risk, episode.kill_chance(card_id, contestant))
+		for outcome in episode.hit_outcomes(card_id, contestant):
+			if not values.has(int(outcome["damage"])):
+				values.append(int(outcome["damage"]))
+	var events := episode.play(hand_index, target)
+	_selected_card = -1
+	_hovered_card = -1
+	_busy = true
+	_skip = false
+	_refresh_desk()
+	_refresh_previews()
+	if not values.is_empty():
+		var seconds := SPIN_SECONDS + (RISK_SECONDS if risk > 0.0 else 0.0)
+		programme.spin("%s  ▶  %s" % [str(data["name"]).to_upper(), hit[0].display_name.to_upper() if hit.size() == 1 else "EVERYONE"], values, risk, seconds)
+		programme.stage.brace(slots)
+		if risk > 0.0:
+			sound.start_roll()
+		await _wait(seconds)
+		sound.stop_roll()
+		if risk > 0.0:
+			programme.hush()
+			await _wait(HUSH_SECONDS)
+	slots.clear()
+	programme.stage.brace(slots)
+	await _land(events, str(data["name"]).to_upper())
+	_busy = false
+	_refresh()
+
+
+## Shows a play's events in order: the result on the programme monitor, then
+## each contestant's monitor in turn, with a pause before a gasp.
+func _land(events: Array[Dictionary], card_name: String) -> void:
+	var headline := _headline(events, card_name)
+	programme.land(str(headline["text"]), str(headline["detail"]), headline["color"])
+	_begin_line()
+	var last: Contestant = null
+	for event in events:
+		var who: Contestant = event["who"]
+		if who != null and last != null and who != last:
+			await _wait(STAGGER_SECONDS)
+		if str(event["kind"]) == "gasp":
+			await _wait(GASP_SECONDS)
+			programme.set_detail("GASP!  SURVIVED %d%%  ·  PAYS +%d%%" % [int(event["amount"]), roundi(int(event["amount"]) * episode.gasp_rate())], BroadcastTheme.GOLD)
+		_show_event(event)
+		if who != null:
+			last = who
+			var slot := episode.contestants.find(who)
+			vitals[slot].show_contestant(who, episode, true)
+			programme.stage.sync(slot)
+	ratings.set_viewers(int(episode.results()["total"]), season.target())
+	_say_line()
+	await _wait(VitalsPanel.DRAIN_SECONDS + 0.05)
+
+
+## What the programme monitor says a play did: {text, detail, color}.
+func _headline(events: Array[Dictionary], card_name: String) -> Dictionary:
+	var hits := 0
+	var deaths := 0
+	var damage := 0
+	var healed := 0
+	var first: Contestant = null
+	var other := ""
+	for event in events:
+		var who: Contestant = event["who"]
+		match str(event["kind"]):
+			"hit":
+				hits += 1
+				damage += int(event["amount"])
+				if first == null:
+					first = who
+			"death":
+				deaths += 1
+			"heal":
+				healed += int(event["amount"])
+			"dodge":
+				other = "MISS"
+				card_name = str(event["text"]).to_upper()
+			"blocked":
+				other = "BLOCKED"
+				card_name = str(event["text"]).to_upper()
+	if hits == 1:
+		var detail := "%s DIED ON AIR" % first.display_name.to_upper() if deaths > 0 else "%s  ·  %d HP LEFT" % [first.display_name.to_upper(), first.hp]
+		return {"text": "-%d" % damage, "detail": detail, "color": BroadcastTheme.DANGER if deaths > 0 or first.hp > 1 else BroadcastTheme.GOLD}
+	if hits > 1:
+		return {"text": "-%d" % damage, "detail": "%d HIT%s" % [hits, "  ·  %d DEAD" % deaths if deaths > 0 else ""], "color": BroadcastTheme.DANGER}
+	if healed > 0:
+		return {"text": "+%d" % healed, "detail": "PATCHED UP", "color": BroadcastTheme.SAFE}
+	if not other.is_empty():
+		return {"text": other, "detail": card_name, "color": BroadcastTheme.MUTED}
+	return {"text": card_name, "detail": str(events[0]["text"]) if not events.is_empty() else "", "color": BroadcastTheme.GOLD}
+
+
+## Waits `seconds`, or until the player clicks to skip.
+func _wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not _skip:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+
+
+func _begin_line() -> void:
+	_line = ""
+	_line_priority = 0
+	_notices.clear()
+
+
+## Says the line the events earned. Returns whether there was one.
+func _say_line() -> bool:
+	if not _notices.is_empty():
+		programme.notice("  ·  ".join(_notices).to_upper())
+	if _line.is_empty():
+		return false
+	system.say(_line)
+	return true
+
+
+func _offer_line(priority: int, kind: String, args: Array = []) -> void:
+	if priority > _line_priority:
+		_line = SystemVoice.line(kind, args, _rng)
+		_line_priority = priority
+
+
+## Puts one event on screen: a flash on the contestant's monitor, a sound,
+## and a line the System might say about it.
+func _show_event(event: Dictionary) -> void:
+	var who: Contestant = event["who"]
+	var slot := episode.contestants.find(who) if who != null else -1
+	programme.stage.react(slot, str(event["kind"]), int(event["amount"]), str(event["text"]), _style)
+	match str(event["kind"]):
+		"hit":
+			_flash(slot, "-%d" % int(event["amount"]), BroadcastTheme.DANGER)
+			sound.play("hit", clampf(1.25 - int(event["amount"]) * 0.05, 0.7, 1.25))
+			if who.hp == 1:
+				sound.play("fanfare")
+				_offer_line(4, "one_hp", [who.display_name])
+			elif who.is_alive() and float(who.hp) / who.max_hp <= 0.15:
+				_offer_line(1, "low", [who.display_name])
+		"heal":
+			_flash(slot, "+%d" % int(event["amount"]), BroadcastTheme.SAFE)
+			sound.play("heal")
+			_offer_line(1, "heal")
+		"dodge":
+			_flash(slot, "MISS", BroadcastTheme.MUTED)
+			sound.play("miss")
+			_offer_line(1, "dodge")
+		"blocked":
+			_flash(slot, "BLOCKED", BroadcastTheme.CYAN)
+			sound.play("miss")
+		"saved":
+			_flash(slot, "SAVED!", BroadcastTheme.GOLD)
+			sponsors.pulse("ogre")
+		"gasp":
+			_flash(slot, "GASP!", BroadcastTheme.GOLD)
+			sound.play("gasp")
+			_offer_line(3, "gasp", [who.display_name])
+		"death":
+			_flash(slot, "DEAD", BroadcastTheme.DANGER)
+			sound.play("death")
+			_offer_line(5, "death", [who.display_name])
+		"bleed":
+			_flash(slot, "BLEEDS -%d" % int(event["amount"]), BroadcastTheme.DANGER)
+			sound.play("hit", 1.3)
+			if who.hp == 1:
+				_offer_line(4, "one_hp", [who.display_name])
+		"status":
+			_flash(slot, str(event["text"]), BroadcastTheme.CYAN)
+			sound.play("click")
+		"faint":
+			_flash(slot, "FAINTED", BroadcastTheme.CYAN)
+			sound.play("miss")
+			_offer_line(2, "faint", [who.display_name])
+		"bonus":
+			sound.play("click")
+			if str(event["text"]).begins_with("Cliffhanger Cola"):
+				sponsors.pulse("cola")
+		"draw":
+			if str(event["text"]).begins_with("Measure Twice"):
+				sponsors.pulse("ruler")
+		"joined":
+			_flash(slot, "JOINED", BroadcastTheme.SAFE)
+			sound.play("heal")
+		"rally":
+			_flash(slot, "RALLY", BroadcastTheme.SAFE)
+			sound.play("heal")
+			_notices.append(str(event["text"]))
+			_offer_line(2, "shield", [event["text"]])
+		"camera":
+			_flash(slot, "NO SIGNAL", BroadcastTheme.MUTED)
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(2, "sabotage", [event["text"]])
+		"sabotage":
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(2, "sabotage", [event["text"]])
+		"shield":
+			_flash(slot, "SHIELDED", BroadcastTheme.CYAN)
+			_notices.append(str(event["text"]))
+			_offer_line(2, "shield", [event["text"]])
+		"sitin":
+			_flash(slot, "SIT-IN", BroadcastTheme.MAGENTA)
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(2, "sitin", [who.display_name])
+		"run":
+			_flash(slot, "RUNNING", BroadcastTheme.MAGENTA)
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(3, "run", [who.display_name])
+		"escaped":
+			_flash(slot, "ESCAPED", BroadcastTheme.MAGENTA)
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(4, "escaped", [who.display_name])
+		"unrest":
+			_notices.append(str(event["text"]))
+			_offer_line(1, "unrest")
+		"mutiny":
+			programme.stage.shout("MUTINY")
+			sound.play("death")
+			_notices.append(str(event["text"]))
+			_offer_line(5, "mutiny")
+
+
+func _flash(slot: int, text: String, color: Color) -> void:
+	if slot >= 0 and slot < vitals.size():
+		vitals[slot].flash(text, color)
+
+
+# --- Refresh ----------------------------------------------------------------------
+
+func _refresh() -> void:
+	ratings.show_season(season)
+	ratings.set_viewers(int(episode.results()["total"]), season.target())
+	sponsors.show_season(season)
+	programme.set_rooms(episode)
+	programme.stage.sync_all()
+	for slot in range(vitals.size()):
+		vitals[slot].show_contestant(episode.contestants[slot] if slot < episode.contestants.size() else null, episode)
+	_refresh_desk()
+	_refresh_previews()
+
+
+func _refresh_desk() -> void:
+	desk.call("show_hand", episode, _selected_card, _busy)
+
+
+## Shows what the selected card (or else the hovered one) would do to each
+## contestant.
+func _refresh_previews() -> void:
+	var hand_index := _selected_card if _selected_card >= 0 else _hovered_card
+	# The stage marks who a chosen card can be played on.
+	var targets: Array[int] = []
+	if _selected_card >= 0:
+		for slot in range(episode.contestants.size()):
+			if episode.can_play(_selected_card, slot):
+				targets.append(slot)
+	programme.stage.set_targets(targets)
+	for panel in vitals:
+		if hand_index >= 0 and hand_index < episode.hand.size():
+			panel.show_preview(episode, episode.hand[hand_index], _selected_card >= 0)
+		else:
+			panel.clear_preview()

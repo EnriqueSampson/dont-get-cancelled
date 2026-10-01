@@ -1,0 +1,272 @@
+class_name VitalsPanel
+extends PanelContainer
+
+## One contestant's monitor: health, what they'd pay if the episode ended
+## now, and what the card in hand would do to them.
+
+signal picked
+
+const DRAIN_SECONDS := 0.35
+
+var _contestant: Contestant
+## Their camera is covered: the monitor has nothing to show.
+var no_signal := false
+## The contestant's number in their suit colour, matching their figure on
+## the stage.
+var _chip: Label
+var _name: Label
+var _quirk: Label
+var _perk: Label
+var _bar: ProgressBar
+var _fill := StyleBoxFlat.new()
+var _hp: Label
+var _outlook: Label
+var _next: Label
+var _status: Label
+var _preview: Label
+var _flash: Label
+var _bar_tween: Tween
+var _flash_tween: Tween
+
+
+func _init() -> void:
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(12))
+	gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			picked.emit())
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)
+	var title := HBoxContainer.new()
+	title.add_theme_constant_override("separation", 8)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+	_chip = _label(title, 22, BroadcastTheme.TEXT, true)
+	_chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_name = _label(title, 22, BroadcastTheme.TEXT, true)
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var about := HBoxContainer.new()
+	about.add_theme_constant_override("separation", 8)
+	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(about)
+	_perk = _label(about, 13, BroadcastTheme.CYAN)
+	_perk.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_quirk = _label(about, 12, BroadcastTheme.MUTED)
+	_quirk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.custom_minimum_size.y = 16
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0, 0, 0, 0.6)
+	back.set_corner_radius_all(3)
+	_bar.add_theme_stylebox_override("background", back)
+	_fill.set_corner_radius_all(3)
+	_bar.add_theme_stylebox_override("fill", _fill)
+	box.add_child(_bar)
+	var health := HBoxContainer.new()
+	health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(health)
+	_hp = _label(health, 18, BroadcastTheme.TEXT, true)
+	_hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_flash = _label(health, 22, BroadcastTheme.DANGER, true)
+	_flash.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_flash.modulate.a = 0.0
+	_outlook = _label(box, 15, BroadcastTheme.GOLD, true)
+	_next = _label(box, 12, BroadcastTheme.GOLD.darkened(0.25))
+	_status = _label(box, 12, BroadcastTheme.MAGENTA.lightened(0.3))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(spacer)
+	_preview = _label(box, 14, BroadcastTheme.TEXT, true)
+	# Room for two lines, so the monitor doesn't grow when a preview appears.
+	_preview.custom_minimum_size.y = 46
+	_preview.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+
+
+## Shows `contestant` as they are now (null hides the monitor). With
+## `animate`, the health bar drains to the new value instead of jumping.
+func show_contestant(contestant: Contestant, episode: Episode, animate := false) -> void:
+	_contestant = contestant
+	visible = contestant != null
+	if contestant == null:
+		return
+	var sponsors := episode.sponsors
+	_chip.text = str(episode.contestants.find(contestant) + 1)
+	_chip.add_theme_color_override("font_color", StageView.suit_of(contestant))
+	_name.text = contestant.display_name.to_upper()
+	# A defiant contestant's grudge matters more than what they do for a living.
+	var restless := contestant.defiance > 0 and contestant.is_alive()
+	_quirk.text = "DEFIANCE %s%s" % ["●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk
+	_quirk.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25) if restless else BroadcastTheme.MUTED)
+	_perk.text = contestant.perk_name()
+	_perk.visible = contestant.perk != "plain"
+	tooltip_text = str(Content.PERKS[contestant.perk]["text"])
+	if contestant.defiance > 0:
+		tooltip_text += "  Defiance %d: from %d, each point is a %d%% chance per room that they act against the show." % [contestant.defiance, Content.DEFIANCE_TO_ACT, roundi(Content.DEFIANCE_ACT_CHANCE * 100.0)]
+	tooltip_text = tooltip_text.strip_edges()
+	var hp := maxi(0, contestant.hp)
+	_bar.max_value = contestant.max_hp
+	if _bar_tween != null:
+		_bar_tween.kill()
+	if animate and is_inside_tree() and not is_equal_approx(_bar.value, hp):
+		_bar_tween = create_tween()
+		_bar_tween.tween_method(_set_bar, _bar.value, float(hp), DRAIN_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		_set_bar(hp)
+	_hp.text = "HP %d / %d" % [hp, contestant.max_hp] if contestant.is_alive() else ("ESCAPED" if contestant.escaped else "DECEASED")
+	no_signal = contestant.hidden and contestant.is_alive()
+	_bar.modulate.a = 0.0 if no_signal else 1.0
+	if no_signal:
+		# A star has covered the camera: no health, no payout, no odds.
+		_hp.text = "HP ?  / %d" % contestant.max_hp
+		_outlook.text = "NO SIGNAL"
+		_next.text = "camera covered until the next room"
+		_status.text = ""
+		modulate = Color(1, 1, 1, 1)
+		return
+	var pays := LiveBadge.short_count(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors))
+	if contestant.is_alive():
+		var multiplier := Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors)
+		_outlook.text = "x%s  %s\npays %s" % [number(multiplier), Content.close_call_label(multiplier), pays]
+		if contestant.gasp > 0.0:
+			_outlook.text += "  ·  GASP +%d%%" % roundi(contestant.gasp * 100.0)
+		# The ladder: how far down the next, better multiplier is.
+		var next_hp := Content.next_close_call_hp(contestant.hp, contestant.max_hp, sponsors)
+		_next.text = "next: x%s at %d HP" % [number(Content.close_call_multiplier(next_hp, contestant.max_hp, sponsors)), next_hp] if next_hp > 0 else "as close as it gets"
+	else:
+		_outlook.text = "GOT AWAY\npays %s, no close call" % LiveBadge.short_count(episode.payout(contestant)) if contestant.escaped else "DIED ON AIR\nshock pays %s" % LiveBadge.short_count(episode.payout(contestant))
+		_next.text = ""
+	var status := PackedStringArray()
+	if contestant.protected:
+		status.append("MUST SURVIVE")
+	if contestant.is_star():
+		status.append("★ STAR")
+	if contestant.running:
+		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
+	if contestant.refusing:
+		status.append("SIT-IN")
+	if contestant.fainted:
+		status.append("OUT COLD")
+	if contestant.shielded:
+		status.append("SHIELDED")
+	if contestant.bleed > 0:
+		status.append("BLEEDING %d" % contestant.bleed)
+	if contestant.wet:
+		status.append("WET")
+	if episode.is_terrified(contestant):
+		status.append("TERRIFIED")
+	if contestant.chill > 0:
+		status.append("CHILLED +%d" % contestant.chill)
+	if episode.spectacle_weight(contestant) != 1.0:
+		status.append("HITS COUNT x%s" % number(episode.spectacle_weight(contestant)))
+	_status.text = "  ·  ".join(status) if contestant.is_alive() else ""
+	modulate = Color(1, 1, 1, 1) if contestant.is_alive() else Color(0.55, 0.5, 0.6, 0.85)
+
+
+## Shows what `card_id` would do to this contestant. `selectable` lights the
+## rim: the card is chosen and waiting for a target.
+func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
+	clear_preview()
+	if _contestant == null or not _contestant.is_alive():
+		return
+	var data: Dictionary = Content.CARDS[card_id]
+	if selectable:
+		var style := BroadcastTheme.panel_style(12)
+		style.border_color = BroadcastTheme.CYAN
+		add_theme_stylebox_override("panel", style)
+	if str(data["target"]) == "none":
+		return
+	if _contestant.fainted:
+		_set_preview("OUT COLD  ·  CAN'T BE REACHED", BroadcastTheme.MUTED)
+		return
+	if _contestant.refusing:
+		_set_preview("SITTING IN  ·  CAN'T BE TARGETED", BroadcastTheme.MUTED)
+		return
+	if no_signal:
+		_set_preview("NO SIGNAL  ·  YOU'D BE ROLLING BLIND", BroadcastTheme.MUTED)
+		return
+	if data.has("heal_min"):
+		_set_preview("HEALS %d-%d" % [int(data["heal_min"]), int(data["heal_max"])], BroadcastTheme.SAFE)
+		return
+	if data.has("spotlight"):
+		_set_preview("SPOTLIGHT: HITS COUNT +%d%%" % roundi(float(data["spotlight"]) * 100.0), BroadcastTheme.GOLD)
+		return
+	var damage := episode.damage_range(card_id, _contestant)
+	if damage == Vector2i.ZERO:
+		# A card that only leaves a status behind.
+		var effects := PackedStringArray()
+		if data.has("bleed"):
+			effects.append("BLEEDS %d A ROOM" % int(data["bleed"]))
+		if data.has("wet"):
+			effects.append("GETS WET")
+		if data.has("fear"):
+			effects.append("TERRIFIED THIS ROOM")
+		_set_preview("  ·  ".join(effects) if not effects.is_empty() else "NO EFFECT", BroadcastTheme.CYAN if not effects.is_empty() else BroadcastTheme.MUTED)
+		return
+	var takes := "TAKES %d-%d" % [damage.x, damage.y] if damage.x != damage.y else "TAKES %d" % damage.x
+	if damage.x != damage.y and (data.has("extremes") or episode.is_terrified(_contestant)):
+		takes = "TAKES %d OR %d" % [damage.x, damage.y]
+	if data.has("coin"):
+		takes = "50%%: TAKES %d" % damage.y
+	var risk := episode.kill_chance(card_id, _contestant)
+	if _contestant.shielded:
+		_set_preview("SHIELDED  ·  THIS HIT IS BLOCKED", BroadcastTheme.CYAN)
+	elif risk >= 0.999:
+		_set_preview("%s  ·  WILL DIE" % takes, BroadcastTheme.DANGER)
+	elif risk > 0.0:
+		var gasp := "SURVIVE FOR GASP +%d%%" % roundi(risk * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS THIS EPISODE"
+		_set_preview("%s  ·  %d%% KILL CHANCE\n%s" % [takes, roundi(risk * 100.0), gasp], BroadcastTheme.DANGER.lightened(0.2))
+	elif damage.y >= _contestant.hp:
+		_set_preview("%s  ·  INSURED, LEFT AT 1 OR MORE" % takes, BroadcastTheme.GOLD)
+	else:
+		_set_preview("%s  ·  LEFT AT %d-%d" % [takes, _contestant.hp - damage.y, _contestant.hp - damage.x], BroadcastTheme.SAFE)
+
+
+func clear_preview() -> void:
+	_preview.text = ""
+	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(12))
+
+
+## Pops `text` over the monitor and fades it out.
+func flash(text: String, color: Color) -> void:
+	_flash.text = text
+	_flash.add_theme_color_override("font_color", color)
+	_flash.modulate.a = 1.0
+	if _flash_tween != null:
+		_flash_tween.kill()
+	_flash_tween = _flash.create_tween()
+	_flash_tween.tween_interval(0.8)
+	_flash_tween.tween_property(_flash, "modulate:a", 0.0, 0.6)
+
+
+## 3.0 -> "3", 1.5 -> "1.5"
+static func number(value: float) -> String:
+	return str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value
+
+
+func _set_bar(value: float) -> void:
+	_bar.value = value
+	_fill.bg_color = BroadcastTheme.SAFE.lerp(BroadcastTheme.DANGER, 1.0 - value / maxf(1.0, _bar.max_value))
+
+
+func _set_preview(text: String, color: Color) -> void:
+	_preview.text = text
+	_preview.add_theme_color_override("font_color", color)
+
+
+func _label(parent: Control, font_size: int, color: Color, headline := false) -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if headline:
+		BroadcastTheme.headline(label, font_size, color, Color(0, 0, 0, 0.6))
+	else:
+		label.add_theme_font_size_override("font_size", font_size)
+		label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	return label

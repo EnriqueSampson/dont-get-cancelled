@@ -1,19 +1,23 @@
 # CLAUDE.md
 
-Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tests one question: is pushing someone to 1 HP thrilling? Keep it small and disposable until it answers that. The concept, what's decided, the planned layers and the open questions are in `docs/DESIGN.md`: read it before design work.
+Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tested one question: is pushing someone to 1 HP thrilling? The playtest answer was yes (September 30, 2026), so it now grows in phases, each ending in a playable build that answers one question. The concept, what's decided and the open questions are in `docs/DESIGN.md`, and the phases are in `docs/ROADMAP.md`: read both before design work.
 
 ## Commands
 
 `godot` means `~/Downloads/Godot.app/Contents/MacOS/Godot`.
 
 ```sh
-godot --path .                                                 # play
+godot --path .                                                 # play, in the 3D control room
+godot --path . res://scenes/Main.tscn                          # play on the flat screen
 godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures
-godot --headless --path . --script res://tests/balance_sim.gd  # cautious bot over 200 seasons
+godot --headless --path . --script res://tests/ui_smoke.gd     # plays every kind of roll through both screens
+godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --import                             # after adding a class_name script
 ```
 
 This project treats "type inferred from a Variant" as an error: give such variables explicit types.
+
+After adding a `class_name` script while the editor is open, restart the editor (quit it, run `--import`, start `godot-dgc` again). An editor that was open when the script appeared never registers the class: it reports it as "not declared", and it can later write its stale class list over `.godot/global_script_class_cache.cfg`, after which the headless tests fail with "Could not find type". `--import` with the editor closed repairs it.
 
 ## Tooling
 
@@ -25,14 +29,17 @@ This project treats "type inferred from a Variant" as an error: give such variab
 ## Layout
 
 - `scripts/game/` holds the rules, with no UI:
-  - `content.gd`: every card, sponsor, perk and number;
+  - `content.gd`: every card, sponsor, room, perk and number. A new card effect is a field here plus its handling in `episode.gd`;
   - `contestant.gd`;
   - `cast_generator.gd`: the 100-contestant cast;
-  - `episode.gd`: rooms, hand, airtime and hits. Actions return event dictionaries for the UI.
-  - `season.gd`: episodes, targets, budget and shop;
+  - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
+  - `season.gd`: episodes, targets, casting, the rival desks, budget and shop;
   - `system_voice.gd`: the System's lines.
-- `scripts/ui/main.gd` builds the whole screen in code.
-- `scripts/models/actor_model.gd` and `tools/blender/` are the 3D model pipeline (unused by the 2D prototype so far).
+- `scripts/ui/show_flow.gd` runs the game on screen and plays each roll out (spin, held beat, landing). It owns no layout: a screen builds the panels in `scripts/ui/panels/` (programme, vitals, ratings, sponsors, desk, results overlay), hands them over and calls `start()`.
+- There are two screens. `scripts/room/control_room.gd` (`scenes/ControlRoom.tscn`, the main scene) is the 3D control room: `monitor.gd` puts a panel on a wall monitor through a SubViewport, `desk_3d.gd` is the hand as cue cards (same interface as the 2D `DeskPanel`), and the pointer is a ray the room works out itself. `scripts/ui/main.gd` (`scenes/Main.tscn`) is the flat screen. A change to a panel shows up in both.
+- `scripts/ui/panels/stage_view.gd` is the picture of the room and the contestants, drawn with `_draw()` from primitives: no art assets. It only shows what `ShowFlow` tells it (`react`, `sync`, `enter_room`). A new room needs a palette and a backdrop there.
+- `scripts/ui/sound_board.gd` synthesises placeholder sounds at start-up; there are no audio files.
+- `scripts/models/actor_model.gd` and `tools/blender/` are the 3D model pipeline (unused so far: the room is built from primitives in code).
 - `scripts/ui/broadcast/` holds the broadcast look (theme, studio backdrop, LIVE badge, System lower third). It's copied from the tower defense project at `~/tower-defense-roguelike`, so changes here don't flow back.
 
 ## Tone and content rules

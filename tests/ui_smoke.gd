@@ -1,0 +1,149 @@
+extends SceneTree
+
+## Drives the real screens headless: on the flat screen and in the control
+## room, it plays each kind of card through ShowFlow, walks the rooms and
+## wraps the episode. It catches script errors in the UI that the rule checks
+## can't see (a roll that errors never finishes). Exit code = failure count.
+##   godot --headless --path . --script res://tests/ui_smoke.gd
+
+const SCENES: Array[String] = ["res://scenes/Main.tscn", "res://scenes/ControlRoom.tscn"]
+const SETTLE_FRAMES := 240
+
+var _checks := 0
+var _failures := 0
+var _scene := ""
+var _flow: ShowFlow
+
+
+func _initialize() -> void:
+	_run_all()
+
+
+func _run_all() -> void:
+	for path in SCENES:
+		await _run(path)
+	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
+	quit(_failures)
+
+
+func _run(path: String) -> void:
+	_scene = path.get_file().get_basename()
+	var scene: PackedScene = load(path)
+	var screen := scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	_flow = screen.get("flow")
+	_check(_flow.overlay.visible and _flow.episode == null, "a season opens on the casting call")
+	_flow.call("_start_episode", false)
+	var episode := _flow.episode
+	var detail: Label = _flow.programme.get("_detail")
+	var target := episode.contestants[0]
+	target.perk = "plain"
+
+	var gasped := false
+	var died := false
+	var finished := true
+	for attempt in range(60):
+		if gasped and died:
+			break
+		target.hp = 5
+		target.gasp = 0.0
+		finished = finished and await _play("blade", 0)
+		if target.is_alive() and detail.text.begins_with("GASP"):
+			gasped = true
+			_check(target.gasp > 0.0, "a survived gamble shows on the contestant")
+		elif not target.is_alive() and detail.text.contains("DIED ON AIR"):
+			died = true
+	_check(finished and gasped and died, "a roll that could kill plays out both ways: a gasp and a death")
+
+	target.hp = 12
+	for contestant in episode.contestants:
+		contestant.hp = maxi(contestant.hp, 12)
+	var before := _total_hp(episode)
+	_check(await _play("flame", -1) and _total_hp(episode) < before, "a hit-everyone card plays out")
+	target.hp = 5
+	_check(await _play("bandage", 0) and target.hp > 5, "a heal plays out")
+	_check(await _play("guilt", 0) and target.spotlight > 1.0, "a spotlight plays out")
+	_check(await _play("laugh", -1) and episode.room_bonus > 0.0, "a room bonus plays out")
+	target.hp = 20
+	_check(await _play("coin", 0), "a coin flip plays out")
+	target.shielded = true
+	_check(await _play("blade", 0) and target.hp >= 10 and not target.shielded, "a blocked hit plays out")
+	target.hp = 20
+	_check(await _play("half", 0) and target.hp == 10, "a half-their-HP card plays out")
+	_check(await _play("leeches", 0) and target.bleed == 2, "a status-only card plays out")
+	_check(await _play("sprinklers", -1) and target.wet, "a hit-everyone status card plays out")
+	_check(await _play("wirefloor", -1) and not target.wet, "a shock card plays out")
+	_check(await _play("sudden", -1) and episode.gasp_bonus > 0.0, "a room card plays out")
+	target.perk = "fainter"
+	target.hp = 5
+	_check(await _play("laser", 0) and target.fainted, "a faint plays out")
+	episode.hand.assign(["blade", "pit", "laser", "flame", "guilt", "bandage", "frost", "coin"])
+	_flow.call("_refresh")
+	await process_frame
+	_check(episode.hand.size() == Content.MAX_HAND, "a full hand of eight is shown")
+
+	# Everyone watched the deaths above; calm them down so nobody mutinies or
+	# runs while the corridors are being checked.
+	for contestant in episode.contestants:
+		contestant.defiance = 0
+	episode.encounters = {0: "rivals", 1: "straggler", 2: "door"}
+	episode.contestants[1].hp = 0
+	for step in range(Content.ROOMS_PER_EPISODE - 1):
+		_flow.call("_on_next_pressed")
+		_check(_flow.encounter.visible and episode.room == step, "the corridor stops the group at an encounter")
+		# The second option each time: a swap, a straggler joining, a boarded door.
+		_flow.call("_on_encounter_chosen", 1)
+		for frame in range(SETTLE_FRAMES):
+			if episode.room > step:
+				break
+			_flow.set("_skip", true)
+			await process_frame
+	_check(episode.is_last_room() and episode.fallen.size() == 1, "answering each encounter walks the gauntlet")
+	episode.contestants[2].hidden = true
+	episode.contestants[3].refusing = true
+	episode.contestants[4].defiance = 5
+	episode.contestants[4].running = true
+	episode.airtime_notes.append("-1 mic stolen")
+	_flow.programme.notice("A TEST OF THE NOTICE LINE")
+	_flow.programme.stage.shout("MUTINY")
+	_flow.call("_refresh")
+	_check(_flow.vitals[2].no_signal, "a covered camera shows no signal")
+	_flow.call("_on_next_pressed")
+	_check(_flow.overlay.visible, "wrapping the episode shows the ratings")
+	if _flow.season.state == Season.State.PLAYING:
+		_flow.overlay.call("_show_casting")
+		await process_frame
+		_flow.call("_start_episode")
+		_check(not _flow.overlay.visible and _flow.episode != episode, "the casting call leads to the next episode")
+	screen.free()
+	await process_frame
+
+
+## Puts `card_id` in the hand, plays it through the screen, and skips the
+## animation. Returns whether the roll finished.
+func _play(card_id: String, target: int) -> bool:
+	var episode := _flow.episode
+	episode.hand.assign([card_id])
+	episode.airtime = 3
+	_flow.call("_play", 0, target)
+	for frame in range(SETTLE_FRAMES):
+		if not _flow.get("_busy"):
+			return true
+		_flow.set("_skip", true)
+		await process_frame
+	return false
+
+
+func _total_hp(episode: Episode) -> int:
+	var total := 0
+	for contestant in episode.contestants:
+		total += contestant.hp
+	return total
+
+
+func _check(condition: bool, description: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		printerr("FAILED (%s): %s" % [_scene, description])

@@ -22,6 +22,14 @@ You're the loyal showrunner of a deadly game show, working for the System. Each 
 - **Idle progression between runs** (the developer's preferred kind of incremental): reruns earn while away and feed a huge, sprawling Network tree of unlocks. Not built yet.
 - **Naming:** contestants are "contestants", never "crawlers". Sponsors and copy are invented: no real brands, and nothing from *Dungeon Crawler Carl* (whose main plot is also stars breaking a game show from inside, so keep our own spin: the producer as protagonist and the keep-them-barely-alive mechanic).
 
+## The frame (decided September 30, 2026)
+
+You sit at a desk in a 3D control room, watching a wall of TVs: CCTV feeds of the gauntlet rooms, a vitals monitor per contestant, a ratings monitor, a sponsor monitor, and the cards on the desk in front of you. The interface is the fiction, as in Inscryption's table. Rooms have effects, and you see them on the feeds.
+
+Other showrunners sit at desks like yours. The production is much bigger than your slice of it: you run a handful of the 100 contestants and the rest belong to other desks. That is where encounters come from: your group meets another desk's group, or finds a straggler and wants to help, and you choose what the show does about it.
+
+`ROADMAP.md` says how this arrives in layers.
+
 ## What the prototype tests
 
 One question: **is landing someone at 1 HP as thrilling as it sounds?**
@@ -32,7 +40,11 @@ It has one season of five episodes, a four-room gauntlet, about 14 hazard cards,
 - Does the 1 HP jackpot feel great, or like arithmetic?
 - Are stars turning on you interesting, or just annoying?
 
+**Verdict (September 30, 2026):** yes. The developer played it and the core loop is fun. The phased plan from here is in `ROADMAP.md`.
+
 ## If the answer is yes: the next layers
+
+These are the layers as first listed; `ROADMAP.md` orders them into phases and adds two that come first (the roll itself, and depth within an episode).
 
 1. The idle Network tree between seasons (reruns, unlocks, formats, more sponsor slots).
 2. Network executives as boss episodes that change the rules ("no fire this week").
@@ -43,7 +55,8 @@ It has one season of five episodes, a four-room gauntlet, about 14 hazard cards,
 
 ## Open questions
 
-- Is an episode's core verb right? Today it's "pick a card, pick a target, watch the roll". Alternatives discussed: a Balatro-style scoring puzzle (assemble segments for combos) or an Inscryption-style lane duel where contestants walk toward a gate.
+- ~~Is an episode's core verb right?~~ Settled by the playtest: "pick a card, pick a target, watch the roll" stays. The alternatives discussed (a Balatro-style scoring puzzle, an Inscryption-style lane duel) are dropped.
 - How much should a death pay? Today it's 1.5x once. Too high and killing is a strategy; too low and there's no temptation.
-- Should the audience tire of deaths over a season (shock fatigue)?
-- Balance today: a bot that never risks a kill passes episode 1 96% of the time and is renewed in 8% of seasons (`tests/balance_sim.gd`).
+- ~~Should the audience tire of deaths over a season?~~ Yes: each death pays 80% of the last.
+- Balance today (`tests/balance_sim.gd`, 200 seasons each): a bot that never risks a kill is renewed in 43% of seasons, one that gambles when it pays on average in 34%, and one that kills on purpose in none. Gambling wins early episodes and loses seasons, because a death costs the fame that contestant had built and raises everyone's defiance. Whether that is the right trade is open. The bots play plain hits only, don't use the casting call and don't chase a runner.
+- Is the gasp bonus the right size? It is +3% payout per 1% of kill chance survived, which pays for itself within one episode up to a two-in-three kill chance.

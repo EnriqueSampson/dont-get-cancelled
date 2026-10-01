@@ -1,0 +1,194 @@
+# Roadmap
+
+**Updated:** September 30, 2026
+
+## Where we are
+
+The prototype answered its question: the developer played it and the core loop is fun. So the core verb stays (pick a card, pick a target, watch the roll) and the work from here deepens it instead of replacing it.
+
+Reading the rules and the balance sim alongside that verdict, five things stand between "fun for one season" and "fun for fifty":
+
+1. **The safest path is also the best one.** The jackpot pays for where a contestant ends, not for the risk taken to get there. Precision Laser (exactly 2) and Pit of Mild Regret let a careful player walk someone down to 1 HP with no chance of a kill. As players get better, the thrill turns into arithmetic.
+2. **HP is the fuel, and survivors come back nearly empty.** A 20 HP contestant left at 1 HP heals to 7, so next episode they can take 6 damage before 1 HP, against 19 for a rookie. Then they become a star and sabotage you. Stars have no upside today, so the best move is to kill them, which is the opposite of the pitch ("your best ratings are also your biggest threat").
+3. **Targets grow and output doesn't.** The cautious bot's median stays between 114k and 169k viewers from episode 1 to 5 while the target climbs from 40k to 200k. Nothing in a run compounds enough.
+4. **Rooms are refills.** The four rooms differ in name only.
+5. **The roll is instant and silent.** The moment the game is about has no build-up.
+
+## How we build
+
+- Every phase ends in a playable build and one question answered by playing it. The tower defense project was built in full before its core turned out to be boring; this one earns each layer.
+- Rules first: new mechanics go into `scripts/game/` with tests and a sim run, then into the UI.
+- Content stays data in `content.gd`, and every card, sponsor and room gets an unlock tier from the start, so the Network tree has things to hand out later.
+- Low stress: no timers and no reflexes. The tension comes from the roll.
+
+## The frame: one desk in a big control room
+
+Decided by the developer (September 30, 2026): the game is played from a seat in a 3D control room. Other showrunners sit at desks like yours, watching their own walls. The production is much bigger than your desk: you run one small slice of the 100 contestants, and the rest are somebody else's.
+
+**Your wall:**
+
+- **Programme monitor:** the large one, showing the room your contestants are in.
+- **Room feeds:** one CCTV per gauntlet room. You can see what's waiting in the next room before you send them in.
+- **Vitals monitors:** one per contestant, with HP as a heart trace that goes ragged near 1 HP and flat at 0.
+- **Ratings monitor:** the live viewer count and the episode target.
+- **Sponsor monitor:** the ad slots. A sponsor's ident plays when its effect fires.
+- **The desk:** the hand of cards, airtime, and the next-room button.
+
+**The rest of the room:**
+
+- **Other desks.** The "contestants left" count falls during your episode because other desks are losing people too. A board ranks the desks, and a desk that gets cancelled is an empty chair next episode.
+- **Colleagues.** The showrunners near you talk, give tips, and later take sides.
+- **Encounters.** Because the gauntlet is shared, your group runs into things that aren't yours: another desk's group, a straggler from a cancelled desk. You choose how the show handles it (phase 4).
+
+**How it's built:** you stay seated, with a few fixed views (the wall, the desk, the room) rather than free movement. Each monitor shows a 2D panel rendered to a texture, cards are objects on the desk, and you pick a target by clicking their vitals monitor. The room starts as a greybox. Screen effects go on the feeds only; cards and numbers stay crisp.
+
+## Phases
+
+### 1. Make the roll a moment
+
+**Question:** with a safe card in hand, do you play the risky one anyway?
+
+This phase stays on the flat screen so the rule changes can be played within days.
+
+**Playtest (October 1, 2026):** fun, but the answer to the question was mostly no. The developer played it safe and didn't get past the second episode, where the cautious bot passes 97% of the time. Two things follow. The gasp alone doesn't make risk tempting, so risk should become something a build pays for (chaos cards and sponsors in phase 2) rather than a rule that applies to everyone. And the bot's edge is focusing hits on one or two contestants, which the screen doesn't teach.
+
+**Status (October 1, 2026):** built and played once. The gasp pays +2% of a contestant's payout per 1% of kill chance survived, and only if they finish the episode alive. Over 200 seasons the cautious bot is renewed in 75, the gambler in 91 (with 0.8 deaths an episode) and the butcher in 4. The sounds are synthesised placeholders nobody has listened to yet.
+
+- **Gasp bonus.** Surviving a hit that could have killed pays extra spectacle, scaled by the chance it had to kill. The preview shows that chance as a percentage, not just "COULD DIE".
+- **The roll plays out.** The number spins down, the HP bar drains, and a could-die roll holds a beat before it lands.
+- **A live viewer count** that jumps with each hit, instead of one tally at the end.
+- **First sounds:** drumroll, hit, crowd gasp, death sting, 1 HP fanfare.
+- **The screen in panels.** Split `main.gd` into the panels that will become monitors (programme, vitals, ratings, sponsors, desk), so the control room phase moves them into the room instead of rewriting them.
+- **Bot personalities in the sim:** cautious, gambler, and butcher (kills on purpose). The gambler should out-earn the cautious bot and the butcher should get cancelled; every later change is checked against all three.
+
+### 2. A reason to plan the episode
+
+**Question:** do two episodes with the same hand play differently?
+
+Moved ahead of the control room after the first playtest: the loop needed variety and power more than a new frame.
+
+**Status (October 1, 2026):** built, waiting on a playtest.
+
+- An episode now runs the Green Room, two rooms drawn from eight, and the Finale Stage. The screen shows the current room's rule and the next room's.
+- 32 cards, 16 sponsors and 8 perks. The low-HP reactions are perks (Pleader, Fainter, Jumpy), so you can see them before you commit.
+- Statuses: bleed, wet and terrified, alongside chill.
+- Each contestant's monitor shows how far down their next multiplier is, to teach focusing hits.
+- Over 200 seasons the cautious bot is renewed in 55, the gambler in 65 and the butcher in 1. Both are lower than before the new content (75 and 91). The bots ignore every card that isn't a plain hit and buy sponsors blind, so they understate what a player can do; they do plan around bleeding and the Boiler Room.
+
+- **Rooms with rules.** Each room draws one rule from a pool: single-target hits roll higher in Blade Hall, wet contestants take double from the next shock in the Splash Zone, every hit counts for more on the Finale Stage.
+- **Rules you can see coming.** The next room's rule is on screen before you send them in. In the control room it becomes the thing you see on that room's CCTV feed (water on the floor, blades already swinging).
+- **Statuses that tick between rooms.** Bleed (1 damage on entering each room) turns an early 1 HP into a liability; wet and fear set up combos.
+- **Contestants react at low HP:** beg (free spotlight), faint (can't be hit this room), panic.
+- **About 30 cards** (from 14), written around builds: precision (exact damage), chaos (wide ranges, coin flips, big gasp bonuses), yo-yo (heal and hurt again, since healing refuels spectacle), crowd (hit everyone), shock (deaths).
+- **About 15 sponsors** (from 5), each pushing one build.
+
+### 3. The control room
+
+**Question:** does the same game feel better from the chair, and is it still easy to read?
+
+**Status (October 1, 2026):** built as a greybox, waiting on a playtest.
+
+- The game now opens in the room (`scenes/ControlRoom.tscn`). The flat screen is still there (`scenes/Main.tscn`) for comparison; both are driven by the same flow code.
+- Your wall has eight monitors showing the same panels as the flat screen: ratings, programme (with the System's lower third) and sponsors on top, a monitor per contestant below. Cue cards stand on the desk, fanned toward the chair; you click a card, then a contestant's monitor.
+- A and D look down the hall: five other desks with figures at glowing walls, a ranking board at the left end and the exit at the right. The other desks' numbers are made up and don't affect play yet.
+- Between episodes, the ratings and the shop still come up as a flat overlay, not as something in the room.
+- Frame rate on this Mac: 56 to 57 frames a second facing the wall and looking down the hall, measured with the game window in the background.
+
+**Second pass (October 1, 2026), after the first look:** the developer wanted it to read as old TV sets, and wanted to see the contestants, "think Slay the Spire".
+
+- The monitors are now tube sets: a casing with a chin for the camera label, knobs and a recording light, and curved glass with rounded corners, scanlines, grain and a burst of static when the room changes.
+- The programme monitor shows the stage: the room drawn from simple shapes (one backdrop per room) with a figure for each contestant. Figures flinch while a roll spins on them, flash and get knocked back when hit, show damage numbers over their heads, slump when badly hurt, kneel at 1 HP and fall over when they die. They walk on as the backdrop slides when the group changes room. Clicking a figure targets them, the same as clicking their monitor.
+- Each contestant's monitor carries their number in their suit colour, to match the figure.
+- The System's line moved under the ratings monitor to give the stage the whole programme screen.
+- The frame rate has not been re-measured since these changes (F3 shows it).
+
+- **A greybox room:** your desk, your wall of monitors, and the seated views.
+- **The panels on the monitors,** with a light CCTV treatment on the feeds (scanlines, camera label, timestamp).
+- **Cards on the desk** and target picking on the vitals monitors.
+- **Other desks as set dressing:** silhouettes lit by their own screens, and a desk ranking board on the far wall. They don't affect play yet.
+- **A frame-rate check** on this Mac before anything else is added to the room.
+
+### 4. A season worth 100 contestants
+
+**Question:** do two seasons feel different, and does getting cancelled make you start another?
+
+**Status (October 1, 2026):** built, waiting on a playtest.
+
+- **Casting.** A season opens on a casting call, and every episode after the shop has one: pick the newcomers from two more candidates than there are places. Returning survivors can be written out (they go home alive) or bribed out of their defiance.
+- **Stars pay.** Every episode survived makes a contestant's hits count 20% more. Defiant stars can now also rally the group, steal the mic (1 less airtime) or cover a camera, which turns that contestant's monitor to static for a room.
+- **Shock fatigue.** Each death on your desk pays 80% of what the last one paid.
+- **Encounters.** One corridor an episode (two from episode 3) stops the group at one of six encounters, each a choice. The stage shows the corridor, and an option that could kill someone names them.
+- **Other desks matter.** Five rival desks air alongside you. After each episode the desk with the fewest viewers this season is cancelled, which can be you even if you hit the target. In the room, a cancelled desk goes dark and its chair empties.
+- **Executive orders.** Episodes 3 and 5 come with one of five network rules.
+- **Shop.** Reroll the offers (the price rises each time) and cut cards from the deck.
+- **Retuned:** the later targets are steeper (130,000, 220,000 and 340,000) now that fame compounds, and the gasp pays +3% per 1% of kill chance, up from +2%.
+- **Sim, 200 seasons:** cautious renewed in 76, gambler in 52, butcher in 1. The gambler out-earns the cautious bot in episodes 1 and 2 and falls behind from episode 3, because every death now also throws away a contestant's fame.
+
+Not built from the list below: more ways to answer a star (the finale showdown), card mods, events between episodes, and a rival showrunner playing hazards on your group.
+
+**Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
+
+- **Anyone can be defiant,** not only stars. Everyone gains 1 when they watch someone die; a heal card eases 1; corridor choices and bribes move it as before. From 2, each point is a 20% chance per room that the contestant acts, up to 80%.
+- **New acts:** a sit-in (nothing can be aimed at them for the room) and, from defiance 4, a run for it: land a hit on them in that room or they leave the show alive.
+- **Unrest** is the group's defiance added up, shown as a meter on the stage. At 10 the group mutinies, once an episode: a strike (2 less airtime), a blackout (every camera covered) or a barricade (2 cards lost). Then everyone's defiance drops by 2.
+- **Nothing happens silently now.** A card that can't be played says why along its foot (NEEDS 2 AIRTIME, BANNED BY ORDER). The airtime readout lists what changed it (-1 mic stolen, +1 Sponsor Lounge). Whatever a contestant does against the show goes up on the programme monitor for a few seconds, as well as in the System's line.
+- **The System's line no longer spills.** Under the ratings monitor it has three rows, and a longer line is shown in pages.
+- **Sim, 200 seasons:** cautious renewed in 85, gambler in 67, butcher in 0.
+
+- **Casting.** Before each episode, pick the newcomers from a few candidates with visible HP, perks and quirks. The cast of 100 becomes a resource you spend, and other desks are spending it too.
+- **Stars pay.** Fame multiplies a contestant's spectacle, so keeping a star alive is tempting and dangerous. More behaviours (rally the group, steal the mic, attempt an escape, cover a camera so a contestant's vitals go to static) and ways to answer them (bribe, write them out, a finale showdown).
+- **Shock fatigue.** Each death in a season pays less than the last.
+- **Encounters.** Between rooms, your group can run into something on a corridor feed, and you choose what the show does with it. Each choice trades between viewers now, HP, defiance, budget and how your colleagues see you.
+  - *Another desk's group.* Let them fight (both groups take damage, big spectacle, real kill risk), swap a contestant, or steer them apart. While the groups share a room, the other showrunner can play hazards on your contestants: a roll you didn't choose.
+  - *A straggler from a cancelled desk.* Your contestants want to help. Air the rescue as a heartwarming segment (viewers, and defiance rises), let them join the group, cut to commercial, or spring a trap on the rescuers.
+  - Also: a camera blind spot, a sponsor stunt, contraband, a door that isn't on the floor plan.
+- **Other desks matter.** The ranking board affects you: finishing bottom is its own way to get cancelled, and killing another desk's contestants pays you and costs you a colleague.
+- **Executive episodes.** Mid-season and finale episodes bring a network executive, calling in on a monitor of their own, with a rule: "no fire this week", "the sponsor's nephew must survive", "someone dies tonight".
+- **A deeper shop:** remove a card, reroll, and card mods (sew two cards together).
+- Season length and the target curve get retuned here, once runs can compound.
+
+### 5. The Network
+
+**Question:** after a cancelled season, is there something you want to buy and a reason to come back tomorrow?
+
+- **A save file.**
+- **Reruns.** Every finished season, renewed or cancelled, joins the back catalogue and earns while you're away, at a rate set by its best moments.
+- **The Network tree:** large, branching and partly hidden. It unlocks cards, sponsors, room rules, sponsor slots, starting budget, executives, encounters and formats.
+- **Your desk grows.** Unlocks are things in the room: you start at a cramped desk with a couple of worn-out sets, and the tree adds monitors, equipment and a better seat in the room. Reruns play on a set in the corner.
+- **Formats:** season-level variants, such as a celebrity season where everyone starts as a star.
+- **"While you were gone"** summary on return.
+
+### 6. The turn
+
+**Question:** do you want to know what the System is hiding?
+
+- The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
+- **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.
+- **The resistance tree:** a second tree, paid for in trust earned by sparing stars, showing mercy in encounters and defying the network.
+- **The wall misbehaves.** A hijacked feed, a star looking straight into the camera, a channel that shouldn't exist, and eventually getting up from the desk.
+- Secrets and endings: stay loyal, or bring the show down.
+
+### 7. The studio
+
+- 3D rooms, contestants and hazards inside the feeds, through the Blender pipeline. CCTV is forgiving: fixed cameras, low resolution and a low frame rate suit placeholder models and this Mac's GPU.
+- The control room's art pass: the greybox becomes a place, and colleagues become characters you can recognise.
+- Card art, contestant portraits, music and the full sound pass (phase 1 only adds the sounds the roll needs).
+
+## Parking lot
+
+Ideas without a phase yet:
+
+- An audience favourite each episode: hurting them pays more, killing them costs.
+- Sponsor demands: product-placement goals for bonus budget ("no healing this episode").
+- Contestant relationships: rivals and couples, where one's death changes the other.
+- Calling the roll: bet on the result before it lands for a bonus.
+- Trading with colleagues: a card, a contestant, a favour.
+- A daily seeded season.
+
+## Open questions
+
+- How steep should shock fatigue be, and should a death ever be the right call?
+- Does a season stay at five episodes once casting and executives exist?
+- Is the episode target a fixed number, a place on the desk ranking, or both?
+- How often do encounters happen: every corridor, or one or two an episode?
+- Does one 3D room feed come early as a feel experiment, or wait for phase 7?

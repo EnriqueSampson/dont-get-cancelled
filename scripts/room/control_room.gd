@@ -1,0 +1,460 @@
+extends Node3D
+
+## The control room, as a greybox: your chair, your wall of monitors and the
+## cue cards on your desk, in a hall of other showrunners' desks. The
+## monitors show the same panels as the flat screen (scripts/ui/panels/) and
+## ShowFlow runs the game.
+##
+## You stay seated. A and D (or the arrow keys) look down the hall and back;
+## the game is played facing the wall. F3 shows the frame rate.
+
+const EYE := Vector3(0.0, 1.25, 0.0)
+## Horizontal field of view at the window shape the room was laid out for.
+## A wider window widens it, so the wall and the desk never lose their top
+## or bottom; a taller one just shows more room.
+const FIELD_OF_VIEW := 74.0
+const DESIGN_ASPECT := 1.675
+const WALL_Z := -1.4
+const LOOK_YAW := 85.0
+const LOOK_SECONDS := 0.35
+const DESK_AT := Vector3(0.0, 0.85, -0.95)
+## Heights of the centres of the two rows of monitors.
+const TOP_ROW := 1.646
+const BOTTOM_ROW := 1.163
+## Where the other showrunners sit, along the hall.
+const RIVAL_DESKS: Array[float] = [-4.9, -2.5, 2.5, 4.9, 7.3]
+const RIVAL_TINTS: Array[Color] = [Color("33e1ff"), Color("ff3d8b"), Color("ffcf3a"), Color("33e1ff"), Color("ff3d8b")]
+const HALL_LEFT := -6.4
+const HALL_RIGHT := 9.4
+## The ranking board hangs on the left end wall, off to the side of the row
+## of chairs so nobody's head is in front of it.
+const BOARD_Z := 1.7
+## Width of one stretch of floor and wall (see _build_shell).
+const BAY := 2.4
+const FLOOR := Color("15131c")
+const WALLS := Color("1b1826")
+const FURNITURE := Color("262233")
+const SILHOUETTE := Color("0d0c12")
+const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
+
+var flow: ShowFlow
+
+var _camera: Camera3D
+## -1 looking left down the hall, 0 facing the wall, 1 looking right.
+var _view := 0
+var _monitors: Array[Monitor] = []
+var _vitals_monitors: Array[Monitor] = []
+var _programme: Monitor
+var _desk: Desk3D
+var _board: Label3D
+var _hint: Label
+var _bubble: PanelContainer
+var _fps: Label
+var _clock := 0.0
+var _shown_second := -1
+## What stands at each rival desk, by desk number: {parts, light, glow, tint}.
+## A cancelled desk goes dark and its chair empties.
+var _rival_sets := {}
+## Which contestant monitors are showing static for a covered camera.
+var _no_signal: Array[bool] = []
+
+
+func _ready() -> void:
+	flow = ShowFlow.new()
+	add_child(flow)
+	_build_shell()
+	_build_wall()
+	_build_desk()
+	_build_hall()
+	_build_hud()
+	get_viewport().size_changed.connect(_fit_camera)
+	_fit_camera()
+	flow.episode_started.connect(_on_episode_started)
+	flow.room_entered.connect(func() -> void: _programme.glitch(0.35))
+	flow.episode_ended.connect(_update_hall)
+	flow.start()
+
+
+func _process(delta: float) -> void:
+	# A covered camera is a monitor full of static.
+	for slot in range(_vitals_monitors.size()):
+		var covered := flow.vitals[slot].no_signal
+		if covered != _no_signal[slot]:
+			_no_signal[slot] = covered
+			_vitals_monitors[slot].set_static(0.85 if covered else 0.0)
+	_clock += delta
+	var second := int(_clock)
+	if second == _shown_second:
+		return
+	_shown_second = second
+	var text := "%02d:%02d:%02d" % [second / 3600, (second / 60) % 60, second % 60]
+	for monitor in _monitors:
+		monitor.set_clock(text, second % 2 == 0)
+	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo:
+		match key.keycode:
+			KEY_A, KEY_LEFT:
+				_look(_view - 1)
+			KEY_D, KEY_RIGHT:
+				_look(_view + 1)
+			KEY_F3:
+				_fps.visible = not _fps.visible
+		return
+	var motion := event as InputEventMouseMotion
+	if motion != null:
+		_point(motion.position)
+		return
+	var button := event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
+		_press(button.position)
+
+
+# --- The pointer ----------------------------------------------------------------------
+
+func _can_play() -> bool:
+	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible
+
+
+func _point(at: Vector2) -> void:
+	if not _can_play():
+		return
+	var ray := _ray(at)
+	_desk.pointer_moved(ray[0], ray[1])
+	# A contestant's monitor explains their perk, where a tooltip would.
+	var hint := ""
+	for monitor in _vitals_monitors:
+		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
+			hint = monitor.panel.tooltip_text
+	_hint.text = hint
+	_bubble.visible = not hint.is_empty()
+	_bubble.reset_size()
+
+
+func _press(at: Vector2) -> void:
+	if not _can_play():
+		return
+	var ray := _ray(at)
+	if _desk.pointer_pressed(ray[0], ray[1]):
+		return
+	for monitor in _vitals_monitors:
+		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
+			(monitor.panel as VitalsPanel).picked.emit()
+			return
+	# Clicking a figure on the programme monitor picks them too.
+	var pixel := _programme.pixel_at(ray[0], ray[1])
+	if pixel.x >= 0.0:
+		var stage := flow.programme.stage
+		var slot := stage.slot_at(pixel - stage.get_global_rect().position)
+		if slot >= 0:
+			stage.picked.emit(slot)
+
+
+## The world-space ray under a point on screen, as [origin, direction].
+## Worked out from the camera's own numbers, so it holds whatever the window
+## stretch does to pointer coordinates.
+func _ray(at: Vector2) -> Array[Vector3]:
+	var visible := get_viewport().get_visible_rect().size
+	var half_width := tan(deg_to_rad(_camera.fov * 0.5))
+	var half_height := half_width * visible.y / visible.x
+	var local := Vector3((at.x / visible.x * 2.0 - 1.0) * half_width, (1.0 - at.y / visible.y * 2.0) * half_height, -1.0).normalized()
+	return [_camera.global_position, _camera.global_transform.basis * local]
+
+
+func _fit_camera() -> void:
+	var visible := get_viewport().get_visible_rect().size
+	var design := tan(deg_to_rad(FIELD_OF_VIEW * 0.5))
+	_camera.fov = rad_to_deg(atan(design * maxf(1.0, visible.x / visible.y / DESIGN_ASPECT))) * 2.0
+
+
+func _look(view: int) -> void:
+	view = clampi(view, -1, 1)
+	if view == _view:
+		return
+	_view = view
+	_desk.pointer_left()
+	_bubble.visible = false
+	# The monitors only redraw while the wall is in view.
+	if view == 0:
+		_set_monitors_live(true)
+	var turn := create_tween()
+	turn.tween_property(_camera, "rotation:y", deg_to_rad(-LOOK_YAW * view), LOOK_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if view != 0:
+		turn.tween_callback(_set_monitors_live.bind(false))
+
+
+func _set_monitors_live(live: bool) -> void:
+	# A turn back to the wall can start before the turn away has finished.
+	if not live and _view == 0:
+		return
+	for monitor in _monitors:
+		monitor.set_live(live)
+
+
+# --- The ranking board ----------------------------------------------------------------
+
+func _on_episode_started() -> void:
+	for monitor in _monitors:
+		monitor.glitch(0.6)
+	_update_hall()
+
+
+## The ranking board, and the desks themselves: a cancelled desk goes dark
+## and its chair is empty.
+func _update_hall() -> void:
+	var season := flow.season
+	var rows: Array[Dictionary] = [{"name": "DESK %02d  (YOU)" % Season.MY_DESK, "total": season.total_viewers, "alive": true}]
+	for rival in season.rivals:
+		rows.append({"name": "DESK %02d" % int(rival["desk"]), "total": int(rival["total"]), "alive": rival["alive"]})
+		var desk: Dictionary = _rival_sets[int(rival["desk"])]
+		for part: Node3D in desk["parts"]:
+			part.visible = rival["alive"]
+		(desk["light"] as OmniLight3D).visible = rival["alive"]
+		(desk["glow"] as ShaderMaterial).set_shader_parameter("tint", desk["tint"] if rival["alive"] else Color(0.03, 0.03, 0.04))
+	rows.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		if first["alive"] != second["alive"]:
+			return first["alive"]
+		return int(first["total"]) > int(second["total"]))
+	var lines := PackedStringArray(["DESK RANKINGS  ·  EPISODE %d" % (season.episode_index + 1)])
+	for index in range(rows.size()):
+		var row := rows[index]
+		lines.append("%d   %s   %s" % [index + 1, row["name"], LiveBadge.format_count(int(row["total"]))] if row["alive"] else "—   %s   CANCELLED" % row["name"])
+	lines.append("LAST PLACE CLEARS THEIR DESK")
+	_board.text = "\n".join(lines)
+
+
+# --- Building the room ------------------------------------------------------------------
+
+func _build_shell() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = BroadcastTheme.STUDIO
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("4a4375")
+	environment.ambient_light_energy = 0.85
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+	_camera = Camera3D.new()
+	_camera.position = EYE
+	_camera.keep_aspect = Camera3D.KEEP_WIDTH
+	_camera.fov = FIELD_OF_VIEW
+	_camera.near = 0.05
+	_camera.far = 40.0
+	add_child(_camera)
+	# The floor, ceiling and long walls are built a bay at a time: a surface
+	# is shaded by every light that reaches it, and one hall-length slab
+	# would be shaded by all of them on every pixel.
+	var left := HALL_LEFT
+	while left < HALL_RIGHT:
+		var width := minf(BAY, HALL_RIGHT - left)
+		var middle := left + width * 0.5
+		_box(Vector3(width, 0.1, 8.0), Vector3(middle, -0.05, 2.0), FLOOR)
+		_box(Vector3(width, 0.1, 8.0), Vector3(middle, 3.05, 2.0), FLOOR)
+		_box(Vector3(width, 3.2, 0.1), Vector3(middle, 1.6, WALL_Z - 0.13), WALLS)
+		_box(Vector3(width, 3.2, 0.1), Vector3(middle, 1.6, 6.0), WALLS)
+		left += width
+	_box(Vector3(0.1, 3.2, 8.0), Vector3(HALL_LEFT, 1.6, 2.0), WALLS)
+	_box(Vector3(0.1, 3.2, 8.0), Vector3(HALL_RIGHT, 1.6, 2.0), WALLS)
+	_light(Vector3(0.0, 1.5, -0.6), Color("b9a8ff"), 0.9, 2.6)
+
+
+## Your wall: ratings (with the System underneath), the programme monitor
+## with the stage, and sponsors along the top; a monitor for each contestant
+## underneath.
+func _build_wall() -> void:
+	var sharp := clampi(roundi(DisplayServer.screen_get_scale()), 1, 2)
+	flow.ratings = RatingsPanel.new(true)
+	flow.ratings.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	flow.system = SystemLowerThird.new()
+	flow.system.stacked = true
+	flow.system.custom_minimum_size.y = 98
+	var ratings := VBoxContainer.new()
+	ratings.add_theme_constant_override("separation", 0)
+	ratings.add_child(flow.ratings)
+	ratings.add_child(flow.system)
+	_mount(ratings, Vector2i(270, 280), Vector2(-0.7605, TOP_ROW), "CAM 01  RATINGS", sharp)
+	flow.programme = ProgrammePanel.new(true)
+	_programme = _mount(flow.programme, Vector2i(740, 280), Vector2(0.015, TOP_ROW), "CAM 02  PROGRAMME", sharp)
+	# The picture can take much heavier scanlines than the monitors of small text.
+	_programme.set_scanlines(0.42, 3.0)
+	flow.sponsors = SponsorPanel.new(true)
+	_mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
+	for slot in range(ShowFlow.SLOT_COUNT):
+		var panel := VitalsPanel.new()
+		flow.vitals.append(panel)
+		_no_signal.append(false)
+		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))
+
+
+func _mount(panel: Control, pixels: Vector2i, at: Vector2, caption: String, sharp: int) -> Monitor:
+	var monitor := Monitor.new(panel, pixels, caption, sharp)
+	monitor.position = Vector3(at.x, at.y, WALL_Z)
+	add_child(monitor)
+	_monitors.append(monitor)
+	return monitor
+
+
+## Your desk, with the rail the cue cards stand on.
+func _build_desk() -> void:
+	_box(Vector3(2.3, 0.05, 1.0), Vector3(0.0, 0.715, -0.95), FURNITURE)
+	_box(Vector3(2.3, 0.7, 0.05), Vector3(0.0, 0.35, -0.47), FURNITURE)
+	_box(Vector3(1.6, DESK_AT.y - 0.74, 0.14), Vector3(0.0, (DESK_AT.y + 0.74) * 0.5, DESK_AT.z), FURNITURE.darkened(0.3))
+	_desk = Desk3D.new()
+	_desk.position = DESK_AT
+	add_child(_desk)
+	flow.desk = _desk
+
+
+## The rest of the production: other showrunners at their own walls, the
+## ranking board at the left end of the hall and the way out at the right.
+func _build_hall() -> void:
+	for index in range(RIVAL_DESKS.size()):
+		# Desks are numbered along the hall, with yours in the middle.
+		var desk := index + 1 if index + 1 < Season.MY_DESK else index + 2
+		_rival_sets[desk] = _build_rival(RIVAL_DESKS[index], RIVAL_TINTS[index], index + 1.0)
+	_box(Vector3(0.06, 2.0, 2.9), Vector3(HALL_LEFT + 0.09, 1.75, BOARD_Z), Color("09080d"))
+	_board = Label3D.new()
+	_board.font = BroadcastTheme.HEADLINE_FONT
+	_board.font_size = 64
+	_board.pixel_size = 0.0019
+	_board.line_spacing = 14.0
+	_board.outline_size = 0
+	_board.shaded = false
+	_board.modulate = BroadcastTheme.GOLD
+	_board.position = Vector3(HALL_LEFT + 0.13, 1.75, BOARD_Z)
+	_board.rotation.y = PI * 0.5
+	add_child(_board)
+	_box(Vector3(0.06, 2.1, 0.95), Vector3(HALL_RIGHT - 0.09, 1.05, 0.6), Color("120a0d"))
+	var exit := Label3D.new()
+	exit.font = BroadcastTheme.HEADLINE_FONT
+	exit.font_size = 64
+	exit.pixel_size = 0.003
+	exit.outline_size = 0
+	exit.shaded = false
+	exit.modulate = BroadcastTheme.LIVE_RED
+	exit.text = "EXIT"
+	exit.position = Vector3(HALL_RIGHT - 0.13, 2.32, 0.6)
+	exit.rotation.y = -PI * 0.5
+	add_child(exit)
+
+
+## Another showrunner: a desk, a figure in a chair and the glow of their wall.
+## Returns what to switch off when their desk is cancelled.
+func _build_rival(x: float, tint: Color, seed_value: float) -> Dictionary:
+	_box(Vector3(2.0, 0.05, 1.0), Vector3(x, 0.715, -0.95), FURNITURE)
+	_box(Vector3(2.0, 0.7, 0.05), Vector3(x, 0.35, -0.47), FURNITURE)
+	_box(Vector3(0.5, 0.95, 0.08), Vector3(x, 0.75, 0.22), SILHOUETTE)
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.17
+	body_mesh.height = 0.8
+	var body := MeshInstance3D.new()
+	body.mesh = body_mesh
+	body.material_override = _matte(SILHOUETTE)
+	body.position = Vector3(x, 0.98, -0.02)
+	add_child(body)
+	var parts: Array[Node3D] = [body]
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.11
+	head_mesh.height = 0.22
+	var head := MeshInstance3D.new()
+	head.mesh = head_mesh
+	head.material_override = _matte(SILHOUETTE)
+	head.position = Vector3(x, 1.5, -0.05)
+	add_child(head)
+	parts.append(head)
+	var glow := ShaderMaterial.new()
+	glow.shader = FEED_SHADER
+	glow.set_shader_parameter("tint", tint)
+	glow.set_shader_parameter("seed", seed_value)
+	_feed(Vector2(0.95, 0.42), Vector3(x, 1.63, WALL_Z), glow)
+	_feed(Vector2(0.42, 0.42), Vector3(x - 0.72, 1.63, WALL_Z), glow)
+	_feed(Vector2(0.42, 0.42), Vector3(x + 0.72, 1.63, WALL_Z), glow)
+	for slot in range(5):
+		_feed(Vector2(0.36, 0.44), Vector3(x - 0.76 + slot * 0.38, 1.15, WALL_Z), glow)
+	return {"parts": parts, "light": _light(Vector3(x, 1.35, -0.75), tint, 0.5, 1.9), "glow": glow, "tint": tint}
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.theme = BroadcastTheme.build()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var help := Label.new()
+	help.text = "A / D  look around\nright-click  put a card back\nF3  frame rate"
+	help.add_theme_font_size_override("font_size", 12)
+	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
+	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(help)
+	_fps = Label.new()
+	_fps.visible = false
+	_fps.add_theme_color_override("font_color", BroadcastTheme.SAFE)
+	_fps.add_theme_font_size_override("font_size", 12)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_fps)
+	_bubble = PanelContainer.new()
+	_bubble.visible = false
+	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble.add_theme_stylebox_override("panel", BroadcastTheme.panel_style(8))
+	# Just under the contestants' monitors, clear of the stage and the cards.
+	_bubble.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 176)
+	_bubble.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bubble.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	root.add_child(_bubble)
+	_hint = Label.new()
+	_hint.add_theme_font_size_override("font_size", 14)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble.add_child(_hint)
+	flow.encounter = EncounterOverlay.new()
+	root.add_child(flow.encounter)
+	flow.overlay = ResultsOverlay.new()
+	root.add_child(flow.overlay)
+
+
+func _box(extent: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = extent
+	var box := MeshInstance3D.new()
+	box.mesh = mesh
+	box.material_override = _matte(color)
+	box.position = at
+	add_child(box)
+	return box
+
+
+func _matte(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	return material
+
+
+## A glowing rectangle on the back wall: one of another desk's monitors.
+func _feed(extent: Vector2, at: Vector3, material: Material) -> void:
+	var mesh := QuadMesh.new()
+	mesh.size = extent
+	var feed := MeshInstance3D.new()
+	feed.mesh = mesh
+	feed.material_override = material
+	feed.position = at
+	add_child(feed)
+
+
+func _light(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.position = at
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = reach
+	add_child(light)
+	return light

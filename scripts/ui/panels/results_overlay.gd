@@ -1,0 +1,302 @@
+class_name ResultsOverlay
+extends ColorRect
+
+## What comes up between episodes, a page at a time: the ratings and the
+## shop, then the casting call for the next episode. A season opens on the
+## casting call alone and ends on the ratings alone.
+
+## The player has cast the next episode: `picks` are the newcomers chosen.
+signal next_episode(picks: Array[Contestant])
+signal new_season
+
+var _box: VBoxContainer
+var _season: Season
+## Where the shop is rebuilt after a reroll or a cut.
+var _shop: VBoxContainer
+var _picks: Array[Contestant] = []
+
+
+func _init() -> void:
+	theme = BroadcastTheme.build()
+	color = Color(0.02, 0.01, 0.04, 0.82)
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(860, 0)
+	center.add_child(panel)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 8)
+	panel.add_child(_box)
+
+
+## Shows the episode `results` (from Season.end_episode) and, depending on
+## where that left the season, the shop or the final summary.
+func show_results(season: Season, results: Dictionary) -> void:
+	_season = season
+	_clear()
+	match season.state:
+		Season.State.CANCELLED:
+			_heading("CANCELLED", 54, BroadcastTheme.DANGER)
+		Season.State.RENEWED:
+			_heading("RENEWED FOR SEASON 2!", 48, BroadcastTheme.GOLD)
+		_:
+			_heading("THE RATINGS ARE IN", 40, BroadcastTheme.CYAN)
+	for row: Dictionary in results["rows"]:
+		var contestant: Contestant = row["contestant"]
+		var gasp := float(row["gasp"])
+		_line("%s   %s   spectacle %s x %s%s = %s" % [contestant.display_name, row["label"], VitalsPanel.number(float(row["spectacle"])), VitalsPanel.number(float(row["multiplier"])), " x %s gasp" % VitalsPanel.number(1.0 + gasp) if gasp > 0.0 else "", LiveBadge.format_count(int(row["viewers"]))], BroadcastTheme.DANGER if not contestant.is_alive() else (BroadcastTheme.GOLD if float(row["multiplier"]) >= 3.0 else BroadcastTheme.TEXT))
+	if int(results["bonus"]) > 0:
+		_line("Packed House Seating Co.   nobody died   +%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
+	if int(results["encounters"]) > 0:
+		_line("In the corridors   +%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
+	if float(results["order_factor"]) < 1.0:
+		_line("Executive order broken   x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
+	var target := Content.EPISODE_TARGETS[mini(season.episode_index - (1 if season.state == Season.State.PLAYING else 0), season.episode_count() - 1)]
+	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
+	if results["outranked"]:
+		_note("You hit the target, and every other desk still beat you. Last place clears their desk.", BroadcastTheme.DANGER)
+	elif int(results["cancelled_desk"]) != 0:
+		_note("Desk %02d came last and has been cancelled. You are %s of %d." % [int(results["cancelled_desk"]), _ordinal(int(results["rank"])), season.desks_running()], BroadcastTheme.MUTED)
+	if season.state == Season.State.PLAYING:
+		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), 60 if season.sponsors.has("gym") else roundi(Content.HEAL_BETWEEN_EPISODES * 100.0)], BroadcastTheme.MUTED)
+		_shop = VBoxContainer.new()
+		_shop.add_theme_constant_override("separation", 6)
+		_box.add_child(_shop)
+		_build_shop()
+		_button("TO THE CASTING CALL ▶", _show_casting)
+	else:
+		var stars := PackedStringArray()
+		for contestant in season.group:
+			if contestant.is_alive() and contestant.is_star():
+				stars.append(contestant.display_name)
+		var summary := "%d episodes aired  ·  %s viewers in total  ·  %d contestants lost" % [season.episode_index + (1 if season.state == Season.State.RENEWED else 0), LiveBadge.format_count(season.total_viewers), season.deaths]
+		if not stars.is_empty():
+			summary += "\nStill standing: %s. They keep asking who owns the network." % ", ".join(stars)
+		_note(summary, BroadcastTheme.MUTED)
+		_button("NEW SEASON", func() -> void: new_season.emit())
+	visible = true
+
+
+## Opens on the casting call alone, for a season's first episode.
+func show_casting(season: Season) -> void:
+	_season = season
+	_show_casting()
+	visible = true
+
+
+# --- The shop ----------------------------------------------------------------------
+
+func _build_shop() -> void:
+	for child in _shop.get_children():
+		_shop.remove_child(child)
+		child.queue_free()
+	var heading := Label.new()
+	heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget
+	BroadcastTheme.headline(heading, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
+	_shop.add_child(heading)
+	var offers := _season.shop_offers()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_shop.add_child(row)
+	for card_id: String in offers["cards"]:
+		var data: Dictionary = Content.CARDS[card_id]
+		var button := _tile(row, "%s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
+		button.disabled = _season.budget < int(data["price"])
+		button.pressed.connect(func() -> void:
+			if _season.buy_card(card_id):
+				button.disabled = true
+				button.text = "BOUGHT\n" + str(data["name"])
+				heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget)
+	var sponsor_id := str(offers["sponsor"])
+	if not sponsor_id.is_empty():
+		var data: Dictionary = Content.SPONSORS[sponsor_id]
+		var button := _tile(row, "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
+		button.disabled = _season.budget < int(data["price"]) or _season.sponsors.size() >= Content.SPONSOR_SLOTS
+		button.pressed.connect(func() -> void:
+			if _season.buy_sponsor(sponsor_id):
+				button.disabled = true
+				button.text = "SIGNED\n" + str(data["name"])
+				heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget)
+	var reroll := _tile(row, "NEW OFFERS\n$%d" % _season.reroll_price(), Vector2(96, 92))
+	reroll.size_flags_horizontal = Control.SIZE_SHRINK_END
+	reroll.disabled = _season.budget < _season.reroll_price()
+	reroll.pressed.connect(func() -> void:
+		if _season.reroll():
+			_build_shop())
+	var can_cut := _season.budget >= Content.CUT_PRICE and _season.deck.size() > Content.MIN_DECK
+	var cutting := Label.new()
+	cutting.text = "CUT A CARD FROM YOUR DECK  ·  $%d EACH  ·  %d CARDS" % [Content.CUT_PRICE, _season.deck.size()]
+	cutting.add_theme_font_size_override("font_size", 13)
+	cutting.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	_shop.add_child(cutting)
+	var deck := HFlowContainer.new()
+	deck.add_theme_constant_override("h_separation", 4)
+	deck.add_theme_constant_override("v_separation", 4)
+	_shop.add_child(deck)
+	var sorted_deck := _season.deck.duplicate()
+	sorted_deck.sort()
+	for card_id: String in sorted_deck:
+		var data: Dictionary = Content.CARDS[card_id]
+		var chip := Button.new()
+		chip.text = str(data["name"])
+		chip.tooltip_text = str(data["text"])
+		chip.add_theme_font_size_override("font_size", 12)
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.disabled = not can_cut
+		chip.pressed.connect(func() -> void:
+			if _season.cut_card(card_id):
+				_build_shop())
+		deck.add_child(chip)
+
+
+# --- The casting call --------------------------------------------------------------
+
+## The second page: who comes back, and who joins.
+func _show_casting() -> void:
+	_clear()
+	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.CYAN)
+	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())
+	if not returning.is_empty():
+		_note("RETURNING. They have less health than a newcomer, but every episode survived makes their hits count %d%% more." % roundi(Content.FAME_BONUS * 100.0), BroadcastTheme.MUTED)
+	for contestant: Contestant in returning:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		_box.add_child(row)
+		var about := Label.new()
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		about.text = "%s%s   HP %d / %d   %s   hits count x%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name, contestant.hp, contestant.max_hp, contestant.perk_name() if contestant.perk != "plain" else "no perk", VitalsPanel.number(1.0 + Content.FAME_BONUS * contestant.fame), "   defiance %d" % contestant.defiance if contestant.defiance > 0 else ""]
+		about.tooltip_text = str(Content.PERKS[contestant.perk]["text"])
+		about.mouse_filter = Control.MOUSE_FILTER_STOP
+		about.add_theme_font_size_override("font_size", 15)
+		about.add_theme_color_override("font_color", BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
+		row.add_child(about)
+		if contestant.defiance > 0:
+			var bribe := _chip(row, "BRIBE  $%d" % Content.BRIBE_PRICE)
+			bribe.tooltip_text = "Their defiance goes back to 0."
+			bribe.disabled = _season.budget < Content.BRIBE_PRICE
+			bribe.pressed.connect(func() -> void:
+				if _season.bribe(contestant):
+					_show_casting())
+		var out := _chip(row, "WRITE OUT")
+		out.tooltip_text = "They go home alive, and a newcomer takes their place."
+		out.pressed.connect(func() -> void:
+			if _season.write_out(contestant):
+				_show_casting())
+	var candidates := _season.casting_call()
+	var open := mini(_season.open_slots(), candidates.size())
+	_picks = _picks.filter(func(contestant: Contestant) -> bool: return candidates.has(contestant))
+	var prompt := Label.new()
+	BroadcastTheme.headline(prompt, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
+	_box.add_child(prompt)
+	var pool := HFlowContainer.new()
+	pool.add_theme_constant_override("h_separation", 8)
+	pool.add_theme_constant_override("v_separation", 8)
+	_box.add_child(pool)
+	var go := Button.new()
+	go.custom_minimum_size = Vector2(0, 54)
+	go.add_theme_font_size_override("font_size", 24)
+	var update := func() -> void:
+		prompt.text = "PICK %d NEWCOMER%s  ·  %d CHOSEN" % [open, "" if open == 1 else "S", _picks.size()] if open > 0 else "THE GROUP IS FULL"
+		go.text = "START THE EPISODE ▶" if _picks.size() == open else "PICK %d MORE" % (open - _picks.size())
+		go.disabled = _picks.size() != open
+	for candidate: Contestant in candidates:
+		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
+		var tile := _tile(pool, "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk], Vector2(200, 96))
+		tile.size_flags_horizontal = Control.SIZE_FILL
+		tile.toggle_mode = true
+		tile.button_pressed = _picks.has(candidate)
+		tile.disabled = open == 0
+		tile.toggled.connect(func(pressed: bool) -> void:
+			if pressed and _picks.size() >= open:
+				tile.set_pressed_no_signal(false)
+				return
+			if pressed:
+				_picks.append(candidate)
+			else:
+				_picks.erase(candidate)
+			update.call())
+	go.pressed.connect(func() -> void:
+		var picks := _picks.duplicate()
+		_picks.clear()
+		next_episode.emit(picks))
+	_box.add_child(go)
+	update.call()
+
+
+# --- Pieces ----------------------------------------------------------------------
+
+func _clear() -> void:
+	for child in _box.get_children():
+		_box.remove_child(child)
+		child.queue_free()
+
+
+func _heading(text: String, font_size: int, color: Color) -> void:
+	var heading := Label.new()
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.text = text
+	BroadcastTheme.headline(heading, font_size, color)
+	_box.add_child(heading)
+
+
+func _line(text: String, color: Color) -> void:
+	var line := Label.new()
+	line.text = text
+	line.add_theme_font_size_override("font_size", 15)
+	line.add_theme_color_override("font_color", color)
+	_box.add_child(line)
+
+
+func _note(text: String, color: Color) -> void:
+	var note := Label.new()
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = text
+	note.add_theme_color_override("font_color", color)
+	_box.add_child(note)
+
+
+## A big wrapped button, for a card, a sponsor or a candidate.
+func _tile(parent: Control, text: String, extent: Vector2) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = extent
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_size_override("font_size", 13)
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = text
+	parent.add_child(button)
+	return button
+
+
+## A small button at the end of a row.
+func _chip(parent: Control, text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.add_theme_font_size_override("font_size", 13)
+	button.focus_mode = Control.FOCUS_NONE
+	parent.add_child(button)
+	return button
+
+
+func _button(text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 54)
+	button.add_theme_font_size_override("font_size", 24)
+	button.pressed.connect(action)
+	_box.add_child(button)
+
+
+static func _ordinal(place: int) -> String:
+	match place:
+		1:
+			return "1st"
+		2:
+			return "2nd"
+		3:
+			return "3rd"
+	return "%dth" % place
