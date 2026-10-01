@@ -97,8 +97,14 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		card.add_child(_slab(CARD_SIZE + Vector2(0.008, 0.008), -0.003, rim))
 		var body := BroadcastTheme.STUDIO_LIGHT if enabled else BroadcastTheme.STUDIO
 		card.add_child(_slab(CARD_SIZE, 0.0, _flat(BroadcastTheme.MAGENTA.darkened(0.25) if hand_index == selected else body)))
-		var label := _text("%s\n%s\n%s" % [str(data["name"]).to_upper(), "●".repeat(cost) if cost > 0 else "FREE", data["text"]], 28, BroadcastTheme.TEXT if enabled else BroadcastTheme.MUTED.darkened(0.3), CARD_SIZE.x * 0.88)
-		label.position = Vector3(0.0, -0.006, 0.0035)
+		# The name under the band, and what it does in the rest of the card.
+		var ink := BroadcastTheme.TEXT if enabled else BroadcastTheme.MUTED.darkened(0.3)
+		var title := _text(str(data["name"]).to_upper(), 32, (BroadcastTheme.GOLD if enabled else ink) if hand_index != selected else BroadcastTheme.TEXT, CARD_SIZE.x * 0.92)
+		title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		title.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.019, 0.0035)
+		card.add_child(title)
+		var label := _text(str(data["text"]), 25, ink, CARD_SIZE.x * 0.88)
+		label.position = Vector3(0.0, -0.022, 0.0035)
 		# A band along the top in the colour of the card's kind, with its glyph.
 		var mark := DeskPanel.mark(data)
 		var kind: Color = mark["color"]
@@ -106,6 +112,11 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		var glyph := _text(str(mark["glyph"]), 26, Color("07060c"), CARD_SIZE.x)
 		glyph.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.0065, 0.006)
 		card.add_child(glyph)
+		# What it costs, at the left end of the band: a pip for each airtime.
+		var price := _text("●".repeat(cost) if cost > 0 else "FREE", 22, Color("07060c"), CARD_SIZE.x)
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		price.position = Vector3(0.006, CARD_SIZE.y * 0.5 - 0.0065, 0.006)
+		card.add_child(price)
 		card.add_child(label)
 		# A card that can't be played says why, in a band along its foot.
 		var reason := episode.blocked_reason(hand_index)

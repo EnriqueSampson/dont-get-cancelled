@@ -43,6 +43,14 @@ var _made_bleed := false
 ## CUT_IN_MERCY_HP or less.
 var _order_penalty := 1.0
 var _cut_in_mercy := false
+## What the showrunner's own desk adds: airtime in the first and last
+## rooms, cards drawn in each new room, and the share that exactly 1 HP
+## and a gasp pay on top.
+var _first_airtime := 0
+var _last_airtime := 0
+var _draw_bonus := 0
+var _brink_pay := 0.0
+var _gasp_pay := 0.0
 ## The audience's favourite this episode, or null: worth more to hurt, and
 ## costly to kill.
 var favourite: Contestant
@@ -107,8 +115,9 @@ var _rng: RandomNumberGenerator
 ## (viewers already watching when it opens), "cut_in" (another desk's
 ## hazard: {desk, room, card}), "showdown" (a star may call one before
 ## the last room), "order_penalty" (the share of an executive order's
-## penalty that applies) and "cut_in_mercy" (a cut-in passes over the
-## nearly dead).
+## penalty that applies), "cut_in_mercy" (a cut-in passes over the nearly
+## dead), and the desk's "airtime_first", "airtime_last", "draw_bonus",
+## "brink_pay" and "gasp_pay".
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -127,6 +136,11 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	showdown = bool(setup.get("showdown", false))
 	_order_penalty = float(setup.get("order_penalty", 1.0))
 	_cut_in_mercy = bool(setup.get("cut_in_mercy", false))
+	_first_airtime = int(setup.get("airtime_first", 0))
+	_last_airtime = int(setup.get("airtime_last", 0))
+	_draw_bonus = int(setup.get("draw_bonus", 0))
+	_brink_pay = float(setup.get("brink_pay", 0.0))
+	_gasp_pay = float(setup.get("gasp_pay", 0.0))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -403,7 +417,7 @@ func spectacle_weight(target: Contestant) -> float:
 func gasp_rate() -> float:
 	if order_data().has("no_gasp"):
 		return 0.0
-	return Content.GASP_PER_KILL_CHANCE * (1.5 if sponsors.has("casino") else 1.0) * (1.0 + gasp_bonus)
+	return Content.GASP_PER_KILL_CHANCE * (1.5 if sponsors.has("casino") else 1.0) * (1.0 + gasp_bonus) * (1.0 + _gasp_pay)
 
 
 ## Whether hits on `target` roll only the lowest or highest number.
@@ -429,7 +443,7 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 		contestant.running = false
 	room += 1
 	_encounter_done = false
-	var drawn := Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0)
+	var drawn := Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0) + _draw_bonus
 	_draw(drawn)
 	events.append({"kind": "draw", "who": null, "amount": drawn, "text": "Entering %s" % room_data()["name"]})
 	events.append_array(_enter_room())
@@ -621,7 +635,7 @@ func results() -> Dictionary:
 			label = Content.close_call_label(multiplier)
 		var viewers := payout(contestant)
 		total += viewers
-		rows.append({"contestant": contestant, "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
+		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
 	var bonus := 0
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
@@ -689,7 +703,14 @@ func order_factor() -> float:
 func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
 		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
-	return Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors, contestant.shock_scale)
+	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors, contestant.shock_scale)
+	return roundi(viewers * brink_factor(contestant))
+
+
+## What a contestant's payout is multiplied by for sitting at exactly 1 HP
+## with the Desk tree's Money Shot: 1 for anyone else.
+func brink_factor(contestant: Contestant) -> float:
+	return 1.0 + _brink_pay if contestant.is_alive() and contestant.hp == 1 else 1.0
 
 
 ## Sets the room up: airtime, the room's bonuses, statuses that last a room,
@@ -706,6 +727,10 @@ func _enter_room() -> Array[Dictionary]:
 		_shift_airtime(1, "Unpaid Intern")
 	if sponsors.has("earlybird") and (room == 0 or is_last_room()):
 		_shift_airtime(1, "Early Bird")
+	if room == 0:
+		_shift_airtime(_first_airtime, "cold open")
+	if is_last_room():
+		_shift_airtime(_last_airtime, "big finish")
 	_shift_airtime(int(rule.get("airtime", 0)), str(rule["name"]).capitalize())
 	_shift_airtime(int(order_data().get("airtime", 0)), str(order_data().get("name", "")).capitalize())
 	_shift_airtime(_format_airtime, _format_name)

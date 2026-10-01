@@ -25,12 +25,22 @@ const RESISTANCE_STEP := 220.0
 const CATALOGUE_LINES := 4
 ## Where the first column and the first row of nodes start in the tree.
 const ORIGIN := Vector2(8, 24)
+## What a node adds, by Network.kind(), as the colour of its box and the
+## word for it in the legend.
+const KINDS := {
+	"perk": {"color": Color("ffcf3a"), "word": "upgrades"},
+	"cards": {"color": Color("33e1ff"), "word": "cards"},
+	"sponsors": {"color": Color("4fe0a0"), "word": "sponsors"},
+	"rooms": {"color": Color("b48cff"), "word": "rooms, corridors, backstage"},
+	"encounters": {"color": Color("b48cff"), "word": ""},
+	"backstage": {"color": Color("b48cff"), "word": ""},
+	"format": {"color": Color("ff3d8b"), "word": "formats"},
+}
 
 var _profile: Profile
 var _format := "standard"
 ## Which tree is on show: a key of Network.TREES.
 var _tab := "network"
-var _title: Label
 var _tabs: HBoxContainer
 var _royalties: Label
 var _news: Label
@@ -64,10 +74,9 @@ func _init() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	header.add_theme_constant_override("separation", 16)
-	_title = Label.new()
-	BroadcastTheme.headline(_title, 36, BroadcastTheme.GOLD)
-	header.add_child(_title)
+	# The tabs are the heading: the one that is lit is the tree on show.
 	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
 	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_tabs)
@@ -202,8 +211,6 @@ func refresh() -> void:
 func _refresh() -> void:
 	var underground := _profile.owns(Network.RESISTANCE_ROOT)
 	_royalties.text = "ROYALTIES  %d%s" % [_profile.royalties, "     TRUST  %d" % _profile.trust if underground else ""]
-	_title.text = str(Network.TREES[_tab]["name"])
-	_title.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.2) if _tab == "resistance" else BroadcastTheme.GOLD)
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)
 		child.queue_free()
@@ -218,7 +225,8 @@ func _refresh() -> void:
 		button.text = "%s  %d/%d" % [Network.TREES[tab]["tab"], owned, nodes.size()]
 		button.toggle_mode = true
 		button.button_pressed = tab == _tab
-		button.add_theme_font_size_override("font_size", 13)
+		button.custom_minimum_size.y = 40
+		button.add_theme_font_size_override("font_size", 20 if tab == _tab else 15)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(func() -> void:
 			_tab = tab
@@ -269,40 +277,66 @@ func _rebuild_tree() -> void:
 		heading.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		_tree.add_child(heading)
 	for node_id: String in Network.NODES:
-		var node: Dictionary = Network.NODES[node_id]
-		if not _on_tab(node_id):
+		if _on_tab(node_id):
+			_tree.add_child(_node_button(node_id))
+	# What the colours mean, under the tree.
+	var legend := HBoxContainer.new()
+	legend.add_theme_constant_override("separation", 14)
+	legend.position = Vector2(ORIGIN.x, _tree.custom_minimum_size.y - 16.0)
+	for kind: String in KINDS:
+		if str(KINDS[kind]["word"]).is_empty():
 			continue
-		var button := Button.new()
-		button.position = _place(node_id)
-		button.size = NODE_SIZE
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.clip_text = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 12)
-		for state: String in ["normal", "hover", "pressed", "disabled"]:
-			var style := BroadcastTheme.button_style(state)
-			style.content_margin_left = 6
-			style.content_margin_right = 6
-			if _profile.owns(node_id):
-				style.bg_color = BroadcastTheme.GOLD.darkened(0.62)
-				style.border_color = BroadcastTheme.GOLD
-			button.add_theme_stylebox_override(state, style)
-		if _profile.owns(node_id):
-			button.text = "%s\nOWNED" % node["name"]
-			button.add_theme_color_override("font_color", BroadcastTheme.GOLD)
-			button.add_theme_color_override("font_hover_color", BroadcastTheme.GOLD)
-		elif _profile.revealed(node_id):
-			button.text = "%s\n%d%s" % [node["name"], int(node["cost"]), " trust" if Profile.is_resistance(node_id) else ""]
-			if not _profile.can_buy(node_id):
-				button.add_theme_color_override("font_color", BroadcastTheme.MUTED)
-			button.pressed.connect(_buy.bind(node_id))
-		else:
-			button.text = "? ? ?"
-			button.disabled = true
-		button.mouse_entered.connect(_describe.bind(node_id))
-		button.mouse_exited.connect(_show_format)
-		_tree.add_child(button)
+		var key := Label.new()
+		key.text = "■ %s" % KINDS[kind]["word"]
+		key.add_theme_font_size_override("font_size", 11)
+		key.add_theme_color_override("font_color", (KINDS[kind]["color"] as Color).darkened(0.15))
+		legend.add_child(key)
+	_tree.add_child(legend)
 	_tree.queue_redraw()
+
+
+## One node's box: coloured by what it adds, filled once it is owned, lit
+## when its next purchase can be afforded, and dark until it is revealed.
+func _node_button(node_id: String) -> Button:
+	var node: Dictionary = Network.NODES[node_id]
+	var colour: Color = KINDS[Network.kind(node_id)]["color"]
+	var owned := _profile.owns(node_id)
+	var revealed := _profile.revealed(node_id)
+	var affordable := _profile.can_buy(node_id)
+	var ranks := Network.max_rank(node_id)
+	var button := Button.new()
+	button.position = _place(node_id)
+	button.size = NODE_SIZE
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.clip_text = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 12)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var style := BroadcastTheme.button_style(state)
+		style.content_margin_left = 6
+		style.content_margin_right = 6
+		if state != "hover" and state != "pressed":
+			style.bg_color = colour.darkened(0.72) if owned else Color(BroadcastTheme.STUDIO_LIGHT, 0.92)
+			style.border_color = colour if owned or affordable else (colour.darkened(0.55) if revealed else BroadcastTheme.PANEL_EDGE.darkened(0.3))
+			if affordable:
+				style.shadow_color = Color(colour, 0.35)
+				style.shadow_size = 8
+		button.add_theme_stylebox_override(state, style)
+	if not revealed:
+		button.text = "? ? ?"
+		button.disabled = true
+	else:
+		# Second line: what it costs next, or that there is nothing left to buy.
+		var pips := "%s%s  " % ["●".repeat(_profile.rank(node_id)), "○".repeat(ranks - _profile.rank(node_id))] if ranks > 1 else ""
+		var cost := "%d%s" % [_profile.cost(node_id), " trust" if Profile.is_resistance(node_id) else ""]
+		button.text = "%s\n%s%s" % [node["name"], pips, ("MAX" if ranks > 1 else "OWNED") if _profile.maxed(node_id) else cost]
+		var text_colour := colour.lightened(0.25) if owned else (BroadcastTheme.TEXT if affordable else BroadcastTheme.MUTED)
+		button.add_theme_color_override("font_color", text_colour)
+		if not _profile.maxed(node_id):
+			button.pressed.connect(_buy.bind(node_id))
+	button.mouse_entered.connect(_describe.bind(node_id))
+	button.mouse_exited.connect(_show_format)
+	return button
 
 
 func _rebuild_formats() -> void:
@@ -339,8 +373,11 @@ func _describe(node_id: String) -> void:
 		_info.text = "Something further down this branch. Buy what leads to it to find out."
 		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		return
-	var cost := "Owned." if _profile.owns(node_id) else "%d %s%s." % [int(node["cost"]), "trust" if Profile.is_resistance(node_id) else "royalties", "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.purse(node_id)]
-	_info.text = "%s   %s   %s" % [node["name"], Network.describe(node_id), cost]
+	var ranks := Network.max_rank(node_id)
+	var price := "%d %s%s." % [_profile.cost(node_id), "trust" if Profile.is_resistance(node_id) else "royalties", "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.purse(node_id)]
+	var cost := ("Every rank owned." if ranks > 1 else "Owned.") if _profile.maxed(node_id) else price
+	var standing := "   Rank %d of %d: each rank adds this again.   " % [_profile.rank(node_id), ranks] if ranks > 1 else "   "
+	_info.text = "%s   %s%s%s" % [node["name"], Network.describe(node_id), standing, ("Next rank: " if ranks > 1 and _profile.owns(node_id) and not _profile.maxed(node_id) else "") + cost]
 	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 
 
@@ -404,6 +441,6 @@ func _draw_tree() -> void:
 			if not _on_tab(required):
 				continue
 			var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)
-			var colour := BroadcastTheme.GOLD if _profile != null and _profile.owns(node_id) else BroadcastTheme.PANEL_EDGE
+			var colour: Color = (KINDS[Network.kind(node_id)]["color"] as Color).darkened(0.2) if _profile.owns(node_id) else BroadcastTheme.PANEL_EDGE
 			var bend := bottom.y + (top.y - bottom.y) * 0.3
 			_tree.draw_polyline(PackedVector2Array([bottom, Vector2(bottom.x, bend), Vector2(top.x, bend), top]), colour, 2.0)

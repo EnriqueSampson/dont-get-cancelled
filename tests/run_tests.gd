@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1536,6 +1536,93 @@ func _test_save_slots() -> void:
 		DirAccess.remove_absolute("%s/%s" % [folder, file])
 	DirAccess.remove_absolute(folder)
 	_check(not DirAccess.dir_exists_absolute(folder), "(the test cleans up after itself)")
+	_finished = true
+
+
+func _test_ranks_and_desk() -> void:
+	var profile := Profile.new()
+	profile.royalties = 100000
+	_check(Network.max_rank("budget1") == 3 and Network.max_rank("shelf2") == 1 and profile.rank("budget1") == 0 and profile.cost("budget1") == 25, "some nodes have ranks; an unowned node is at rank 0 and costs its base price")
+	_check(profile.buy("budget1") and profile.rank("budget1") == 1 and not profile.maxed("budget1") and profile.cost("budget1") == Network.rank_cost("budget1", 1) and profile.cost("budget1") == 40, "the next rank costs 1.6 times as much, to the nearest 5")
+	_check(profile.buy("budget1") and profile.buy("budget1") and profile.rank("budget1") == 3 and profile.maxed("budget1") and not profile.can_buy("budget1") and not profile.buy("budget1") and profile.royalties == 100000 - 25 - 40 - 65, "a node can be bought once for each rank, and no more")
+	_check(is_equal_approx(profile.perk("budget"), 60.0) and Season.new(5, profile).budget == 60, "a perk counts once for each rank owned")
+	profile.buy("shelf2")
+	_check(profile.rank("shelf2") == 1 and profile.maxed("shelf2") and not profile.can_buy("shelf2"), "a node without ranks is bought once")
+	var folder := "user://test_ranks_%d" % (randi() % 1000000)
+	profile.path = Profile.slot_path(folder, 1)
+	profile.save()
+	var loaded := Profile.load_from(profile.path)
+	_check(loaded.rank("budget1") == 3 and loaded.rank("shelf2") == 1 and loaded.rank("idle1") == 0, "ranks are saved with the profile")
+	DirAccess.remove_absolute(profile.path)
+	DirAccess.remove_absolute(folder)
+	profile.path = ""
+	var old := Profile.new()
+	old.bought.append("royalty1")
+	_check(old.rank("royalty1") == 1 and is_equal_approx(old.perk("royalty_bonus"), 0.25), "a save from before ranks has every owned node at rank 1")
+	var ladder := true
+	for node_id: String in Network.NODES:
+		for owned in range(Network.max_rank(node_id) - 1):
+			ladder = ladder and Network.rank_cost(node_id, owned + 1) > Network.rank_cost(node_id, owned)
+	_check(ladder, "every rank costs more than the one before it")
+	# The Desk tree.
+	var desk := Profile.new()
+	desk.royalties = 100000
+	for node_id: String in ["yourdesk", "coldopen", "freshcues", "bigfinish", "moneyshot", "moneyshot", "reaction", "adrates", "discount", "secondlook", "tailors", "sharper", "thirdlaser", "lean", "standing", "softlaunch", "scheduling", "stay"]:
+		_check(desk.buy(node_id), "buying %s" % node_id)
+	_check(desk.starting_deck().count("pit") == 2 and desk.starting_deck().count("mimic") == 1 and desk.starting_deck().count("laser") == 3 and not desk.starting_deck().has("papercuts") and desk.starting_deck().size() == Content.STARTING_DECK.size(), "deck nodes change the deck every season starts with")
+	var season := Season.new(77, desk)
+	_check(season.deck == desk.starting_deck() and season.sponsors.size() == 1 and season.pool_ids(Content.SPONSORS).has(season.sponsors[0]), "a season starts with that deck and, with a standing deal, a sponsor")
+	_check(season.target() == roundi(Content.EPISODE_TARGETS[0] * 0.8), "a soft launch lowers the first target")
+	_check(season.card_price("blade") == 18 and season.sponsor_price("splat") == 36 and season.cut_price() == 10 and season.stitch_price() == 20, "a trade discount and in-house tailors lower the shop's prices")
+	season.budget = 100
+	_check(season.reroll_price() == 0 and season.reroll() and season.budget == 100 and season.reroll_price() == Content.REROLL_PRICE, "the first new offers of a visit are free with a second look")
+	var episode := season.begin_episode()
+	_check(episode.airtime == Content.AIRTIME_PER_ROOM + 1 and episode.airtime_notes.has("+1 cold open"), "a longer cold open adds airtime in the first room")
+	var held := episode.hand.size()
+	episode.next_room()
+	_check(episode.hand.size() == mini(Content.MAX_HAND, held + Content.DRAW_PER_ROOM + 1) and episode.airtime == Content.AIRTIME_PER_ROOM, "fresh cue cards draw 1 more, and the middle rooms have the usual airtime")
+	_check(is_equal_approx(episode.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 1.1), "reaction shots make gasps pay more")
+	episode.next_room()
+	episode.next_room()
+	_check(episode.is_last_room() and episode.airtime_notes.has("+1 big finish"), "the big finish adds airtime on the Finale Stage")
+	for contestant in episode.contestants:
+		contestant.hp = contestant.max_hp
+		contestant.escaped = false
+		contestant.spectacle = 0.0
+		contestant.gasp = 0.0
+	var brink := episode.contestants[0]
+	var bruised := episode.contestants[1]
+	brink.hp = 1
+	brink.spectacle = 10.0
+	bruised.spectacle = 10.0
+	_check(episode.payout(brink) == roundi(Content.payout(1, brink.max_hp, 10.0, 0.0, episode.sponsors) * 1.2) and episode.payout(bruised) == Content.payout(bruised.hp, bruised.max_hp, 10.0, 0.0, episode.sponsors) and is_equal_approx(float(episode.results()["rows"][0]["brink"]), 1.2), "two ranks of the money shot make exactly 1 HP pay 20% more, and nothing else")
+	# A stay of execution: a near miss is forgiven, once.
+	var near := Season.new(78, desk)
+	near.begin_episode()
+	var short := roundi(near.target() * 0.95)
+	near.episode.head_start = short
+	for contestant in near.group:
+		contestant.spectacle = 0.0
+	var verdict := near.end_episode()
+	_check(int(verdict["total"]) == short and verdict["passed"] and verdict["stay"] and near.state == Season.State.PLAYING and near.stays_left == 0, "missing a target by less than 10% is forgiven once a season")
+	var resumed := Season.from_dict(JSON.parse_string(JSON.stringify(near.to_dict())), desk)
+	_check(resumed.stays_left == 0, "and the stay that was used stays used after a save")
+	near.begin_episode()
+	near.episode.head_start = roundi(near.target() * 0.95)
+	for contestant in near.group:
+		contestant.spectacle = 0.0
+	_check(not near.end_episode()["passed"] and near.state == Season.State.CANCELLED, "a second near miss is a cancellation")
+	var far := Season.new(79, desk)
+	far.begin_episode()
+	far.episode.head_start = roundi(far.target() * 0.5)
+	for contestant in far.group:
+		contestant.spectacle = 0.0
+	_check(not far.end_episode()["passed"] and far.stays_left == 1, "and a miss by more than that isn't forgiven at all")
+	var plain := Season.new(80)
+	plain.begin_episode()
+	var dragged := Season.new(80, desk)
+	dragged.begin_episode()
+	_check(is_equal_approx(dragged.rival_drag, 0.05) and is_equal_approx(dragged.budget_rate, 0.1), "a friend in scheduling slows the other desks, and ad rates raise the budget")
 	_finished = true
 
 

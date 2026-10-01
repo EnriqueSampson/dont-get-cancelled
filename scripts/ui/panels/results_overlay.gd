@@ -19,6 +19,8 @@ const CANDIDATE_SIZE := Vector2(192, 96)
 var _box: VBoxContainer
 ## The page scrolls if it ever gets taller than the window.
 var _scroll: ScrollContainer
+## The ratings, as rows of who, how and how many.
+var _ledger: GridContainer
 var _season: Season
 ## Where the shop is rebuilt after a reroll or a cut.
 var _shop: VBoxContainer
@@ -84,31 +86,43 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 			_heading("RENEWED FOR SEASON 2!", 48, BroadcastTheme.GOLD)
 		_:
 			_heading("THE RATINGS ARE IN", 40, BroadcastTheme.CYAN)
+	_ledger = GridContainer.new()
+	_ledger.columns = 3
+	_ledger.add_theme_constant_override("h_separation", 24)
+	_ledger.add_theme_constant_override("v_separation", 3)
+	_box.add_child(_ledger)
 	for row: Dictionary in results["rows"]:
 		var contestant: Contestant = row["contestant"]
 		var gasp := float(row["gasp"])
-		_line("%s   %s   spectacle %s x %s%s = %s" % [contestant.display_name, row["label"], VitalsPanel.number(float(row["spectacle"])), VitalsPanel.number(float(row["multiplier"])), " x %s gasp" % VitalsPanel.number(1.0 + gasp) if gasp > 0.0 else "", LiveBadge.format_count(int(row["viewers"]))], BroadcastTheme.DANGER if not contestant.is_alive() else (BroadcastTheme.GOLD if float(row["multiplier"]) >= 3.0 else BroadcastTheme.TEXT))
+		var how := "%s   ·   %s spectacle x %s" % [row["label"], VitalsPanel.number(float(row["spectacle"])), VitalsPanel.number(float(row["multiplier"]))]
+		if gasp > 0.0:
+			how += " x %s gasp" % VitalsPanel.number(1.0 + gasp)
+		if float(row.get("brink", 1.0)) > 1.0:
+			how += " x %s money shot" % VitalsPanel.number(float(row["brink"]))
+		_row(contestant.display_name, how, LiveBadge.format_count(int(row["viewers"])), BroadcastTheme.DANGER if not contestant.is_alive() else (BroadcastTheme.GOLD if float(row["multiplier"]) >= 3.0 else BroadcastTheme.TEXT))
 	if int(results["bonus"]) > 0:
-		_line("Packed House Seating Co.   nobody died   +%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
+		_row("Packed House Seating Co.", "nobody died", "+%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
 	if int(results.get("head_start", 0)) > 0:
-		_line("Already watching when it opened   +%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
+		_row("Already watching", "before it opened", "+%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
 	if int(results.get("unrest_bonus", 0)) > 0:
-		_line("Riot Gear Rentals   %d unrest   +%s" % [season.episode.unrest(), LiveBadge.format_count(int(results["unrest_bonus"]))], BroadcastTheme.SAFE)
+		_row("Riot Gear Rentals", "%d unrest" % season.episode.unrest(), "+%s" % LiveBadge.format_count(int(results["unrest_bonus"])), BroadcastTheme.SAFE)
 	if int(results.get("fan_club", 0)) > 0:
-		_line("Official Fan Club Ltd   the stars still standing   +%s" % LiveBadge.format_count(int(results["fan_club"])), BroadcastTheme.SAFE)
+		_row("Official Fan Club Ltd", "the stars still standing", "+%s" % LiveBadge.format_count(int(results["fan_club"])), BroadcastTheme.SAFE)
 	if int(results.get("mutiny", 0)) > 0:
-		_line("Pay-Per-View Uprisings   the mutiny   +%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE)
+		_row("Pay-Per-View Uprisings", "the mutiny", "+%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE)
 	if int(results["encounters"]) > 0:
-		_line("In the corridors   +%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
+		_row("In the corridors", "", "+%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
-		_line("The audience's favourite died   x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)
+		_row("The audience's favourite died", "", "x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)
 	if float(results["order_factor"]) < 1.0:
-		_line("Executive order broken   x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
+		_row("Executive order broken", "", "x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
 	if not season.episode.demand.is_empty():
 		var met: bool = results.get("demand_met", false)
-		_line("%s wanted: %s   %s" % [season.episode.demand_sponsor, Content.DEMANDS[season.episode.demand]["text"], "+$%d" % season.episode.demand_pays() if met else "not this time"], BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
+		_row("%s wanted" % season.episode.demand_sponsor, str(Content.DEMANDS[season.episode.demand]["text"]), "+$%d" % season.episode.demand_pays() if met else "not this time", BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
 	var target := int(results["target"])
 	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
+	if results.get("stay", false):
+		_note("Short of the target, and still on air: the network has granted a stay of execution. %s." % ("That was the last one this season" if season.stays_left == 0 else "%d left this season" % season.stays_left), BroadcastTheme.GOLD)
 	if results.get("broken", false):
 		_note("Someone died on your watch. The Last Broadcast is over.", BroadcastTheme.DANGER)
 	if results["outranked"]:
@@ -201,10 +215,10 @@ func _build_shop() -> void:
 	for index in range(cards.size()):
 		var card_id := str(cards[index])
 		var data: Dictionary = Content.card(card_id)
-		var button := _tile(row, "%s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
+		var button := _tile(row, "%s  $%d\n%s" % [str(data["name"]).to_upper(), _season.card_price(card_id), data["text"]], Vector2(190, 92))
 		if _bought.has(index):
 			button.text = "BOUGHT\n" + str(data["name"])
-		button.disabled = _bought.has(index) or _season.budget < int(data["price"])
+		button.disabled = _bought.has(index) or _season.budget < _season.card_price(card_id)
 		button.pressed.connect(func() -> void:
 			if _season.buy_card(card_id):
 				_bought.append(index)
@@ -214,8 +228,8 @@ func _build_shop() -> void:
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
 		var signed := _season.sponsors.has(sponsor_id)
 		var full := _season.sponsors.size() >= _season.sponsor_slots
-		var button := _tile(row, "SIGNED\n" + str(data["name"]) if signed else "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), int(data["price"]), data["text"]], Vector2(190, 92))
-		button.disabled = signed or full or _season.budget < int(data["price"])
+		var button := _tile(row, "SIGNED\n" + str(data["name"]) if signed else "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), _season.sponsor_price(sponsor_id), data["text"]], Vector2(190, 92))
+		button.disabled = signed or full or _season.budget < _season.sponsor_price(sponsor_id)
 		if full and not signed:
 			# Say why on the tile itself: nobody hovers a button that's greyed out.
 			button.text = "SPONSOR: %s\nNO FREE AD SLOT: YOU HAVE %d OF %d.\n%s" % [str(data["name"]).to_upper(), _season.sponsors.size(), _season.sponsor_slots, "The Network's sales branch adds slots." if _season.sponsor_slots < Content.MAX_SPONSOR_SLOTS and not _season.everything else "That is every slot there is."]
@@ -223,7 +237,7 @@ func _build_shop() -> void:
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				_build_shop())
-	var reroll := _tile(row, "NEW OFFERS\n$%d" % _season.reroll_price(), Vector2(96, 92))
+	var reroll := _tile(row, "NEW OFFERS\n%s" % ("FREE" if _season.reroll_price() == 0 else "$%d" % _season.reroll_price()), Vector2(96, 92))
 	reroll.size_flags_horizontal = Control.SIZE_SHRINK_END
 	reroll.disabled = _season.budget < _season.reroll_price()
 	reroll.pressed.connect(func() -> void:
@@ -252,7 +266,7 @@ func _build_deck() -> void:
 	_shop.add_child(services)
 	for mode in modes:
 		var toggle := Button.new()
-		toggle.text = "CUT A CARD  $%d" % Content.CUT_PRICE if mode == "cut" else "STITCH TWO CARDS  $%d" % Content.STITCH_PRICE
+		toggle.text = "CUT A CARD  $%d" % _season.cut_price() if mode == "cut" else "STITCH TWO CARDS  $%d" % _season.stitch_price()
 		toggle.toggle_mode = true
 		toggle.button_pressed = mode == _deck_mode
 		toggle.add_theme_font_size_override("font_size", 13)
@@ -269,7 +283,7 @@ func _build_deck() -> void:
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	services.add_child(hint)
-	var price := Content.CUT_PRICE if _deck_mode == "cut" else Content.STITCH_PRICE
+	var price := _season.cut_price() if _deck_mode == "cut" else _season.stitch_price()
 	var can_pay := not _deck_mode.is_empty() and _season.budget >= price and _season.deck.size() > Content.MIN_DECK
 	var host: Dictionary = Content.card(_season.deck[_stitch_host]) if _stitch_host >= 0 else {}
 	if _deck_mode.is_empty():
@@ -335,7 +349,7 @@ func _build_stitch_preview() -> void:
 	about.add_theme_color_override("font_color", BroadcastTheme.GOLD)
 	about.text = "YOU GET  %s  ·  %s airtime\n%s\n%s is destroyed." % [str(made["name"]).to_upper(), "no" if int(made["cost"]) == 0 else str(int(made["cost"])), made["text"], donor["name"]]
 	row.add_child(about)
-	var sew := _chip(row, "SEW THEM TOGETHER  $%d" % Content.STITCH_PRICE)
+	var sew := _chip(row, "SEW THEM TOGETHER  $%d" % _season.stitch_price())
 	sew.add_theme_font_size_override("font_size", 15)
 	sew.pressed.connect(_confirm_stitch)
 	var again := _chip(row, "PICK AGAIN")
@@ -512,12 +526,20 @@ func _heading(text: String, font_size: int, color: Color) -> void:
 	_box.add_child(heading)
 
 
-func _line(text: String, color: Color) -> void:
-	var line := Label.new()
-	line.text = text
-	line.add_theme_font_size_override("font_size", 15)
-	line.add_theme_color_override("font_color", color)
-	_box.add_child(line)
+## One row of the ratings: who or what, how, and what it came to.
+func _row(first: String, second: String, third: String, color: Color) -> void:
+	var cells: Array[String] = [first, second, third]
+	for index in range(cells.size()):
+		var cell := Label.new()
+		cell.text = cells[index]
+		cell.add_theme_font_size_override("font_size", 15)
+		cell.add_theme_color_override("font_color", color if index != 1 else color.darkened(0.25))
+		if index == 1:
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.clip_text = true
+		if index == 2:
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_ledger.add_child(cell)
 
 
 func _note(text: String, color: Color) -> void:

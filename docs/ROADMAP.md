@@ -14,6 +14,30 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Deeper upgrades and a visual tidy-up (October 1, 2026)
+
+The build went up on itch.io for friends. While waiting for their feedback, the developer asked for a deeper upgrade tree and cleaner visuals.
+
+**Upgrades**
+
+- **Ranks.** Some upgrades can be bought more than once: Petty Cash, Late-Night Slots and Better Lawyers three times, Craft Services, The Physio, Severance, Retainers and Signing Bonuses twice. Each rank adds the effect again and costs 60% more than the one before. A box shows its ranks as pips (●●○) and the price of the next.
+- **A fifth tree, Your Desk** (17 nodes), for how a season plays rather than what is in it:
+  - *The desk:* +1 airtime in the first room, +1 card drawn per room, +1 airtime on the Finale Stage.
+  - *The roll:* The Money Shot (exactly 1 HP pays 10% more, five ranks) and Reaction Shots (gasps pay 10% more, three ranks).
+  - *The books:* more budget per viewer (three ranks), cheaper cards and sponsors (two ranks), a free reroll each shop visit, half-price cutting and stitching.
+  - *The deck:* three changes to the deck every season starts with, and a sponsor already signed.
+  - *The safety net:* a first target 20% lower, slower rival desks (three ranks), and A Stay of Execution: once a season (twice at rank 2), missing a target by less than 10% isn't a cancellation.
+- That makes 95 nodes in five trees and 109 purchases to make with royalties, 8,600 royalties in all. Old saves keep what they own, at rank 1.
+
+**Visuals**
+
+- **The Network screen.** The tabs are the heading now (the old title is gone, which is what makes room for five). A box is coloured by what it adds, with a legend underneath: upgrades, cards, sponsors, places, formats. It is filled once owned, lit when the next purchase can be afforded, and dark until revealed.
+- **Contestant monitors.** The multiplier is on the left and what it comes to is beside it in large figures, on one line. The small print under it says how to do better, and carries the gasp. Previews are short enough never to be cut off ("ON AN AD BREAK · CAN'T BE TARGETED").
+- **Cue cards.** The name is at the top in gold, the cost is pips in the coloured band, and the rest of the card is what it does.
+- **The ratings** are a table: who, how, how many, with the numbers in a column.
+- **The help line** in the control room is one quiet line along the top of the wall. It used to sit under the cards.
+- `tests/ui_shots.gd` now also captures both game screens mid-episode, the corridor, the shop, backstage and the handbook, which is how these were checked.
+
 ## Getting it to friends (October 1, 2026)
 
 The plan is a build on itch.io for friends to try. Before that:

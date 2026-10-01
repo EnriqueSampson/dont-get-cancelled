@@ -59,6 +59,8 @@ var _bar: ProgressBar
 var _fill := StyleBoxFlat.new()
 var _hp: Label
 var _outlook: Label
+## What they would bring in if the episode ended now, beside the multiplier.
+var _pays: Label
 var _next: Label
 var _status: Label
 var _preview: Label
@@ -113,7 +115,14 @@ func _init() -> void:
 	_flash = _label(health, 22, BroadcastTheme.DANGER, true)
 	_flash.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_flash.modulate.a = 0.0
-	_outlook = _label(box, 15, BroadcastTheme.GOLD, true)
+	var worth := HBoxContainer.new()
+	worth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(worth)
+	_outlook = _label(worth, 15, BroadcastTheme.GOLD, true)
+	_outlook.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pays = _label(worth, 18, BroadcastTheme.GOLD, true)
+	_pays.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_pays.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_next = _label(box, 12, BroadcastTheme.GOLD.darkened(0.25))
 	_status = _label(box, 12, BroadcastTheme.MAGENTA.lightened(0.3))
 	var spacer := Control.new()
@@ -163,22 +172,26 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		# A star has covered the camera: no health, no payout, no odds.
 		_hp.text = "HP ?  / %d" % contestant.max_hp
 		_outlook.text = "NO SIGNAL"
+		_pays.text = ""
 		_next.text = "camera covered until the next room"
 		_status.text = ""
 		modulate = Color(1, 1, 1, 1)
 		return
-	var pays := LiveBadge.short_count(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors))
+	# The multiplier on the left, what it comes to on the right; under them,
+	# in small print, how to do better.
+	_pays.text = LiveBadge.short_count(episode.payout(contestant))
+	_pays.tooltip_text = "What they bring in if the episode ended now."
 	if contestant.is_alive():
 		var multiplier := Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors)
-		_outlook.text = "x%s  %s\npays %s" % [number(multiplier), Content.close_call_label(multiplier), pays]
-		if contestant.gasp > 0.0:
-			_outlook.text += "  ·  GASP +%d%%" % roundi(contestant.gasp * 100.0)
+		_outlook.text = "x%s  %s" % [number(multiplier), Content.close_call_label(multiplier)]
 		# The ladder: how far down the next, better multiplier is.
 		var next_hp := Content.next_close_call_hp(contestant.hp, contestant.max_hp, sponsors)
 		_next.text = "next: x%s at %d HP" % [number(Content.close_call_multiplier(next_hp, contestant.max_hp, sponsors)), next_hp] if next_hp > 0 else "as close as it gets"
+		if contestant.gasp > 0.0:
+			_next.text += "  ·  gasp +%d%%" % roundi(contestant.gasp * 100.0)
 	else:
-		_outlook.text = "GOT AWAY\npays %s, no close call" % LiveBadge.short_count(episode.payout(contestant)) if contestant.escaped else "DIED ON AIR\nshock pays %s" % LiveBadge.short_count(episode.payout(contestant))
-		_next.text = ""
+		_outlook.text = "GOT AWAY" if contestant.escaped else "DIED ON AIR"
+		_next.text = "no close call for an escape" if contestant.escaped else "the shock of it, once"
 	var status := PackedStringArray()
 	if episode.cut_in_could_kill(contestant):
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
@@ -191,7 +204,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	if contestant.running:
 		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
 	if contestant.on_segment:
-		status.append("ON A SPONSOR SEGMENT")
+		status.append("AD BREAK")
 	if contestant.fainted:
 		status.append("OUT COLD")
 	if contestant.shielded:
@@ -265,7 +278,7 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		_set_preview("OUT COLD  ·  CAN'T BE REACHED", BroadcastTheme.MUTED)
 		return
 	if _contestant.on_segment:
-		_set_preview("AWAY ON A SPONSOR SEGMENT  ·  CAN'T BE TARGETED", BroadcastTheme.MUTED)
+		_set_preview("ON AN AD BREAK  ·  CAN'T BE TARGETED", BroadcastTheme.MUTED)
 		return
 	if no_signal:
 		_set_preview("NO SIGNAL  ·  YOU'D BE ROLLING BLIND", BroadcastTheme.MUTED)

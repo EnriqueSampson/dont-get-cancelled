@@ -49,8 +49,9 @@ func _run() -> void:
 	var profile := Profile.new()
 	profile.royalties = 135
 	profile.seasons_played = 2
-	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", Network.RESISTANCE_ROOT, "whisper"]:
+	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", Network.RESISTANCE_ROOT, "whisper"]:
 		profile.bought.append(node_id)
+	profile.ranks = {"budget1": 2, "moneyshot": 3}
 	for tab: String in Network.TREES:
 		var network := NetworkOverlay.new()
 		var viewport := _viewport(SIZE, network)
@@ -87,8 +88,75 @@ func _run() -> void:
 			board.add_child(stage)
 			stage.show_episode(episode)
 		await _save(viewport, "%s/rooms_%d.png" % [folder, sheet + 1])
+	# Both game screens, a few rooms into a seeded episode, and the pages
+	# that come up over them. These are drawn in the window itself.
+	ShowFlow.save_dir = ""
+	ShowFlow.test_seed = 7
+	for scene_path: String in ["res://scenes/ControlRoom.tscn", "res://scenes/Main.tscn"]:
+		var tag := scene_path.get_file().get_basename().to_lower()
+		var scene: PackedScene = load(scene_path)
+		var screen := scene.instantiate()
+		root.add_child(screen)
+		await process_frame
+		var flow: ShowFlow = screen.get("flow")
+		for node_id: String in Network.NODES:
+			if not flow.profile.bought.has(node_id):
+				flow.profile.bought.append(node_id)
+		flow.network.start_season.emit("standard")
+		flow.season.sponsors = ["splat", "ruler", "riot"]
+		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
+		await _shoot("%s/%s_casting.png" % [folder, tag])
+		flow.call("_start_episode")
+		var episode := flow.episode
+		episode.contestants[0].hp = 1
+		episode.contestants[0].spectacle = 14.0
+		episode.contestants[0].fame = 3
+		episode.contestants[0].defiance = 3
+		episode.contestants[1].hp = 6
+		episode.contestants[1].bleed = 1
+		episode.contestants[1].wet = true
+		episode.contestants[1].spectacle = 9.0
+		episode.contestants[2].hp = 0
+		episode.contestants[3].on_segment = true
+		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "bandage", "scapegoat"])
+		flow.call("_refresh")
+		await _shoot("%s/%s_episode.png" % [folder, tag])
+		flow.call("_on_card_pressed", 0)
+		await _shoot("%s/%s_card_chosen.png" % [folder, tag])
+		flow.call("_on_card_pressed", 0)
+		episode.encounters = {0: "straggler"}
+		flow.call("_on_next_pressed")
+		await _shoot("%s/%s_encounter.png" % [folder, tag])
+		flow.call("_on_encounter_chosen", 3)
+		for frame in range(80):
+			flow.set("_skip", true)
+			await process_frame
+		for contestant in episode.alive():
+			contestant.spectacle += 40.0
+		while not episode.is_last_room():
+			episode.next_room()
+		flow.call("_wrap_episode")
+		flow.season.budget = 180
+		flow.season.can_cut = true
+		flow.season.can_stitch = true
+		flow.overlay.call("_build_shop")
+		await _shoot("%s/%s_shop.png" % [folder, tag])
+		if not flow.season.backstage_event.is_empty():
+			flow.overlay.call("_show_backstage")
+			await _shoot("%s/%s_backstage.png" % [folder, tag])
+		flow.handbook.toggle()
+		await _shoot("%s/%s_handbook.png" % [folder, tag])
+		screen.free()
+		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))
 	quit()
+
+
+## Saves what the window is showing, after giving it time to settle.
+func _shoot(path: String) -> void:
+	for frame in range(20):
+		await process_frame
+	root.get_texture().get_image().save_png(path)
 
 
 func _viewport(extent: Vector2i, content: Control) -> SubViewport:

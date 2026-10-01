@@ -630,11 +630,11 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
-	help.text = "A / D  look around    S  your shelf\nright-click  put a card back\nH  handbook    Esc  menu    F3  frame rate"
-	help.add_theme_font_size_override("font_size", 12)
-	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
-	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# One quiet line along the top of the wall, clear of the desk.
+	help.text = "H  handbook      Esc  menu      A / D  look around      S  your shelf      right-click  put a card back"
+	help.add_theme_font_size_override("font_size", 11)
+	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.3))
+	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(help)
 	_fps = Label.new()

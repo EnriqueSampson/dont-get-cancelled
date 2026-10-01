@@ -12,7 +12,7 @@ godot --path . res://scenes/Main.tscn                          # play on the fla
 godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures (a test stopped by a script error counts as one)
 godot --headless --path . --script res://tests/ui_smoke.gd     # plays every kind of roll through both screens
 godot --headless --path . --script res://tests/ui_fuzz.gd -- 40 7 # random play through 40 seasons on both screens from seed 7; add "trace" to print every step. Fails if it stalls, and a watchdog ends it if one frame never finishes
-godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the Network tabs, a casting call and every room to PNGs (needs a renderer: no --headless; never touches the save)
+godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the menus, every tree, both game screens mid-episode, the shop and every room to PNGs (needs a renderer: no --headless; never touches the save). Look at these after changing anything on screen
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool
 godot --headless --path . --import                             # after adding a class_name script
@@ -40,7 +40,7 @@ After adding a `class_name` script while the editor is open, restart the editor 
   - `cast_generator.gd`: the 100-contestant cast (names, quirks, and perks from the ones the season can use);
   - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
   - `season.gd`: episodes, targets, casting, the rival desks, budget, shop and backstage events;
-  - `network.gd`: the four trees (`TREES`: the Network, the Backlot, the Talent Agency, the resistance), their nodes and the season formats. A node unlocks content by id, adds perks to every season, or opens a format;
+  - `network.gd`: the five trees (`TREES`: the Network, the Backlot, the Talent Agency, Your Desk, the resistance), their nodes and the season formats. A node unlocks content by id, adds perks to every season (once per rank, for a node with `"ranks"`), changes the starting deck, or opens a format;
   - `story.gd`: the story beats, endings and what colleagues and contestants say, all as data keyed to the profile's record;
   - `profile.gd`: what carries over between seasons (royalties, nodes owned, the back catalogue of reruns), saved to `user://profile.json`. A `Season` made without a profile has every card, sponsor and room; made with one, only what the tree has unlocked;
   - `system_voice.gd`: the System's lines.

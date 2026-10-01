@@ -18,6 +18,9 @@ var trust := 0
 ## All the trust ever earned, spent or not: what the story goes by.
 var trust_total := 0
 var bought: Array[String] = [Network.ROOT]
+## How many ranks are owned of the nodes that have more than one, by id. A
+## node that is owned and isn't here is at rank 1.
+var ranks := {}
 ## Story beats already shown, and endings reached ("loyal", "rebel").
 var seen: Array[String] = []
 var endings: Array[String] = []
@@ -112,6 +115,10 @@ static func load_from(save_path: String) -> Profile:
 	for node_id: String in data.get("bought", []):
 		if Network.NODES.has(node_id) and not profile.bought.has(node_id):
 			profile.bought.append(node_id)
+	var saved_ranks: Dictionary = data.get("ranks", {})
+	for node_id: String in saved_ranks:
+		if profile.bought.has(node_id):
+			profile.ranks[node_id] = clampi(int(saved_ranks[node_id]), 1, Network.max_rank(node_id))
 	for entry: Dictionary in data.get("catalogue", []):
 		profile.catalogue.append(entry)
 	profile.season_in_progress = data.get("season", {})
@@ -126,7 +133,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -154,20 +161,40 @@ func purse(node_id: String) -> int:
 	return trust if is_resistance(node_id) else royalties
 
 
+## How many ranks of a node are owned: 0 if it isn't owned at all.
+func rank(node_id: String) -> int:
+	return int(ranks.get(node_id, 1)) if owns(node_id) else 0
+
+
+## Whether every rank of a node is owned.
+func maxed(node_id: String) -> bool:
+	return rank(node_id) >= Network.max_rank(node_id)
+
+
+## What the next rank of a node costs.
+func cost(node_id: String) -> int:
+	return Network.rank_cost(node_id, rank(node_id))
+
+
+## Whether the node, or its next rank, can be bought now.
 func can_buy(node_id: String) -> bool:
 	if is_resistance(node_id) and not owns(Network.RESISTANCE_ROOT):
 		return false
-	return not owns(node_id) and revealed(node_id) and purse(node_id) >= int(Network.NODES[node_id]["cost"])
+	return not maxed(node_id) and revealed(node_id) and purse(node_id) >= cost(node_id)
 
 
+## Buys the node, or its next rank.
 func buy(node_id: String) -> bool:
 	if not can_buy(node_id):
 		return false
 	if is_resistance(node_id):
-		trust -= int(Network.NODES[node_id]["cost"])
+		trust -= cost(node_id)
 	else:
-		royalties -= int(Network.NODES[node_id]["cost"])
-	bought.append(node_id)
+		royalties -= cost(node_id)
+	if owns(node_id):
+		ranks[node_id] = rank(node_id) + 1
+	else:
+		bought.append(node_id)
 	save()
 	return true
 
@@ -186,12 +213,29 @@ func unlocks() -> Array[String]:
 ## "rerun_slots", "idle_hours", the Talent Agency's "newcomer_hp",
 ## "write_out_pay", "bribe_discount", "headhunters" and "recast",
 ## "royalty_bonus", and the resistance's "friendly_acts", "bonus_bandage",
-## "calm", "escape_pay", "order_mercy" and "cut_in_mercy".
+## "calm", "escape_pay", "order_mercy" and "cut_in_mercy", and the Desk's
+## "airtime_first", "airtime_last", "draw", "brink_pay", "gasp_pay",
+## "budget_rate", "shop_discount", "service_discount", "free_reroll",
+## "start_sponsor", "soft_launch", "rival_drag" and "stays". A node with
+## ranks counts once for each rank owned.
 func perk(perk_name: String) -> float:
 	var total := 0.0
 	for node_id in bought:
-		total += float(Network.NODES[node_id].get("perks", {}).get(perk_name, 0.0))
+		total += float(Network.NODES[node_id].get("perks", {}).get(perk_name, 0.0)) * rank(node_id)
 	return total
+
+
+## The deck every season starts with: the standard one, changed by the Desk
+## tree's deck nodes in the order they were bought.
+func starting_deck() -> Array[String]:
+	var deck: Array[String] = Content.STARTING_DECK.duplicate()
+	for node_id in bought:
+		var changes: Dictionary = Network.NODES[node_id].get("deck", {})
+		for card_id: String in changes.get("remove", []):
+			deck.erase(card_id)
+		for card_id: String in changes.get("add", []):
+			deck.append(card_id)
+	return deck
 
 
 ## The season formats on offer: the standard one, then any that were bought.

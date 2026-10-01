@@ -470,6 +470,9 @@ const BELOVED_GRIEF := 2
 ## With the resistance's decoy, another desk's cut-in passes over anyone at
 ## this HP or less.
 const CUT_IN_MERCY_HP := 3
+## A stay of execution (the Desk tree) forgives missing a target by less
+## than this share of it.
+const STAY_MARGIN := 0.1
 ## What the Backlot's sponsors are worth.
 const TABLOID_BONUS := 0.3
 const PHARMA_HEAL := 2

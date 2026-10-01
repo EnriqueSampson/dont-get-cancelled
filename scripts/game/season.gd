@@ -67,6 +67,24 @@ var can_recast := false
 var _recast_used := false
 ## The share an executive order adds to this episode's target.
 var order_target := 0.0
+## What the Desk tree has arranged: airtime in the first and last rooms,
+## cards drawn per room, what exactly 1 HP and a gasp pay on top, budget
+## earned on top, what the shop takes off cards and sponsors and off its
+## services, free rerolls per visit, the share taken off the first target
+## and off the other desks' viewers, and the stays of execution left this
+## season (a target missed by less than Content.STAY_MARGIN is forgiven).
+var airtime_first := 0
+var airtime_last := 0
+var draw_bonus := 0
+var brink_pay := 0.0
+var gasp_pay := 0.0
+var budget_rate := 0.0
+var shop_discount := 0.0
+var service_discount := 0.0
+var free_rerolls := 0
+var soft_launch := 0.0
+var rival_drag := 0.0
+var stays_left := 0
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
@@ -121,6 +139,19 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		bribe_discount = int(profile.perk("bribe_discount"))
 		headhunters = profile.perk("headhunters") > 0.0
 		can_recast = profile.perk("recast") > 0.0
+		airtime_first = int(profile.perk("airtime_first"))
+		airtime_last = int(profile.perk("airtime_last"))
+		draw_bonus = int(profile.perk("draw"))
+		brink_pay = profile.perk("brink_pay")
+		gasp_pay = profile.perk("gasp_pay")
+		budget_rate = profile.perk("budget_rate")
+		shop_discount = profile.perk("shop_discount")
+		service_discount = profile.perk("service_discount")
+		free_rerolls = int(profile.perk("free_reroll"))
+		soft_launch = profile.perk("soft_launch")
+		rival_drag = profile.perk("rival_drag")
+		stays_left = int(profile.perk("stays"))
+		deck = profile.starting_deck()
 	budget += int(rules.get("budget", 0))
 	# The cast is rolled once the season knows which perks it can have.
 	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS))
@@ -129,6 +160,10 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		contestant.defiance = int(rules.get("defiance", 0))
 		contestant.max_hp += newcomer_hp
 		contestant.hp = contestant.max_hp
+	# A standing deal: one sponsor signed before the first casting call.
+	if profile != null and profile.perk("start_sponsor") > 0.0:
+		var pool := pool_ids(Content.SPONSORS)
+		sponsors.append(pool[rng.randi_range(0, pool.size() - 1)])
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
@@ -151,7 +186,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
-		"backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
+		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -184,6 +219,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	if not Content.BACKSTAGE.has(season.backstage_event):
 		season.backstage_event = ""
 	season.shop_pending = bool(data.get("shop_pending", false))
+	season.stays_left = int(data.get("stays_left", season.stays_left))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	Content.restore_stitched(data.get("stitched", {}))
@@ -205,7 +241,8 @@ func episode_count() -> int:
 
 
 func target() -> int:
-	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus + order_target))
+	var relief := soft_launch if episode_index == 0 else 0.0
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus + order_target - relief))
 
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
@@ -333,7 +370,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay}
 	_recast_used = false
 	shop_pending = false
 	head_start = 0
@@ -346,16 +383,22 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 ## plus "passed", "budget_earned", "rank" (your place among the desks still
 ## running), "outranked" (you came last and were cancelled for it),
 ## "cancelled_desk" (the rival desk that came last instead, or 0) and
-## "broken" (someone died in a format that forbids it).
+## "broken" (someone died in a format that forbids it) and "stay" (the
+## target was missed by a little, and a stay of execution forgave it).
 func end_episode() -> Dictionary:
 	var results := episode.results()
 	var viewers: int = results["total"]
 	total_viewers += viewers
 	results["demand_met"] = episode.demand_met()
-	var earned := roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS) + episode.budget_bonus + (episode.demand_pays() if episode.demand_met() else 0)
+	var earned := roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS * (1.0 + budget_rate)) + episode.budget_bonus + (episode.demand_pays() if episode.demand_met() else 0)
 	budget += earned
 	results["target"] = target()
 	results["passed"] = viewers >= target()
+	results["stay"] = false
+	if not results["passed"] and stays_left > 0 and viewers >= target() * (1.0 - Content.STAY_MARGIN):
+		stays_left -= 1
+		results["passed"] = true
+		results["stay"] = true
 	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
 	for contestant in group:
@@ -423,7 +466,7 @@ func _advance_rivals(results: Dictionary) -> void:
 	for rival in rivals:
 		if not rival["alive"]:
 			continue
-		rival["total"] = int(rival["total"]) + roundi(target() * float(rival["skill"]) * rng.randf_range(0.8, 1.25))
+		rival["total"] = int(rival["total"]) + roundi(target() * float(rival["skill"]) * rng.randf_range(0.8, 1.25) * (1.0 - rival_drag))
 		for taken in range(rng.randi_range(1, 2)):
 			if not cast.is_empty():
 				cast.pop_back()
@@ -595,8 +638,27 @@ func shop_offers() -> Dictionary:
 	return {"cards": cards, "sponsor": sponsor}
 
 
+## What the shop charges for a card or a sponsor: the listed price, less
+## any trade discount.
+func card_price(card_id: String) -> int:
+	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount))
+
+
+func sponsor_price(sponsor_id: String) -> int:
+	return roundi(int(Content.SPONSORS[sponsor_id]["price"]) * (1.0 - shop_discount))
+
+
+## What the shop charges to cut a card, and to stitch two.
+func cut_price() -> int:
+	return roundi(Content.CUT_PRICE * (1.0 - service_discount))
+
+
+func stitch_price() -> int:
+	return roundi(Content.STITCH_PRICE * (1.0 - service_discount))
+
+
 func buy_card(card_id: String) -> bool:
-	var price := int(Content.CARDS[card_id]["price"])
+	var price := card_price(card_id)
 	if budget < price:
 		return false
 	budget -= price
@@ -605,7 +667,7 @@ func buy_card(card_id: String) -> bool:
 
 
 func buy_sponsor(sponsor_id: String) -> bool:
-	var price := int(Content.SPONSORS[sponsor_id]["price"])
+	var price := sponsor_price(sponsor_id)
 	if budget < price or sponsors.size() >= sponsor_slots or sponsors.has(sponsor_id):
 		return false
 	budget -= price
@@ -613,9 +675,10 @@ func buy_sponsor(sponsor_id: String) -> bool:
 	return true
 
 
-## What the next reroll costs: more each time in one visit to the shop.
+## What the next reroll costs: more each time in one visit to the shop,
+## after any free ones.
 func reroll_price() -> int:
-	return Content.REROLL_PRICE * (_rerolls + 1)
+	return Content.REROLL_PRICE * maxi(0, _rerolls - free_rerolls + 1)
 
 
 ## Pays for a fresh set of offers. Call shop_offers() again after it.
@@ -631,12 +694,12 @@ func reroll() -> bool:
 ## is destroyed and what it does is sewn into the one at `host_index`
 ## (Content.stitch). Returns whether it happened.
 func stitch(host_index: int, donor_index: int) -> bool:
-	if not can_stitch or budget < Content.STITCH_PRICE or host_index == donor_index or mini(host_index, donor_index) < 0 or maxi(host_index, donor_index) >= deck.size() or deck.size() <= Content.MIN_DECK:
+	if not can_stitch or budget < stitch_price() or host_index == donor_index or mini(host_index, donor_index) < 0 or maxi(host_index, donor_index) >= deck.size() or deck.size() <= Content.MIN_DECK:
 		return false
 	var made := Content.stitch(deck[host_index], deck[donor_index])
 	if made.is_empty():
 		return false
-	budget -= Content.STITCH_PRICE
+	budget -= stitch_price()
 	deck[host_index] = made
 	deck.remove_at(donor_index)
 	return true
@@ -644,8 +707,8 @@ func stitch(host_index: int, donor_index: int) -> bool:
 
 ## Pays to take one copy of a card out of the deck for good.
 func cut_card(card_id: String) -> bool:
-	if not can_cut or budget < Content.CUT_PRICE or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
+	if not can_cut or budget < cut_price() or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
 		return false
-	budget -= Content.CUT_PRICE
+	budget -= cut_price()
 	deck.erase(card_id)
 	return true

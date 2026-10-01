@@ -195,10 +195,12 @@ static func pages() -> Array[Dictionary]:
 				"Your best seasons stay in the back catalogue and earn royalties by the hour while you are away, for up to %d hours. A rerun is remembered for its viewers and for every contestant it left at exactly 1 HP." % roundi(Network.IDLE_HOURS),
 			]},
 			{"heading": "THE TREES", "lines": [
-				"Royalties buy nodes on three trees, a tab each. You can see one step ahead of what you own.",
+				"Royalties buy nodes on four trees, a tab each. You can see one step ahead of what you own. A box's colour says what it adds: an upgrade, cards, sponsors, places, or a format.",
 				"The Network.  The business: reruns, budget, the shop, ad slots, and the first cards, sponsors and rooms.",
 				"The Backlot.  What the show hasn't used yet: more cards, rooms, corridors, backstage events, sponsors and formats.",
 				"The Talent Agency.  Who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers, cheaper contracts.",
+				"Your Desk.  How you play: airtime, what exactly 1 HP and a gasp pay, the shop's prices, the deck you start with, and a stay of execution when you fall just short.",
+				"Ranks.  A box with pips (●●○) can be bought once for each pip. Every rank adds its effect again and costs %d%% more than the last." % roundi((Network.RANK_GROWTH - 1.0) * 100.0),
 			]},
 			{"heading": "TODAY'S BROADCAST", "lines": [
 				"One season a day is the same for every showrunner, with everything unlocked. The first one you finish each day pays %d royalties on top, and more for every day in a row." % Network.DAILY_BONUS,
