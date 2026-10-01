@@ -15,6 +15,8 @@ const TICK_SLOW := 0.2
 const NUMBER_SIZE := 56
 const COMPACT_NUMBER_SIZE := 42
 const NOTICE_SECONDS := 8.0
+## In the compact layout, the width the stage's corner marks take up.
+const CORNER_MARGIN := 170
 
 ## The wide shot of the room and the contestants in it.
 var stage: StageView
@@ -33,6 +35,7 @@ var _compact := false
 ## Seconds a notice has left on the caption line, and what to put back.
 var _notice_left := 0.0
 var _caption_under_notice := ""
+var _color_under_notice := BroadcastTheme.MUTED
 var _number_size := NUMBER_SIZE
 
 
@@ -81,7 +84,14 @@ func _init(compact := false) -> void:
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_theme_constant_override("separation", 0)
 		stack.add_child(words)
-		_caption = _side_label(words, HORIZONTAL_ALIGNMENT_CENTER)
+		# The caption keeps clear of the stage's own corner marks: LIVE on
+		# the left, the unrest meter on the right.
+		var clear := MarginContainer.new()
+		clear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clear.add_theme_constant_override("margin_left", CORNER_MARGIN)
+		clear.add_theme_constant_override("margin_right", CORNER_MARGIN)
+		words.add_child(clear)
+		_caption = _side_label(clear, HORIZONTAL_ALIGNMENT_CENTER)
 		# Tall enough for the largest number, so nothing below it moves.
 		_number.custom_minimum_size = Vector2(0, 62)
 		words.add_child(_number)
@@ -103,14 +113,22 @@ func _init(compact := false) -> void:
 
 
 ## Names the episode's rooms along the top and lights the one on air. Each
-## name's tooltip is its rule.
+## name's tooltip is its rule. A room another desk will cut in on is marked.
 func set_rooms(episode: Episode) -> void:
 	for index in range(_room_labels.size()):
 		var label := _room_labels[index]
 		var data := episode.room_data(index)
-		label.text = str(data["name"])
-		label.tooltip_text = str(data["text"])
-		label.add_theme_color_override("font_color", BroadcastTheme.GOLD if index == episode.room else (BroadcastTheme.MUTED.darkened(0.3) if index < episode.room else BroadcastTheme.MUTED))
+		var cut := index == episode.cut_in_room()
+		label.text = "%s ⚠" % data["name"] if cut else str(data["name"])
+		label.tooltip_text = "%s\n%s" % [data["text"], cut_in_text(episode)] if cut else str(data["text"])
+		var color := BroadcastTheme.GOLD if index == episode.room else (BroadcastTheme.MUTED.darkened(0.3) if index < episode.room else BroadcastTheme.MUTED)
+		label.add_theme_color_override("font_color", BroadcastTheme.DANGER.lightened(0.25) if cut else color)
+
+
+## What the coming cut-in is, in a line: who, and how hard.
+static func cut_in_text(episode: Episode) -> String:
+	var span := episode.cut_in_range()
+	return "⚠ DESK %02d CUTS IN THERE: %d-%d TO SOMEONE AT RANDOM" % [int(episode.cut_in["desk"]), span.x, span.y]
 
 
 ## Nothing is rolling: show the room on air and its rule, and what's waiting
@@ -127,7 +145,9 @@ func idle(episode: Episode) -> void:
 	else:
 		var next := episode.room_data(episode.room + 1)
 		_caption.text = "UP NEXT: %s  ·  %s" % [next["name"], next["text"]]
-	_caption.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+		if episode.cut_in_room() == episode.room + 1:
+			_caption.text += "\n" + cut_in_text(episode)
+	_caption.add_theme_color_override("font_color", _idle_color(episode))
 
 
 ## Puts `text` on the caption line for a few seconds: what a contestant
@@ -135,6 +155,7 @@ func idle(episode: Episode) -> void:
 func notice(text: String) -> void:
 	if _notice_left <= 0.0:
 		_caption_under_notice = _caption.text
+		_color_under_notice = _caption.get_theme_color("font_color")
 	_notice_left = NOTICE_SECONDS
 	_caption.text = text
 	_caption.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25))
@@ -191,7 +212,7 @@ func _process(delta: float) -> void:
 		_notice_left -= delta
 		if _notice_left <= 0.0 and not _spinning:
 			_caption.text = _caption_under_notice
-			_caption.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+			_caption.add_theme_color_override("font_color", _color_under_notice)
 	if not _spinning or _values.is_empty():
 		return
 	_elapsed += delta
@@ -203,6 +224,12 @@ func _process(delta: float) -> void:
 	var value := _values[_rng.randi_range(0, _values.size() - 1)]
 	_number.text = "-%d" % value if value > 0 else "—"
 	ticked.emit()
+
+
+## The caption's colour while nothing is rolling: a warning if another desk
+## cuts in on the next room.
+func _idle_color(episode: Episode) -> Color:
+	return BroadcastTheme.DANGER.lightened(0.4) if episode.cut_in_room() == episode.room + 1 else BroadcastTheme.MUTED
 
 
 ## Font size for words (a room's name, MISS) rather than a number.

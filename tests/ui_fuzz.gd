@@ -180,6 +180,8 @@ func _in_episode() -> void:
 			_note("escape")
 	if not episode.order.is_empty():
 		_note("order %s" % episode.order)
+	if not episode.cut_in.is_empty() and episode.cut_in_room() < 0:
+		_note("cut-in landed")
 	# Now and then the whole group turns on the show, so that mutinies,
 	# sit-ins and escapes come up far more often than they would in play.
 	if _rng.randf() < 0.02:

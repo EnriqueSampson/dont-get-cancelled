@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "sitin", "run", "escaped", "unrest",
-## "mutiny".
+## "mutiny", "cutin".
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -38,6 +38,13 @@ var _hurt := {}
 ## The audience's favourite this episode, or null: worth more to hurt, and
 ## costly to kill.
 var favourite: Contestant
+## Another desk's cut-in this episode, as {desk, room, card}: on the way into
+## that room its showrunner plays that card on one of your contestants. {}
+## for none.
+var cut_in := {}
+## Who the cut-in is about to land on, from entering its room until
+## resolve_cut_in().
+var _cut_in_target: Contestant
 ## Encounter ids (Content.ENCOUNTERS), keyed by the room the group is leaving.
 var encounters := {}
 ## Fresh contestants an encounter can bring in.
@@ -81,8 +88,9 @@ var _rng: RandomNumberGenerator
 ## act against your hand, airtime or cameras), "escape_pay" (what an
 ## escaped contestant's spectacle is multiplied by) and "favourite"
 ## (whether the audience picks one), and "demand" with "demand_sponsor"
-## (what a sponsor wants this episode, and which one), and "head_start"
-## (viewers already watching when it opens).
+## (what a sponsor wants this episode, and which one), "head_start"
+## (viewers already watching when it opens) and "cut_in" (another desk's
+## hazard: {desk, room, card}).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -97,6 +105,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_friendly_acts = bool(setup.get("friendly_acts", false))
 	_escape_pay = float(setup.get("escape_pay", 1.0))
 	head_start = int(setup.get("head_start", 0))
+	cut_in = setup.get("cut_in", {})
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -228,14 +237,23 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
 		if target.is_alive():
 			events.append_array(_afflict(target, data))
-		if risks[index] > 0.0 and target.is_alive() and gasp_rate() > 0.0:
-			target.gasp += risks[index] * gasp_rate()
-			var percent := roundi(risks[index] * 100.0)
-			events.append({"kind": "gasp", "who": target, "amount": percent, "text": "%s survived a %d%% chance of dying" % [target.display_name, percent]})
-			if sponsors.has("cola"):
-				airtime += 1
-				airtime_notes.append("+1 Cliffhanger Cola")
-				events.append({"kind": "bonus", "who": null, "amount": 1, "text": "Cliffhanger Cola: +1 airtime"})
+		events.append_array(_gasp(target, risks[index]))
+	return events
+
+
+## What surviving a hit that had `risk` (0 to 1) of killing them earns
+## `target`: the gasp, and anything a sponsor adds to it.
+func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if risk <= 0.0 or not target.is_alive() or gasp_rate() <= 0.0:
+		return events
+	target.gasp += risk * gasp_rate()
+	var percent := roundi(risk * 100.0)
+	events.append({"kind": "gasp", "who": target, "amount": percent, "text": "%s survived a %d%% chance of dying" % [target.display_name, percent]})
+	if sponsors.has("cola"):
+		airtime += 1
+		airtime_notes.append("+1 Cliffhanger Cola")
+		events.append({"kind": "bonus", "who": null, "amount": 1, "text": "Cliffhanger Cola: +1 airtime"})
 	return events
 
 
@@ -321,9 +339,11 @@ func is_terrified(target: Contestant) -> bool:
 
 
 ## Moves everyone to the next room: two fresh cards, bleeding and the room's
-## rule take effect, and stars may act against the showrunner. Returns what
-## happened.
-func next_room() -> Array[Dictionary]:
+## rule take effect, contestants may act against the showrunner, and another
+## desk may cut in. Returns what happened. With `hold_cut_in`, a cut-in is
+## left waiting (cut_in_pending()) for the screen to play out with
+## resolve_cut_in().
+func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if is_last_room():
 		return events
@@ -341,6 +361,83 @@ func next_room() -> Array[Dictionary]:
 	events.append_array(_enter_room())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
+	if not cut_in.is_empty() and int(cut_in["room"]) == room and not standing().is_empty():
+		var targets := standing()
+		_cut_in_target = targets[_rng.randi_range(0, targets.size() - 1)]
+		if not hold_cut_in:
+			events.append_array(resolve_cut_in())
+	return events
+
+
+# --- Another desk cuts in --------------------------------------------------------
+
+## The room another desk will cut in on, if it is still ahead; else -1.
+func cut_in_room() -> int:
+	return int(cut_in["room"]) if not cut_in.is_empty() and int(cut_in["room"]) > room else -1
+
+
+## The most the coming cut-in could do to `contestant` as they stand,
+## counting what its room does on the way in; 0 with no cut-in ahead.
+func cut_in_worst(contestant: Contestant) -> int:
+	if cut_in_room() < 0:
+		return 0
+	var data: Dictionary = Content.card(str(cut_in["card"]))
+	var rule := room_data(cut_in_room())
+	var worst := 0
+	for rolled in _rolls(data, contestant, cut_in_room()):
+		worst = maxi(worst, _modified(rolled, contestant, data))
+	return worst + contestant.bleed + int(rule.get("enter_chill", 0)) + int(rule.get("enter_damage", 0))
+
+
+## What the coming cut-in's card rolls before anything is added to it
+## (x = least, y = most), in its room.
+func cut_in_range() -> Vector2i:
+	if cut_in_room() < 0:
+		return Vector2i.ZERO
+	var data: Dictionary = Content.card(str(cut_in["card"]))
+	return Vector2i(int(data["min"]), int(data["max"]) + int(room_data(cut_in_room()).get("single_max", 0)))
+
+
+## The living contestants the coming cut-in could kill, by name.
+func cut_in_risk() -> PackedStringArray:
+	var names := PackedStringArray()
+	for contestant in alive():
+		if cut_in_worst(contestant) >= contestant.hp:
+			names.append(contestant.display_name)
+	return names
+
+
+## Whether a cut-in has picked its target and is waiting to land.
+func cut_in_pending() -> bool:
+	return _cut_in_target != null
+
+
+## The waiting cut-in, for the screen: {desk, card, target, values (what it
+## could deal), risk (its chance of killing them)}.
+func cut_in_preview() -> Dictionary:
+	var card_id := str(cut_in["card"])
+	var values: Array[int] = []
+	for outcome in hit_outcomes(card_id, _cut_in_target):
+		if not values.has(int(outcome["damage"])):
+			values.append(int(outcome["damage"]))
+	return {"desk": int(cut_in["desk"]), "card": card_id, "target": _cut_in_target, "values": values, "risk": kill_chance(card_id, _cut_in_target)}
+
+
+## Lands the waiting cut-in: a roll you didn't choose. It pays you like any
+## other hit, gasp included. Returns what happened.
+func resolve_cut_in() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if _cut_in_target == null:
+		return events
+	var target := _cut_in_target
+	_cut_in_target = null
+	var card_id := str(cut_in["card"])
+	var data: Dictionary = Content.card(card_id)
+	var risk := kill_chance(card_id, target)
+	events.append({"kind": "cutin", "who": target, "amount": int(cut_in["desk"]), "text": "Desk %02d cuts in: %s on %s" % [int(cut_in["desk"]), data["name"], target.display_name]})
+	var rolls := _rolls(data, target)
+	events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
+	events.append_array(_gasp(target, risk))
 	return events
 
 
@@ -502,9 +599,10 @@ func _shift_airtime(amount: int, why: String) -> void:
 	airtime_notes.append("%s%d %s" % ["+" if amount > 0 else "", amount, why])
 
 
-## The raw numbers `data` can roll against `target`, each equally likely.
-## Empty for cards that don't hurt; a 0 is a miss.
-func _rolls(data: Dictionary, target: Contestant) -> Array[int]:
+## The raw numbers `data` can roll against `target`, each equally likely,
+## in the current room or in `room_index`. Empty for cards that don't hurt;
+## a 0 is a miss.
+func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int]:
 	var rolls: Array[int] = []
 	if data.has("half"):
 		rolls.append(floori(target.hp / 2.0))
@@ -515,7 +613,7 @@ func _rolls(data: Dictionary, target: Contestant) -> Array[int]:
 		var low := int(data["min"])
 		var high := int(data["max"])
 		if str(data["target"]) == "one":
-			high += int(room_data().get("single_max", 0))
+			high += int(room_data(room_index).get("single_max", 0))
 		if low != high and (data.has("extremes") or is_terrified(target)):
 			rolls.append(low)
 			rolls.append(high)

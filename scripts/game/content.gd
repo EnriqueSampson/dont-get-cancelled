@@ -72,6 +72,11 @@ const CASTING_EXTRA := 2
 ## Other showrunners' desks. After each episode the desk with the fewest
 ## viewers this season is cancelled, and that can be yours.
 const RIVAL_DESKS := 5
+## From the third episode another desk cuts into your feed once an episode:
+## as the group walks into one of the later rooms, its showrunner plays a
+## hazard on one of your contestants, picked at random. This is the card
+## they play in each episode (counted from 0), "" for none.
+const CUT_IN_CARDS: Array[String] = ["", "", "pit", "blade", "mimic"]
 ## Shop services: cutting a card from the deck, rerolling the offers (the
 ## price rises with each reroll in one visit), and settling a star's
 ## defiance. The deck can't be cut below MIN_DECK cards.

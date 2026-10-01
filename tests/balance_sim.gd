@@ -164,11 +164,17 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 
 
 ## Damage `contestant` can't avoid in the rooms still ahead: their bleeding
-## and anything a room does on the way in. The bots plan to land 1 HP above it.
+## and anything a room does on the way in. The bots plan to land 1 HP above
+## it. While another desk's cut-in is still to come, they also keep everyone
+## above the most it could do: it lands on someone at random.
 func _doom(episode: Episode, contestant: Contestant) -> int:
 	var doom := 0
 	for index in range(episode.room + 1, episode.room_count()):
 		doom += contestant.bleed + int(episode.room_data(index).get("enter_damage", 0))
+	if episode.cut_in_room() >= 0:
+		# cut_in_worst() counts that room's bleeding and entry damage, as the
+		# loop above already has.
+		doom += episode.cut_in_worst(contestant) - contestant.bleed - int(episode.room_data(episode.cut_in_room()).get("enter_damage", 0))
 	return doom
 
 

@@ -124,7 +124,7 @@ Moved ahead of the control room after the first playtest: the loop needed variet
 - **Retuned:** the later targets are steeper (130,000, 220,000 and 340,000) now that fame compounds, and the gasp pays +3% per 1% of kill chance, up from +2%.
 - **Sim, 200 seasons:** cautious renewed in 76, gambler in 52, butcher in 1. The gambler out-earns the cautious bot in episodes 1 and 2 and falls behind from episode 3, because every death now also throws away a contestant's fame.
 
-Not built from the list below: more ways to answer a star (the finale showdown), and a rival showrunner playing hazards on your group. Events between episodes came later (see Backstage below).
+Not built from the list below: more ways to answer a star (the finale showdown). Events between episodes and a rival showrunner playing hazards on your group came later (see Backstage and Cut-ins below).
 
 **Added later (October 1, 2026):**
 
@@ -133,8 +133,9 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 - **The audience's favourite.** Each episode one contestant is the favourite: their hits count 30% more, and if they die the episode loses 25% of its viewers. The targets went up a little with it (75,000, 140,000, 240,000 and 380,000 from episode 2).
 
 - **Backstage.** Before the casting calls for episodes 2 and 4, something comes up behind the scenes and you pick how to handle it: an agent wanting a raise for your best-known contestant, a leak to the press, the crew's list of demands, a box from the prop department. The choices trade budget, healing, defiance, trust, a card for the deck, viewers already watching when the next episode opens, and the next target itself. Four events are in the starting pool and four more (fan mail, lunch with an executive, a call home, the medic's report) come from a new Network node, The Water Cooler. An event comes up once a season at most. Episodes 3 and 5 already bring an executive order, so every gap between episodes now has news.
+- **Cut-ins: a roll you didn't choose.** From episode 3, one of the other desks cuts into your feed once an episode. As your group walks into one room, that showrunner plays a hazard on one of your contestants, picked at random: Pit of Mild Regret in episode 3, Swinging Blade in 4, Snapping Mimic in 5. It pays you like any hit, gasp included, and it can kill. You can see it coming: the room is marked ⚠ on the programme monitor from the start of the episode, the "up next" line gives the damage range, and anyone it could kill says so on their own monitor. When it lands, the reel spins as it does for your own cards. A shield or a sit-in can stop it.
 - **A shop fix.** Switching between cutting and stitching, or cutting a card, used to draw new offers for free. The offers now stay until you pay for new ones.
-- **Sim, 200 seasons, with backstage:** everything unlocked, cautious renewed in 69, gambler in 48, butcher in 0; a new showrunner, 117, 78 and 0. The cautious bot always takes the quiet option backstage and the gambler the first it can pay for.
+- **Sim, 200 seasons, with backstage and cut-ins:** everything unlocked, cautious renewed in 89, gambler in 58, butcher in 0; a new showrunner, 100, 92 and 0. The cautious bot always takes the quiet option backstage and the gambler the first it can pay for. Both keep everyone above the most a coming cut-in could do. Before cut-ins the numbers were 69 and 48, and 117 and 78: a cut-in is free spectacle for a group that is ready for it.
 
 **Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
 

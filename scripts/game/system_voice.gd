@@ -45,6 +45,11 @@ const LINES := {
 	"escaped": [
 		"%s got out. Security is embarrassed. So am I.",
 	],
+	"cutin": [
+		"Desk %s is borrowing your feed. I allowed it. Competition is healthy.",
+		"That's Desk %s, playing with your contestants. Don't look at me. Their numbers are good.",
+		"Desk %s has cut in. Whatever happens next, the clip is yours.",
+	],
 	"faint": [
 		"%s is out cold. Leave them. Unconscious people test badly.",
 		"%s has fainted. Rude. We'll pick this up in the next room.",

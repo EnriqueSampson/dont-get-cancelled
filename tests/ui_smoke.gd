@@ -103,6 +103,11 @@ func _run(path: String) -> void:
 		contestant.defiance = 0
 	episode.encounters = {0: "rivals", 1: "straggler", 2: "door"}
 	episode.contestants[1].hp = 0
+	# Another desk cuts in on the last room.
+	episode.cut_in = {"desk": 5, "room": Content.ROOMS_PER_EPISODE - 1, "card": "pit"}
+	_flow.call("_refresh")
+	var room_labels: Array = _flow.programme.get("_room_labels")
+	_check(str(room_labels[Content.ROOMS_PER_EPISODE - 1].text).ends_with("⚠"), "the room another desk will cut in on is marked")
 	for step in range(Content.ROOMS_PER_EPISODE - 1):
 		_flow.call("_on_next_pressed")
 		_check(_flow.encounter.visible and episode.room == step, "the corridor stops the group at an encounter")
@@ -114,6 +119,14 @@ func _run(path: String) -> void:
 			_flow.set("_skip", true)
 			await process_frame
 	_check(episode.is_last_room() and episode.fallen.size() == 1, "answering each encounter walks the gauntlet")
+	_check(episode.cut_in_pending() and _flow.get("_busy"), "another desk's cut-in holds the screen on the way in")
+	for frame in range(SETTLE_FRAMES):
+		if not _flow.get("_busy"):
+			break
+		_flow.set("_skip", true)
+		await process_frame
+	var caption: Label = _flow.programme.get("_caption")
+	_check(not episode.cut_in_pending() and not _flow.get("_busy") and caption.text.contains("CUTS IN"), "and plays out as a roll of its own")
 	episode.contestants[2].hidden = true
 	episode.contestants[3].refusing = true
 	episode.contestants[4].defiance = 5

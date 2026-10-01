@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -950,6 +950,47 @@ func _test_backstage() -> void:
 	for attempt in range(40):
 		seen[alone.call("_roll_backstage")] = true
 	_check(seen.size() == 3 and seen.has("leak") and seen.has("crew") and seen.has("props"), "with nobody left, only events about nobody come up, from the starting pool")
+	_finished = true
+
+
+func _test_cut_in() -> void:
+	var season := Season.new(95)
+	season.begin_episode()
+	_check(season.episode.cut_in.is_empty() and season.episode.cut_in_room() == -1, "nobody cuts in during the first two episodes")
+	season.episode_index = 2
+	var later := season.begin_episode()
+	var desks := season.rivals.map(func(rival: Dictionary) -> int: return int(rival["desk"]))
+	_check(desks.has(int(later.cut_in["desk"])) and int(later.cut_in["room"]) >= 1 and int(later.cut_in["room"]) < Content.ROOMS_PER_EPISODE and str(later.cut_in["card"]) == Content.CUT_IN_CARDS[2], "from the third episode a rival desk cuts in on a later room")
+	for rival in season.rivals:
+		rival["alive"] = false
+	_check(season.begin_episode().cut_in.is_empty(), "unless there is no other desk left")
+	var sturdy := _contestant("plain", 20)
+	var frail := _contestant("fragile", 3)
+	var episode := _episode([sturdy, frail], ["laser"], [], ["green", "blades"], 9, {"cut_in": {"desk": 5, "room": 1, "card": "blade"}})
+	_check(episode.cut_in_room() == 1 and episode.cut_in_range() == Vector2i(3, 9) and episode.cut_in_worst(sturdy) == 9 and episode.cut_in_worst(frail) == 10, "the cut-in can be seen coming: its room, its range there and the most it could do")
+	_check(episode.cut_in_risk() == PackedStringArray(["fragile"]), "and who it could kill")
+	var events := episode.next_room(true)
+	_check(episode.cut_in_pending() and sturdy.hp == 20 and frail.hp == 3 and not events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "cutin"), "the screen can hold the cut-in to play it out")
+	var preview := episode.cut_in_preview()
+	var target: Contestant = preview["target"]
+	_check(int(preview["desk"]) == 5 and [sturdy, frail].has(target) and (preview["values"] as Array).size() == 7 and is_equal_approx(float(preview["risk"]), 1.0 if target == frail else 0.0), "with who it will land on, what it could deal and the odds")
+	var landed := episode.resolve_cut_in()
+	_check(str(landed[0]["kind"]) == "cutin" and int(landed[0]["amount"]) == 5 and target.hp < target.max_hp and target.spectacle > 0.0 and not episode.cut_in_pending() and episode.cut_in_room() == -1, "it lands as a hit that pays you, once")
+	_check(episode.resolve_cut_in().is_empty(), "and can't land twice")
+	var lucky_escape := 0
+	for seed_value in range(1, 40):
+		var brave := _contestant("plain", 4)
+		var risky := _episode([brave], [], [], [], seed_value, {"cut_in": {"desk": 1, "room": 1, "card": "pit"}})
+		var happened := risky.next_room()
+		if brave.is_alive() and brave.gasp > 0.0:
+			lucky_escape += 1
+			_check(happened.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "gasp") and is_equal_approx(brave.gasp, Content.GASP_PER_KILL_CHANCE / 3.0), "surviving a cut-in that could have killed pays a gasp")
+			break
+	_check(lucky_escape == 1, "a cut-in resolves by itself when nobody holds it")
+	var gone := _contestant("plain", 20)
+	var empty := _episode([gone], [], [], [], 9, {"cut_in": {"desk": 1, "room": 1, "card": "pit"}})
+	gone.hp = 0
+	_check(empty.next_room().size() == 1 and not empty.cut_in_pending(), "with nobody standing, the cut-in has nobody to land on")
 	_finished = true
 
 

@@ -27,6 +27,8 @@ const RISK_SECONDS := 0.9
 const HUSH_SECONDS := 0.45
 const STAGGER_SECONDS := 0.14
 const GASP_SECONDS := 0.45
+## How long another desk's cut-in is announced before its reel spins.
+const CUT_IN_SECONDS := 1.1
 
 ## What carries over between seasons: royalties, the Network, the reruns.
 var profile: Profile
@@ -236,7 +238,7 @@ func _on_encounter_chosen(option: int) -> void:
 
 
 func _enter_next_room() -> void:
-	var events := episode.next_room()
+	var events := episode.next_room(true)
 	programme.idle(episode)
 	programme.stage.enter_room(episode)
 	_style = "slash"
@@ -253,6 +255,44 @@ func _enter_next_room() -> void:
 		system.hijack(taken, "CH 13")
 		programme.stage.stare(3.0)
 		hijacked.emit()
+	if episode.cut_in_pending():
+		_cut_in()
+
+
+## Another desk plays a hazard on one of your contestants: the reel spins
+## on a roll you didn't choose.
+func _cut_in() -> void:
+	var preview := episode.cut_in_preview()
+	var target: Contestant = preview["target"]
+	var data: Dictionary = Content.card(str(preview["card"]))
+	var desk := "%02d" % int(preview["desk"])
+	var risk := float(preview["risk"])
+	var values: Array[int] = []
+	values.assign(preview["values"])
+	var slots: Array[int] = [episode.contestants.find(target)]
+	_busy = true
+	_skip = false
+	_style = StageView.style_of(str(preview["card"]))
+	_refresh_desk()
+	system.say(SystemVoice.line("cutin", [desk], _rng))
+	programme.stage.shout("DESK %s CUTS IN" % desk)
+	sound.play("gasp")
+	await _wait(CUT_IN_SECONDS)
+	var seconds := SPIN_SECONDS + (RISK_SECONDS if risk > 0.0 else 0.0)
+	programme.spin("DESK %s  ▶  %s  ▶  %s" % [desk, str(data["name"]).to_upper(), target.display_name.to_upper()], values, risk, seconds)
+	programme.stage.brace(slots)
+	if risk > 0.0:
+		sound.start_roll()
+	await _wait(seconds)
+	sound.stop_roll()
+	if risk > 0.0:
+		programme.hush()
+		await _wait(HUSH_SECONDS)
+	slots.clear()
+	programme.stage.brace(slots)
+	await _land(episode.resolve_cut_in(), "DESK %s" % desk)
+	_busy = false
+	_refresh()
 
 
 func _wrap_episode() -> void:
@@ -527,6 +567,8 @@ func _show_event(event: Dictionary) -> void:
 			sound.play("miss")
 			_notices.append(str(event["text"]))
 			_offer_line(4, "escaped", [who.display_name])
+		"cutin":
+			_notices.append(str(event["text"]))
 		"unrest":
 			_notices.append(str(event["text"]))
 			_offer_line(1, "unrest")

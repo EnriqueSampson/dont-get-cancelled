@@ -253,7 +253,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in()}
 	head_start = 0
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	return episode
@@ -351,6 +351,19 @@ func _advance_rivals(results: Dictionary) -> void:
 	else:
 		last["alive"] = false
 		results["cancelled_desk"] = int(last["desk"])
+
+
+## From the third episode, one of the desks still running cuts in on a room
+## after the first: {desk, room, card}, or {} if nobody does.
+func _roll_cut_in() -> Dictionary:
+	var card_id := Content.CUT_IN_CARDS[mini(episode_index, Content.CUT_IN_CARDS.size() - 1)]
+	var desks: Array[int] = []
+	for rival in rivals:
+		if rival["alive"]:
+			desks.append(int(rival["desk"]))
+	if card_id.is_empty() or desks.is_empty():
+		return {}
+	return {"desk": desks[rng.randi_range(0, desks.size() - 1)], "room": rng.randi_range(1, Content.ROOMS_PER_EPISODE - 1), "card": card_id}
 
 
 func _roll_order() -> String:

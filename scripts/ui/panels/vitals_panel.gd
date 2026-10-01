@@ -185,6 +185,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		_outlook.text = "GOT AWAY\npays %s, no close call" % LiveBadge.short_count(episode.payout(contestant)) if contestant.escaped else "DIED ON AIR\nshock pays %s" % LiveBadge.short_count(episode.payout(contestant))
 		_next.text = ""
 	var status := PackedStringArray()
+	if episode.cut_in_room() >= 0 and episode.cut_in_worst(contestant) >= contestant.hp:
+		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
 	if contestant.protected:
 		status.append("MUST SURVIVE")
 	if contestant == episode.favourite:
