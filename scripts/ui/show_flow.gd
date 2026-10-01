@@ -87,6 +87,7 @@ func start() -> void:
 	overlay.season_over.connect(func() -> void: _open_network(_season_report))
 	encounter.chosen.connect(_on_encounter_chosen)
 	network.start_season.connect(_new_season)
+	network.start_daily.connect(_new_daily)
 	network.resume_season.connect(_resume_season)
 	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
@@ -129,6 +130,19 @@ func _new_season(format_id: String) -> void:
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	overlay.show_casting(season)
+
+
+## Today's broadcast: the season everyone gets today.
+func _new_daily() -> void:
+	network.visible = false
+	season = Season.daily_season(today())
+	system.say("Today's broadcast. Same contestants for every showrunner in the building. Try to be the one they talk about.")
+	overlay.show_casting(season)
+
+
+## Today's date, as the daily season knows it ("2026-10-01").
+static func today() -> String:
+	return Time.get_date_string_from_system()
 
 
 ## Picks up the season that was left between episodes, at its casting call.

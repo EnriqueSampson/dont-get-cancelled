@@ -34,6 +34,9 @@ var everything := true
 ## The season's format (Network.FORMATS) and what it and the Network's perks
 ## change about a season.
 var format := "standard"
+## The date ("2026-10-01") if this is that day's broadcast (daily_season()),
+## else "".
+var daily := ""
 var sponsor_slots := Content.SPONSOR_SLOTS
 var casting_extra := Content.CASTING_EXTRA
 var opening_hand := Content.OPENING_HAND
@@ -98,13 +101,22 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
 
+## The broadcast for `date` ("2026-10-01"): a standard season that is the
+## same for everyone that day. The whole pool is in play and nobody's
+## Network perks are, and the cast, rooms and shop come from the date.
+static func daily_season(date: String) -> Season:
+	var season := Season.new(maxi(1, absi(("dont get cancelled %s" % date).hash())))
+	season.daily = date
+	return season
+
+
 ## The season between episodes, for the save file: everything that isn't
 ## worked out again from the profile. Take it before begin_episode().
 func to_dict() -> Dictionary:
 	var people := func(list: Array[Contestant]) -> Array:
 		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
 	return {
-		"format": format, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
+		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
 		"backstage_seen": backstage_seen, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
@@ -125,7 +137,9 @@ func _stitched_in_deck() -> Dictionary:
 
 ## A season picked up from to_dict(), on `profile`'s Network.
 static func from_dict(data: Dictionary, profile: Profile) -> Season:
-	var season := Season.new(1, profile, str(data["format"]))
+	var date := str(data.get("daily", ""))
+	var season := Season.new(1, profile if date.is_empty() else null, str(data["format"]))
+	season.daily = date
 	season.episode_index = int(data["episode_index"])
 	season.budget = int(data["budget"])
 	season.total_viewers = int(data["total_viewers"])

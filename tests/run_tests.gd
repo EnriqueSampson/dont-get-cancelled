@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1046,6 +1046,42 @@ func _test_showdown() -> void:
 	var quiet := _episode([nobody], [], [], [], 9, {"showdown": true, "encounters": {2: "door"}})
 	quiet.room = 2
 	_check(quiet.pending_encounter() == "door", "with no defiant star, the corridor is an ordinary one")
+	_finished = true
+
+
+func _test_daily() -> void:
+	var first := Season.daily_season("2026-10-01")
+	var again := Season.daily_season("2026-10-01")
+	var tomorrow := Season.daily_season("2026-10-02")
+	var names := func(season: Season) -> Array:
+		return season.casting_call().map(func(contestant: Contestant) -> String: return contestant.display_name)
+	_check(names.call(first) == names.call(again) and names.call(first) != names.call(tomorrow) and first.daily == "2026-10-01", "a day's broadcast has the same cast every time, and tomorrow's is different")
+	_check(first.begin_episode().rooms == again.begin_episode().rooms and first.shop_offers() == again.shop_offers(), "and the same rooms and shop")
+	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.size(), "with everything unlocked and nobody's perks")
+	var profile := Profile.new()
+	profile.royalties = 300
+	profile.buy("budget1")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(first.to_dict()))
+	var resumed := Season.from_dict(saved, profile)
+	_check(resumed.daily == "2026-10-01" and resumed.everything and resumed.budget == first.budget, "a daily left between episodes comes back as a daily")
+	_check(profile.daily_bonus("2026-10-01") == Network.DAILY_BONUS and not profile.daily_done("2026-10-01"), "the first broadcast finished each day pays a bonus")
+	first.total_viewers = 100000
+	first.state = Season.State.CANCELLED
+	var before := profile.royalties
+	var report := profile.add_season(first)
+	_check(int(report["daily_bonus"]) == Network.DAILY_BONUS and profile.royalties == before + 10 + Network.DAILY_BONUS and profile.daily_done("2026-10-01") and profile.daily_best == 100000 and profile.daily_streak == 1 and str(report["entry"]["title"]) == "The Daily, 2026-10-01", "finishing it pays the bonus once and starts a streak")
+	again.total_viewers = 250000
+	again.state = Season.State.CANCELLED
+	_check(int(profile.add_season(again)["daily_bonus"]) == 0 and profile.daily_best == 250000 and profile.daily_streak == 1, "a second go the same day pays no bonus, and keeps the better score")
+	_check(profile.daily_bonus("2026-10-02") == Network.DAILY_BONUS + Network.DAILY_STREAK_BONUS and profile.daily_bonus("2026-10-03") == Network.DAILY_BONUS, "the next day's bonus is bigger; a missed day's is not")
+	tomorrow.total_viewers = 50000
+	tomorrow.state = Season.State.CANCELLED
+	profile.add_season(tomorrow)
+	_check(profile.daily_streak == 2 and profile.daily_best == 50000 and profile.daily_date == "2026-10-02", "finishing tomorrow's keeps the streak and starts its own best")
+	var late := Season.daily_season("2026-10-09")
+	late.state = Season.State.CANCELLED
+	profile.add_season(late)
+	_check(profile.daily_streak == 1, "a gap starts the streak again")
 	_finished = true
 
 

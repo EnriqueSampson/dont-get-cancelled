@@ -22,6 +22,12 @@ var endings: Array[String] = []
 var catalogue: Array[Dictionary] = []
 var seasons_played := 0
 var renewals := 0
+## Today's broadcast: the last date one was finished, the most viewers a
+## finished one drew that day, and how many days in a row one has been
+## finished.
+var daily_date := ""
+var daily_best := 0
+var daily_streak := 0
 ## A season left between episodes (Season.to_dict), or {} if none is under way.
 var season_in_progress := {}
 ## When rerun income was last collected (Unix seconds; 0 for never).
@@ -49,6 +55,9 @@ static func load_from(save_path: String) -> Profile:
 	profile.seasons_played = int(data.get("seasons_played", 0))
 	profile.renewals = int(data.get("renewals", 0))
 	profile.last_seen = int(data.get("last_seen", 0))
+	profile.daily_date = str(data.get("daily_date", ""))
+	profile.daily_best = int(data.get("daily_best", 0))
+	profile.daily_streak = int(data.get("daily_streak", 0))
 	profile._carry = float(data.get("carry", 0.0))
 	for node_id: String in data.get("bought", []):
 		if Network.NODES.has(node_id) and not profile.bought.has(node_id):
@@ -66,7 +75,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -175,10 +184,31 @@ func collect(now: int) -> int:
 	return floori(earned)
 
 
+## Whether `date`'s broadcast has been finished at least once.
+func daily_done(date: String) -> bool:
+	return daily_date == date
+
+
+## What finishing the day's broadcast for the first time on `date` would
+## pay on top: more for every day in a row before it.
+func daily_bonus(date: String) -> int:
+	if daily_done(date):
+		return 0
+	return Network.DAILY_BONUS + Network.DAILY_STREAK_BONUS * mini(Network.DAILY_STREAK_MAX, daily_streak if is_day_after(daily_date, date) else 0)
+
+
+## Whether `date` is the day after `before` (both "2026-10-01").
+static func is_day_after(before: String, date: String) -> bool:
+	if before.is_empty() or date.is_empty():
+		return false
+	return Time.get_unix_time_from_datetime_string(date) - Time.get_unix_time_from_datetime_string(before) == 86400
+
+
 ## Files a finished season: pays its royalties at once and puts it in the
 ## catalogue if it out-earns what's there, and banks the trust it earned.
 ## Finishing The Last Broadcast is the rebel ending. Returns {royalties,
-## trust, entry, kept}.
+## trust, entry, kept, daily_bonus (what a day's first broadcast paid on
+## top, already counted in royalties)}.
 func add_season(season: Season) -> Dictionary:
 	season_in_progress = {}
 	seasons_played += 1
@@ -188,8 +218,17 @@ func add_season(season: Season) -> Dictionary:
 	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus"))
 	var lump := roundi((season.total_viewers / 10000.0 * Network.ROYALTIES_PER_10K + (Network.RENEWAL_BONUS if season.state == Season.State.RENEWED else 0)) * scale)
 	var aired := season.episode_index + (1 if season.state != Season.State.PLAYING else 0)
+	var bonus := 0
+	if not season.daily.is_empty():
+		bonus = daily_bonus(season.daily)
+		if not daily_done(season.daily):
+			daily_streak = daily_streak + 1 if is_day_after(daily_date, season.daily) else 1
+			daily_best = 0
+		daily_date = season.daily
+		daily_best = maxi(daily_best, season.total_viewers)
+		lump += bonus
 	var entry := {
-		"title": "Season %d" % seasons_played,
+		"title": "The Daily, %s" % season.daily if not season.daily.is_empty() else "Season %d" % seasons_played,
 		"format": season.format,
 		"viewers": season.total_viewers,
 		"episodes": mini(aired, season.episode_count()),
@@ -207,4 +246,4 @@ func add_season(season: Season) -> Dictionary:
 	if catalogue.size() > rerun_slots():
 		catalogue.resize(rerun_slots())
 	save()
-	return {"royalties": lump, "trust": season.trust, "entry": entry, "kept": catalogue.has(entry)}
+	return {"royalties": lump, "trust": season.trust, "entry": entry, "kept": catalogue.has(entry), "daily_bonus": bonus}

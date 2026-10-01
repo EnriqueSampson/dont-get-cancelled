@@ -107,6 +107,10 @@ func _on_network() -> void:
 		_note("resume")
 		_flow.network.resume_season.emit()
 		return
+	if _rng.randf() < 0.2:
+		_note("daily")
+		_flow.network.start_daily.emit()
+		return
 	var formats := profile.formats()
 	var format := formats[_rng.randi_range(0, formats.size() - 1)]
 	_note("format %s" % format)

@@ -119,6 +119,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		if not report.is_empty():
 			var entry: Dictionary = report["entry"]
 			_note("The Network pays %d royalties for it%s." % [int(report["royalties"]), ", and will rerun it for %s an hour" % VitalsPanel.number(snappedf(float(entry["rate"]), 0.1)) if report["kept"] else ""], BroadcastTheme.SAFE)
+			if int(report.get("daily_bonus", 0)) > 0:
+				_note("That was today's broadcast: %d of those royalties are for showing up." % int(report["daily_bonus"]), BroadcastTheme.SAFE)
 			if report.get("show_trust", false) and int(report["trust"]) > 0:
 				_note("The contestants remember how you ran it: +%d trust." % int(report["trust"]), BroadcastTheme.MAGENTA.lightened(0.3))
 		_button("BACK TO THE NETWORK ▶", func() -> void: season_over.emit())

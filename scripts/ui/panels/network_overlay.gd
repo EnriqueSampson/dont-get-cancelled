@@ -7,6 +7,8 @@ extends ColorRect
 ## resistance's root, a second tab shows that tree and the trust it costs.
 
 signal start_season(format_id: String)
+## The player wants today's broadcast: the season everyone gets today.
+signal start_daily
 ## The player wants the season they left between episodes back, or wants
 ## to give it up (it is then filed as cancelled).
 signal resume_season
@@ -35,6 +37,7 @@ var _info: Label
 var _catalogue: Label
 var _formats: HBoxContainer
 var _start: Button
+var _daily: Button
 var _abandon: Button
 
 
@@ -104,6 +107,13 @@ func _init() -> void:
 	_formats = HBoxContainer.new()
 	_formats.add_theme_constant_override("separation", 6)
 	right.add_child(_formats)
+	_daily = Button.new()
+	_daily.add_theme_font_size_override("font_size", 14)
+	_daily.focus_mode = Control.FOCUS_NONE
+	_daily.pressed.connect(func() -> void: start_daily.emit())
+	_daily.mouse_entered.connect(_describe_daily)
+	_daily.mouse_exited.connect(_show_format)
+	right.add_child(_daily)
 	_abandon = Button.new()
 	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
 	_abandon.add_theme_font_size_override("font_size", 12)
@@ -187,8 +197,15 @@ func _refresh() -> void:
 	_catalogue.text = "\n".join(lines)
 	var under_way := not _profile.season_in_progress.is_empty()
 	_abandon.visible = under_way
+	var date := ShowFlow.today()
+	_daily.visible = not under_way
+	_daily.text = "TODAY'S BROADCAST  ·  %s ▶" % ("BEST %s VIEWERS" % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d ROYALTIES FOR FINISHING IT" % _profile.daily_bonus(date))
 	_formats.visible = _formats.visible and not under_way
-	_start.text = "RESUME SEASON %d  ·  EPISODE %d ▶" % [_profile.seasons_played + 1, int(_profile.season_in_progress["episode_index"]) + 1] if under_way else "START SEASON %d ▶" % (_profile.seasons_played + 1)
+	if under_way:
+		var which := "THE DAILY" if not str(_profile.season_in_progress.get("daily", "")).is_empty() else "SEASON %d" % (_profile.seasons_played + 1)
+		_start.text = "RESUME %s  ·  EPISODE %d ▶" % [which, int(_profile.season_in_progress["episode_index"]) + 1]
+	else:
+		_start.text = "START SEASON %d ▶" % (_profile.seasons_played + 1)
 
 
 func _rebuild_tree() -> void:
@@ -277,6 +294,15 @@ func _describe(node_id: String) -> void:
 		return
 	var cost := "Owned." if _profile.owns(node_id) else "%d %s%s." % [int(node["cost"]), "trust" if Profile.is_resistance(node_id) else "royalties", "" if _profile.can_buy(node_id) else " (you have %d)" % _profile.purse(node_id)]
 	_info.text = "%s   %s   %s" % [node["name"], Network.describe(node_id), cost]
+	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
+
+
+## Puts what today's broadcast is on the info line.
+func _describe_daily() -> void:
+	var date := ShowFlow.today()
+	var running := _profile.daily_streak > 0 and (_profile.daily_done(date) or Profile.is_day_after(_profile.daily_date, date))
+	var streak := "  You have finished it %d day%s running." % [_profile.daily_streak, "" if _profile.daily_streak == 1 else "s"] if running else ""
+	_info.text = "TODAY'S BROADCAST   One season a day, the same for every showrunner: the same cast, rooms and shop, with everything unlocked and none of your Network's perks. The first one you finish each day pays extra, and more for every day in a row.%s" % streak
 	_info.add_theme_color_override("font_color", BroadcastTheme.TEXT)
 
 

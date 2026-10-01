@@ -32,6 +32,13 @@ const RENEWAL_BONUS := 20
 ## this much for every contestant it ever left at exactly 1 HP.
 const RERUN_PER_100K := 0.25
 const RERUN_PER_MOMENT := 0.4
+## Today's broadcast: one season a day that is the same for every
+## showrunner (Season.daily_season). The first one finished each day pays
+## this on top, plus DAILY_STREAK_BONUS for every day in a row before it,
+## up to DAILY_STREAK_MAX of them.
+const DAILY_BONUS := 15
+const DAILY_STREAK_BONUS := 5
+const DAILY_STREAK_MAX := 5
 
 const COLUMNS: Array[String] = ["SYNDICATION", "PRODUCTION", "CRAFT", "HAZARDS", "MALPRACTICE", "WATERWORKS", "SALES", "FACILITIES"]
 

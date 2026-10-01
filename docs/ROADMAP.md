@@ -174,6 +174,8 @@ Everything on the list below is now built. Events between episodes, a rival show
 - **The save** is one JSON file (`user://profile.json`). A season in progress is saved as each episode starts, so closing the game costs the episode you were in and no more. The Network offers to resume it, or to abandon it (it is then filed as cancelled).
 - **A new showrunner's game is the gentlest.** With only the starting pool, the cautious bot is renewed in 118 of 200 seasons and the gambler in 85; with everything unlocked it is 86 and 47. Unlocks add variety and danger, not power alone.
 
+- **Today's broadcast** (added October 1, 2026). The Network offers one season a day that is the same for every showrunner: the cast, rooms and shop come from the date, everything is unlocked, and none of your Network's perks apply. The first one you finish each day pays 15 royalties on top, plus 5 for each day in a row before it (up to 5 days). You can play it again the same day for a better score, and the Network shows your best. For a new showrunner it is also a look at the cards and rooms they haven't unlocked yet.
+
 Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
 
 - **A save file.**
@@ -229,7 +231,6 @@ Ideas without a phase yet:
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
 - Trading with colleagues: a card, a contestant, a favour.
-- A daily seeded season.
 
 ## Open questions
 
