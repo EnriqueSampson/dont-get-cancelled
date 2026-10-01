@@ -55,6 +55,10 @@ func show_season(season: Season) -> void:
 		_demand.text = "%s WANTS: %s  +$%d  %s" % [episode.demand_sponsor.to_upper(), Content.DEMANDS[episode.demand]["text"], episode.demand_pays(), "(SO FAR, YES)" if met else "(NOT YET)"]
 		_demand.add_theme_color_override("font_color", BroadcastTheme.SAFE if met else BroadcastTheme.GOLD)
 	_header.text = "SPONSORS  ·  BUDGET $%d" % season.budget
+	# A fourth sponsor fills the monitor: everything gets a little smaller so
+	# the demand still fits under them.
+	var crowded := season.sponsors.size() > Content.SPONSOR_SLOTS
+	_demand.add_theme_font_size_override("font_size", 10 if crowded else 11)
 	for slot in range(_slots.size()):
 		var label := _slots[slot]
 		var signed := slot < season.sponsors.size()
@@ -63,9 +67,12 @@ func show_season(season: Season) -> void:
 		label.text = str(data["name"]) if signed else "open slot"
 		label.tooltip_text = str(data["text"]) if signed else ""
 		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed else BroadcastTheme.MUTED.darkened(0.2))
+		label.add_theme_font_size_override("font_size", 12 if crowded else 13)
 		if slot < _texts.size():
-			_texts[slot].visible = label.visible
+			_texts[slot].visible = label.visible and signed
 			_texts[slot].text = str(data["text"]) if signed else ""
+			_texts[slot].add_theme_font_size_override("font_size", 10 if crowded else 11)
+			_texts[slot].max_lines_visible = 2 if crowded else -1
 
 
 ## Lights up `sponsor_id`'s slot: its effect just fired.

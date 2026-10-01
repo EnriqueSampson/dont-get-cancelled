@@ -6,6 +6,9 @@ extends Control
 ## ShowFlow runs the game either way.
 
 var flow: ShowFlow
+## Everything but the overlays. It is shrunk to fit when the panels need
+## more room than the window has.
+var _layout: MarginContainer
 
 
 func _ready() -> void:
@@ -16,12 +19,23 @@ func _ready() -> void:
 	flow.start()
 
 
+## Keeps the whole layout on screen: if the panels' minimum size is bigger
+## than the window, the layout is scaled down to fit instead of running
+## off the bottom.
+func _process(_delta: float) -> void:
+	var view := get_viewport_rect().size
+	var need := _layout.get_combined_minimum_size()
+	var factor := minf(1.0, minf(view.x / maxf(1.0, need.x), view.y / maxf(1.0, need.y)))
+	_layout.scale = Vector2(factor, factor)
+	_layout.size = view / factor
+
+
 func _build() -> void:
 	var backdrop := StudioBackdrop.new()
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_layout = margin
 	margin.add_theme_constant_override("margin_left", 28)
 	margin.add_theme_constant_override("margin_right", 28)
 	margin.add_theme_constant_override("margin_top", 14)

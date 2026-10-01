@@ -15,8 +15,10 @@ const TICK_SLOW := 0.2
 const NUMBER_SIZE := 56
 const COMPACT_NUMBER_SIZE := 42
 const NOTICE_SECONDS := 8.0
-## In the compact layout, the width the stage's corner marks take up.
-const CORNER_MARGIN := 170
+## In the compact layout, the width the stage's corner marks take up: LIVE
+## on the left, the unrest meter on the right.
+const LIVE_MARGIN := 52
+const UNREST_MARGIN := 176
 
 ## The wide shot of the room and the contestants in it.
 var stage: StageView
@@ -88,8 +90,8 @@ func _init(compact := false) -> void:
 		# the left, the unrest meter on the right.
 		var clear := MarginContainer.new()
 		clear.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clear.add_theme_constant_override("margin_left", CORNER_MARGIN)
-		clear.add_theme_constant_override("margin_right", CORNER_MARGIN)
+		clear.add_theme_constant_override("margin_left", LIVE_MARGIN)
+		clear.add_theme_constant_override("margin_right", UNREST_MARGIN)
 		words.add_child(clear)
 		_caption = _side_label(clear, HORIZONTAL_ALIGNMENT_CENTER)
 		# Tall enough for the largest number, so nothing below it moves.
