@@ -94,7 +94,7 @@ func revealed(node_id: String) -> bool:
 
 ## Whether a node belongs to the resistance tree (paid for in trust).
 static func is_resistance(node_id: String) -> bool:
-	return str(Network.NODES[node_id].get("tree", "")) == "resistance"
+	return Network.tree_of(node_id) == "resistance"
 
 
 ## What you have of the currency a node costs: trust for the resistance,
@@ -132,9 +132,10 @@ func unlocks() -> Array[String]:
 
 ## The owned nodes' total for a perk: "budget", "casting_extra", "hand",
 ## "heal", "shop_cards", "shop_cut", "shop_stitch", "sponsor_slots",
-## "rerun_slots", "idle_hours",
+## "rerun_slots", "idle_hours", the Talent Agency's "newcomer_hp",
+## "write_out_pay", "bribe_discount", "headhunters" and "recast",
 ## "royalty_bonus", and the resistance's "friendly_acts", "bonus_bandage",
-## "calm" and "escape_pay".
+## "calm", "escape_pay", "order_mercy" and "cut_in_mercy".
 func perk(perk_name: String) -> float:
 	var total := 0.0
 	for node_id in bought:

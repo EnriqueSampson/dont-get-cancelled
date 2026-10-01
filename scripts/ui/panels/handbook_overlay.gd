@@ -194,8 +194,11 @@ static func pages() -> Array[Dictionary]:
 				"Every season you finish, cancelled or renewed, pays royalties at once: %s for every 10,000 viewers, and %d more for a renewal." % [VitalsPanel.number(Network.ROYALTIES_PER_10K), Network.RENEWAL_BONUS],
 				"Your best seasons stay in the back catalogue and earn royalties by the hour while you are away, for up to %d hours. A rerun is remembered for its viewers and for every contestant it left at exactly 1 HP." % roundi(Network.IDLE_HOURS),
 			]},
-			{"heading": "THE TREE", "lines": [
-				"Royalties buy nodes on the tree: new cards, sponsors, rooms, corridors and formats, and a better start to every season. You can see one step ahead of what you own.",
+			{"heading": "THE TREES", "lines": [
+				"Royalties buy nodes on three trees, a tab each. You can see one step ahead of what you own.",
+				"The Network.  The business: reruns, budget, the shop, ad slots, and the first cards, sponsors and rooms.",
+				"The Backlot.  What the show hasn't used yet: more cards, rooms, corridors, backstage events, sponsors and formats.",
+				"The Talent Agency.  Who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers, cheaper contracts.",
 			]},
 			{"heading": "TODAY'S BROADCAST", "lines": [
 				"One season a day is the same for every showrunner, with everything unlocked. The first one you finish each day pays %d royalties on top, and more for every day in a row." % Network.DAILY_BONUS,

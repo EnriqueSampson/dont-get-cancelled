@@ -11,6 +11,11 @@ signal next_episode(picks: Array[Contestant])
 ## The season is over and the player is ready to go back to the Network.
 signal season_over
 
+## How wide the page is, and a candidate's tile on the casting call: five
+## to a row, so the biggest call (nine) is two rows.
+const PAGE_WIDTH := 1080
+const CANDIDATE_SIZE := Vector2(192, 96)
+
 var _box: VBoxContainer
 ## The page scrolls if it ever gets taller than the window.
 var _scroll: ScrollContainer
@@ -40,10 +45,16 @@ func _init() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(860, 0)
+	panel.custom_minimum_size = Vector2(PAGE_WIDTH, 0)
 	center.add_child(panel)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The scrollbar's width is kept free whether it shows or not. If it
+	# weren't, the page could flip for ever inside one frame: the bar
+	# appears, the page narrows, the tiles reflow into shorter rows that
+	# fit, the bar goes, the page widens, the rows grow again. That loop
+	# overflows the engine's message queue and crashes it.
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	panel.add_child(_scroll)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -83,6 +94,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_line("Already watching when it opened   +%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
 	if int(results.get("unrest_bonus", 0)) > 0:
 		_line("Riot Gear Rentals   %d unrest   +%s" % [season.episode.unrest(), LiveBadge.format_count(int(results["unrest_bonus"]))], BroadcastTheme.SAFE)
+	if int(results.get("fan_club", 0)) > 0:
+		_line("Official Fan Club Ltd   the stars still standing   +%s" % LiveBadge.format_count(int(results["fan_club"])), BroadcastTheme.SAFE)
 	if int(results.get("mutiny", 0)) > 0:
 		_line("Pay-Per-View Uprisings   the mutiny   +%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE)
 	if int(results["encounters"]) > 0:
@@ -206,6 +219,10 @@ func _build_deck() -> void:
 		modes.append("stitch")
 	if not modes.has(_deck_mode):
 		_deck_mode = modes[0] if not modes.is_empty() else ""
+	# A stitch half picked doesn't outlive a change of service or of deck.
+	if _deck_mode != "stitch" or maxi(_stitch_host, _stitch_donor) >= _season.deck.size():
+		_stitch_host = -1
+		_stitch_donor = -1
 	var services := HBoxContainer.new()
 	services.add_theme_constant_override("separation", 6)
 	_shop.add_child(services)
@@ -304,6 +321,8 @@ func _build_stitch_preview() -> void:
 
 
 func _on_deck_card(index: int) -> void:
+	if index < 0 or index >= _season.deck.size():
+		return
 	if _deck_mode == "cut":
 		_season.cut_card(_season.deck[index])
 	elif _deck_mode == "stitch":
@@ -388,14 +407,14 @@ func _show_casting() -> void:
 		about.add_theme_color_override("font_color", BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
 		row.add_child(about)
 		if contestant.defiance > 0:
-			var bribe := _chip(row, "BRIBE  $%d" % Content.BRIBE_PRICE)
+			var bribe := _chip(row, "BRIBE  $%d" % _season.bribe_price())
 			bribe.tooltip_text = "Their defiance goes back to 0."
-			bribe.disabled = _season.budget < Content.BRIBE_PRICE
+			bribe.disabled = _season.budget < _season.bribe_price()
 			bribe.pressed.connect(func() -> void:
 				if _season.bribe(contestant):
 					_show_casting())
 		var out := _chip(row, "WRITE OUT")
-		out.tooltip_text = "They go home alive, and a newcomer takes their place."
+		out.tooltip_text = "They go home alive, and a newcomer takes their place.%s" % (" The agency pays $%d for the contract." % _season.write_out_pay if _season.write_out_pay > 0 else "")
 		out.pressed.connect(func() -> void:
 			if _season.write_out(contestant):
 				_show_casting())
@@ -418,7 +437,7 @@ func _show_casting() -> void:
 		go.disabled = _picks.size() != open
 	for candidate: Contestant in candidates:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
-		var tile := _tile(pool, "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk], Vector2(200, 96))
+		var tile := _tile(pool, "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk], CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
 		tile.toggle_mode = true
 		tile.button_pressed = _picks.has(candidate)
@@ -432,6 +451,17 @@ func _show_casting() -> void:
 			else:
 				_picks.erase(candidate)
 			update.call())
+	if _season.can_recast:
+		var again := Button.new()
+		again.text = "SECOND AUDITIONS: SEND THESE BACK AND SEE A FRESH SET" if _season.recast_available() else "SECOND AUDITIONS: USED FOR THIS CALL"
+		again.disabled = not _season.recast_available()
+		again.add_theme_font_size_override("font_size", 13)
+		again.focus_mode = Control.FOCUS_NONE
+		again.pressed.connect(func() -> void:
+			if _season.recast():
+				_picks.clear()
+				_show_casting())
+		_box.add_child(again)
 	go.pressed.connect(func() -> void:
 		var picks := _picks.duplicate()
 		_picks.clear()

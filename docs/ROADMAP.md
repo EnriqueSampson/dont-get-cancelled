@@ -14,6 +14,37 @@ Every phase below has a first version, and none of phases 4 to 7 has been played
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
 
+## Content pass (October 1, 2026)
+
+The developer's call after the second playtest: "at this point we just need more content: more cards, more perks, more contestant names, more skill trees, more of just everything." What went in:
+
+| | Before | Now |
+|---|---|---|
+| Cards | 35 | 53 |
+| Perks | 7 | 16 |
+| Sponsors | 19 | 26 |
+| Rooms (middle) | 8 | 13 |
+| Corridor encounters | 6 | 11 |
+| Backstage events | 8 | 12 |
+| Executive orders | 5 | 8 |
+| Sponsor demands | 5 | 9 |
+| Formats | 5 | 7 |
+| Trees | 2 | 4 |
+| Tree nodes | 43 | 78 |
+| First names, surnames, quirks | 30, 20, 20 | 100, 70, 60 |
+
+- **Two new trees, a tab each on the Network screen.** The Backlot (20 nodes) is content: card packs, rooms, corridors, backstage events, sponsors and two formats. The Talent Agency (14 nodes) is the cast: perks, bigger and better casting calls, healthier newcomers, cheaper contracts. Both cost royalties and each opens with its own root (30). The resistance gained two nodes: a mole in legal (a broken executive order costs half as much) and the decoy (another desk's cut-in never lands on anyone at 3 HP or less).
+- **New card rules,** not only new numbers: The Finishing Touch (4 HP or less drops to exactly 1), Slow-Motion Replay (their last hit counts again), Encore (the last card played comes back), Cue Cards (draw 2), Overtime (+2 airtime for everyone's patience), Salt in the Wound (3 damage per point of bleeding), The Scapegoat and Pep Talk (move defiance around).
+- **New perks** change more than damage: a Ham's gasps pay half as much again, a Stubborn contestant survives one lethal hit an episode at 1 HP, a Loyal one's defiance never rises, a Hothead arrives angry and pays more, a Beloved one's death pays double and angers everyone twice over, a Veteran arrives already known, a Hardy one heals double, plus Brittle and Conductive. They enter the cast through the Talent Agency's scouting nodes; a new showrunner's cast has only the original seven.
+- **Casting:** Second Auditions sends a casting call back once for a fresh set, Headhunters makes the first candidate in each call already known, and nobody in a cast shares a name.
+- **All new content sits behind the new trees,** so a new showrunner's season is unchanged (still 14 cards and 5 sponsors). Today's broadcast uses everything.
+- **Sim, 200 seasons:** everything unlocked, cautious renewed in 86, gambler in 76, butcher in 2. A new showrunner: 51 and 61, as before.
+
+Two things this pass broke, both found by the random-play test and fixed:
+
+- **A crash.** With nine candidates on a casting call, the page could need a scrollbar; the scrollbar narrowed the page, the tiles reflowed into rows that fitted, the scrollbar went, the page widened, the rows grew, and so on for ever inside one frame, until the engine's message queue overflowed and Godot aborted. The scrollbar's width is now always reserved, the page is wider, and nine candidates fit in two rows. The test has a watchdog now: a frame that never finishes ends the run with a message instead of a crash report.
+- **A stale pick in the shop** when the stitch service wasn't available: an out-of-range card index. The pick is dropped when the service or the deck changes.
+
 ## Where we are
 
 The prototype answered its question: the developer played it and the core loop is fun. So the core verb stays (pick a card, pick a target, watch the roll) and the work from here deepens it instead of replacing it.
@@ -192,7 +223,7 @@ Everything on the list below is now built. Events between episodes, a rival show
 
 - **The game now opens on the Network**, and every season ends there. A finished season, cancelled or renewed, pays royalties at once (1 per 10,000 viewers, plus 20 for a renewal).
 - **Reruns.** The best three seasons sit in the back catalogue and earn royalties by the hour, for up to 8 hours away. A season's rate comes from its viewers and from how many contestants it left at exactly 1 HP. The Network tells you what came in while you were gone.
-- **The tree** has 34 nodes in eight branches. You see one step ahead of what you own. It adds the cards, sponsors, rooms and encounters that used to be available from the start, improves every season's opening (budget, casting calls, hand, healing, shop, a fourth sponsor slot), grows the catalogue, and opens three formats.
+- **The tree** had 34 nodes in eight branches at this point (see the content pass at the top for the Backlot and the Talent Agency). You see one step ahead of what you own. It adds the cards, sponsors, rooms and encounters that used to be available from the start, improves every season's opening (budget, casting calls, hand, healing, shop, a fourth sponsor slot), grows the catalogue, and opens three formats.
 - **A new showrunner starts with the prototype's pool:** 14 cards, 5 sponsors, two middle rooms and three encounters.
 - **Formats:** Celebrity Season, Shoestring Season and Blood Sport.
 - **The room:** S turns to a shelf behind the chair, with a set playing your reruns and a tape for each season in the catalogue.

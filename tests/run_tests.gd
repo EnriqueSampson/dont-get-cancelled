@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -542,14 +542,14 @@ func _test_network_tree() -> void:
 		for required: String in node["requires"]:
 			sound = sound and Network.NODES.has(required)
 		for id: String in node.get("unlocks", []):
-			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.ENCOUNTERS.has(id) or Content.BACKSTAGE.has(id))
+			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.PERKS.has(id) or Content.ENCOUNTERS.has(id) or Content.BACKSTAGE.has(id))
 			unlockable[id] = true
 		if node.has("format"):
 			sound = sound and Network.FORMATS.has(node["format"])
 		sound = sound and not Network.describe(node_id).is_empty()
 	_check(sound, "every Network node has its own place, real prerequisites and real content")
 	var reachable := true
-	for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS, Content.BACKSTAGE]:
+	for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.PERKS, Content.ENCOUNTERS, Content.BACKSTAGE]:
 		for id: String in pool:
 			reachable = reachable and (int(pool[id]["tier"]) == 0 or unlockable.has(id))
 	_check(reachable, "everything beyond the starting pool is unlocked by some node")
@@ -580,7 +580,7 @@ func _test_profile_seasons() -> void:
 	season.begin_episode()
 	_check(season.episode.hand.size() == Content.OPENING_HAND + 1, "and its opening hand")
 	var celebrity := Season.new(43, null, "celebrity")
-	_check(celebrity.cast.all(func(contestant: Contestant) -> bool: return contestant.is_star() and contestant.defiance == 1), "a celebrity season's cast arrive famous and aggrieved")
+	_check(celebrity.cast.all(func(contestant: Contestant) -> bool: return contestant.is_star() and contestant.defiance == (0 if contestant.perk == "loyal" else 1)), "a celebrity season's cast arrive famous and aggrieved")
 	var shoestring := Season.new(44, null, "shoestring")
 	shoestring.begin_episode()
 	_check(shoestring.target() == roundi(Content.EPISODE_TARGETS[0] * 0.8) and shoestring.episode.airtime == Content.AIRTIME_PER_ROOM - 1 and shoestring.episode.airtime_notes.has("-1 Shoestring Season"), "a shoestring season has lower targets and less airtime")
@@ -1205,6 +1205,295 @@ func _test_segments_and_luck() -> void:
 		elif not brave.is_alive():
 			took_it = true
 	_check(dodged_death and took_it, "and they can still die")
+	_finished = true
+
+
+func _test_backlot_cards() -> void:
+	var one := _contestant("plain", 20)
+	var two := _contestant("fragile", 20)
+	var episode := _episode([one, two], ["scalpel", "finisher", "replay", "sympathy", "blade"], [], [])
+	_play(episode, "scalpel", 0)
+	_check(one.hp == 17 and episode.damage_range("anvil", one) == Vector2i(10, 14), "Surgical Strike is exactly 3; a Falling Anvil is 10 to 14")
+	_play(episode, "replay", 0)
+	_check(is_equal_approx(one.spectacle, 6.0) and one.hp == 17, "a Slow-Motion Replay counts their last hit again, and hurts nobody")
+	_check(episode.damage_range("finisher", one) == Vector2i.ZERO and is_zero_approx(episode.kill_chance("finisher", one)), "The Finishing Touch does nothing to someone above 4 HP")
+	two.hp = 4
+	_check(episode.damage_range("finisher", two) == Vector2i(3, 3) and is_zero_approx(episode.kill_chance("finisher", two)), "and can't kill")
+	_play(episode, "finisher", 1)
+	_check(two.hp == 1 and is_equal_approx(two.spectacle, 3.0), "at 4 HP or less it lands them on exactly 1, whatever their perk")
+	one.defiance = 2
+	_play(episode, "sympathy", 0)
+	_check(one.defiance == 1 and is_equal_approx(one.spotlight, 1.5), "a Sympathy Vote puts them in a softer spotlight and calms them")
+	var a := _contestant("plain", 20)
+	var b := _contestant("plain", 20)
+	var chaos := _episode([a, b], ["doubleornothing", "blindfold", "confetti", "spa"], [], [])
+	_check(chaos.hit_outcomes("doubleornothing", a).size() == 2 and chaos.damage_range("doubleornothing", a) == Vector2i(2, 9), "Double or Nothing rolls 2 or 9")
+	_play(chaos, "blindfold", -1)
+	_check(a.fear and b.fear and a.hp == 20, "a Blindfold Round terrifies everyone")
+	_play(chaos, "confetti", -1)
+	_check(a.hp < 20 and b.hp < 20, "a Confetti Cannon hits everyone")
+	var hurt := a.hp
+	_play(chaos, "spa", -1)
+	_check(a.hp > hurt and a.hp <= 20, "a Spa Day heals everyone")
+	var c := _contestant("plain", 20)
+	var d := _contestant("plain", 20)
+	var tempo := _episode([c, d], ["cuecards", "overtime", "encore", "laser", "pit", "blade", "blade", "blade"], [], [], 4)
+	tempo.hand.assign(["cuecards", "overtime", "encore", "laser"])
+	tempo.draw_pile.assign(["pit", "blade", "blade", "blade"])
+	tempo.airtime = 3
+	_play(tempo, "cuecards", -1)
+	_check(tempo.hand.size() == 5 and tempo.airtime == 3, "Cue Cards draws 2 for nothing")
+	_play(tempo, "overtime", -1)
+	_check(tempo.airtime == 5 and c.defiance == 1 and d.defiance == 1 and tempo.airtime_notes.has("+2 Overtime"), "Overtime buys 2 airtime with everyone's patience")
+	_play(tempo, "laser", 0)
+	_play(tempo, "encore", -1)
+	_check(tempo.hand.has("laser") and not tempo.discard_pile.has("laser") and tempo.discard_pile.has("encore") and tempo.airtime == 3, "an Encore brings the last card played back to the hand")
+	var e := _contestant("plain", 20)
+	var f := _contestant("plain", 20)
+	var wet := _episode([e, f], ["hose", "taser", "glass", "salt", "salt"], [], [])
+	_play(wet, "hose", -1)
+	_check(e.wet and f.wet and e.hp < 20, "a Fire Hose soaks and hurts everyone")
+	var before := e.hp
+	_play(wet, "taser", 0)
+	_check(e.hp == before - 6 and not e.wet, "a Stage Taser is exactly 3, doubled on the wet")
+	before = f.hp
+	_play(wet, "salt", 1)
+	_check(f.hp == before, "Salt in the Wound does nothing to someone who isn't bleeding")
+	_play(wet, "glass", -1)
+	_check(e.bleed == 1 and f.bleed == 1, "a Broken Glass Floor makes everyone bleed")
+	f.bleed = 2
+	_play(wet, "salt", 1)
+	_check(f.hp == before - 6, "and then the salt deals 3 for each point of bleeding")
+	var g := _contestant("plain", 20)
+	var h := _contestant("plain", 20)
+	g.defiance = 2
+	h.defiance = 3
+	var crowd := _episode([g, h], ["pep", "scapegoat"], [], [])
+	_play(crowd, "pep", -1)
+	_check(g.defiance == 1 and h.defiance == 2, "a Pep Talk takes 1 off everyone's defiance")
+	_play(crowd, "scapegoat", 0)
+	_check(g.defiance == 4 and h.defiance == 0, "The Scapegoat takes the blame, and the rest calm down")
+	_finished = true
+
+
+func _test_new_perks() -> void:
+	var ham := _contestant("ham", 4)
+	var gasps := false
+	for seed_value in range(1, 60):
+		ham.hp = 4
+		ham.gasp = 0.0
+		var episode := _episode([ham], ["pit"], [], [], seed_value)
+		_play(episode, "pit", 0)
+		if ham.is_alive() and not gasps:
+			gasps = true
+			_check(is_equal_approx(ham.gasp, Content.GASP_PER_KILL_CHANCE / 3.0 * Content.HAM_GASP), "a Ham's gasps pay half as much again")
+	_check(gasps, "(a Ham survived a gamble to check it)")
+	var hothead := _contestant("hothead", 20)
+	var plain := _contestant("plain", 20)
+	var angry := _episode([hothead, plain], ["laser"], [], [])
+	_check(hothead.defiance == 1 and plain.defiance == 0 and is_equal_approx(angry.spectacle_weight(hothead), Content.HOTHEAD_SPECTACLE), "a Hothead arrives with a grudge, and their hits count for more")
+	var stubborn := _contestant("stubborn", 3)
+	var dug := _episode([stubborn], ["blade", "blade"], [], [])
+	_check(is_zero_approx(dug.kill_chance("blade", stubborn)) and stubborn.refuses_death(), "a Stubborn contestant can't be killed by the first hit that should")
+	var events := _play(dug, "blade", 0)
+	_check(stubborn.hp == 1 and str(events[0]["kind"]) == "saved" and not stubborn.refuses_death() and dug.kill_chance("blade", stubborn) > 0.9, "it leaves them at 1 HP, once")
+	_play(dug, "blade", 0)
+	_check(not stubborn.is_alive(), "and the next one kills them")
+	var brittle := _contestant("brittle", 30)
+	var snap := _episode([brittle], ["laser", "mimic"], [], [])
+	_check(snap.damage_range("laser", brittle) == Vector2i(2, 2) and snap.damage_range("mimic", brittle) == Vector2i(4, 8), "a Brittle contestant takes 2 more from a hit of 5 or more")
+	var loyal := _contestant("loyal", 20)
+	loyal.defiance += 3
+	var dying := _contestant("plain", 1)
+	var faithful := _episode([loyal, dying], ["laser"], [], [])
+	_play(faithful, "laser", 1)
+	_check(loyal.defiance == 0 and not dying.is_alive(), "a Loyal contestant's defiance never rises, even watching someone die")
+	var conductive := _contestant("conductive", 20)
+	var zap := _episode([conductive], ["buzzer"], [], [])
+	_check(zap.damage_range("buzzer", conductive) == Vector2i(4, 5), "a Conductive contestant takes 2 more from shock")
+	var beloved := _contestant("beloved", 1)
+	var witness := _contestant("plain", 20)
+	var grief := _episode([beloved, witness], ["laser"], [], [])
+	_play(grief, "laser", 0)
+	_check(is_equal_approx(beloved.shock_scale, Content.BELOVED_SHOCK) and witness.defiance == Content.BELOVED_GRIEF, "a Beloved contestant's death pays double and angers everyone twice over")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var veteran := CastGenerator.roll_contestant(rng, ["veteran"] as Array[String])
+	_check(veteran.perk == "veteran" and veteran.fame == 1, "a Veteran arrives already known")
+	var hardy_season := Season.new(61)
+	hardy_season.begin_episode()
+	hardy_season.group[0].perk = "hardy"
+	hardy_season.group[1].perk = "plain"
+	for contestant in hardy_season.group:
+		contestant.max_hp = 20
+		contestant.hp = 2
+		contestant.spectacle = 50.0
+	hardy_season.end_episode()
+	_check(hardy_season.group[0].hp == 2 + 12 and hardy_season.group[1].hp == 2 + 6, "a Hardy contestant heals twice as much between episodes")
+	var fresh := Season.new(62, Profile.new())
+	_check(fresh.pool_ids(Content.PERKS).size() == 8 and fresh.cast.all(func(contestant: Contestant) -> bool: return int(Content.PERKS[contestant.perk]["tier"]) == 0), "a new showrunner's cast has only the starting perks")
+	var scouted := Profile.new()
+	scouted.royalties = 200
+	_check(scouted.buy("agency") and scouted.buy("scout1") and Season.new(63, scouted).pool_ids(Content.PERKS).has("ham"), "the Talent Agency's scouts add perks to the cast")
+	var names := {}
+	for contestant in Season.new(64).cast:
+		names[contestant.display_name] = true
+	_check(names.size() >= Content.CAST_SIZE - 2, "nobody in a cast shares a name")
+	_finished = true
+
+
+func _test_backlot_sponsors_and_rooms() -> void:
+	var fav := _contestant("plain", 20)
+	var other := _contestant("plain", 20)
+	var gawp := _episode([fav, other], ["laser"], ["tabloid", "swimwear"], [])
+	gawp.favourite = fav
+	_check(is_equal_approx(gawp.spectacle_weight(fav), 1.0 + Content.FAVOURITE_BONUS + Content.TABLOID_BONUS), "The Daily Gawp adds to the favourite's bonus")
+	other.wet = true
+	_check(is_equal_approx(gawp.spectacle_weight(other), 1.0 + Content.SWIMWEAR_BONUS), "Soggy Bottom Swimwear pays for hits on the wet")
+	var patient := _contestant("plain", 20)
+	patient.hp = 5
+	var clinic := _episode([patient], ["bandage"], ["pharma"], [])
+	patient.hp = 5
+	_play(clinic, "bandage", 0)
+	_check(patient.hp >= 10 and patient.hp <= 13, "Mostly Legal Pharmaceuticals adds 2 to every heal")
+	var runner := _episode([_contestant("plain", 20)], ["laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser"], ["stopwatch", "earlybird"], [])
+	_check(runner.airtime_notes.has("+1 Early Bird"), "Early Bird Breakfast Cereal adds airtime in the first room")
+	runner.next_room()
+	_check(runner.hand.size() == Content.OPENING_HAND + Content.DRAW_PER_ROOM + 1 and not runner.airtime_notes.has("+1 Early Bird"), "Tick-Tock Stopwatches draws 1 more in every new room; the cereal skips the middle rooms")
+	runner.next_room()
+	runner.next_room()
+	_check(runner.airtime_notes.has("+1 Early Bird"), "and comes back for the last")
+	var top := false
+	for seed_value in range(1, 60):
+		var mark := _contestant("plain", 30)
+		var bookie := _episode([mark], ["pit"], ["bookies"], [], seed_value)
+		_play(bookie, "pit", 0)
+		if mark.hp == 26 and not top:
+			top = true
+			_check(is_equal_approx(mark.spectacle, 8.0), "Hi-Lo Bookmakers doubles a card's top roll")
+	_check(top, "(a top roll came up to check it)")
+	var star := _contestant("plain", 20)
+	star.fame = Content.STAR_FAME
+	var club := _episode([star, _contestant("plain", 20)], [], ["fanclub"], [])
+	_check(int(club.results()["fan_club"]) == Content.FAN_CLUB_VIEWERS and int(club.results()["total"]) == Content.FAN_CLUB_VIEWERS, "Official Fan Club Ltd pays for every star still standing")
+	var guest := _contestant("plain", 20)
+	guest.defiance = 2
+	var tour := _episode([guest], ["flame", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser"], [], ["green", "gallery", "armoury", "ballpit"])
+	tour.next_room()
+	_check(is_equal_approx(tour.gasp_bonus, 0.5) and is_equal_approx(tour.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 1.5), "gasps pay half as much again in The Viewing Gallery")
+	var held := tour.hand.size()
+	tour.next_room()
+	_check(tour.hand.size() == mini(Content.MAX_HAND, held + Content.DRAW_PER_ROOM + 1), "The Prop Armoury hands over an extra card")
+	tour.next_room()
+	_check(tour.damage_range("flame", guest) == Vector2i(2, 5) and tour.damage_range("laser", guest) == Vector2i(2, 2), "hit-everyone cards deal 1 more in The Ball Pit")
+	var mourner := _contestant("plain", 20)
+	mourner.defiance = 2
+	var service := _episode([mourner], [], [], ["green", "chapel", "lift"])
+	service.next_room()
+	_check(mourner.defiance == 1 and is_equal_approx(service.death_bonus, 1.0), "The Chapel of Rest calms the group and doubles what a death pays")
+	service.next_room()
+	_check(service.airtime == Content.AIRTIME_PER_ROOM - 1 and is_equal_approx(service.room_bonus, 0.5), "The Service Lift is short on airtime and long on spectacle")
+	for room_id: String in Content.ROOMS:
+		if not StageView.PALETTES.has(room_id):
+			_check(false, "%s has no colours on the stage" % room_id)
+	_finished = true
+
+
+func _test_new_orders_and_demands() -> void:
+	var patient := _contestant("plain", 20)
+	var other := _contestant("plain", 20)
+	var dry := _episode([patient, other], ["bandage", "laser"], [], [], 9, {"order": "nomedics"})
+	_check(not dry.playable(dry.hand.find("bandage")) and dry.blocked_reason(dry.hand.find("bandage")) == "BANNED BY ORDER" and dry.playable(dry.hand.find("laser")), "No Medics on Set forbids heal cards")
+	var everybody := _episode([patient, other], ["laser", "laser"], [], [], 9, {"order": "everybody"})
+	_play(everybody, "laser", 0)
+	_check(is_equal_approx(everybody.order_factor(), 0.8), "Everybody Plays costs viewers while anyone is untouched")
+	_play(everybody, "laser", 1)
+	_check(is_equal_approx(everybody.order_factor(), 1.0), "and nothing once everyone has taken a hit")
+	var lenient := _episode([patient, other], ["laser"], [], [], 9, {"order": "everybody", "order_penalty": 0.5})
+	_check(is_equal_approx(lenient.order_factor(), 0.9), "a mole in legal halves what a broken order costs")
+	var season := Season.new(66)
+	season.episode_index = Content.ORDER_EPISODES[0]
+	var plain_target := season.target()
+	var swept := false
+	for attempt in range(60):
+		season.begin_episode()
+		if season.episode.order == "sweeps":
+			swept = true
+			_check(season.target() == roundi(plain_target * 1.15), "Sweeps Week raises that episode's target")
+			break
+		season.order_target = 0.0
+	_check(swept, "(Sweeps Week came up to check it)")
+	var bleeder := _contestant("plain", 20)
+	var asked := _episode([bleeder], ["razor", "laser", "laser", "laser", "laser"], [], [], 9, {"demand": "bloody", "demand_sponsor": "x"})
+	_check(not asked.demand_met(), "a sponsor that wants blood hasn't had it yet")
+	_play(asked, "razor", 0)
+	_check(asked.demand_met(), "and has once someone bleeds")
+	asked.demand = "busy"
+	_check(not asked.demand_met(), "one card is not a busy episode")
+	asked.set("_cards_played", 10)
+	_check(asked.demand_met(), "ten is")
+	asked.demand = "calm"
+	_check(asked.demand_met(), "no mutiny keeps a nervous sponsor happy")
+	asked.demand = "gasp"
+	_check(not asked.demand_met(), "a sponsor that wants a gasp waits for one")
+	var works := true
+	for encounter_id: String in Content.ENCOUNTERS:
+		for option in range((Content.ENCOUNTERS[encounter_id]["options"] as Array).size()):
+			var dead := _contestant("plain", 20)
+			var group := [_contestant("plain", 20), _contestant("plain", 20), dead]
+			var corridor := _episode(group, ["laser"], [], [], 9, {"encounters": {0: encounter_id}, "spares": [_contestant("plain", 20)] as Array[Contestant]})
+			dead.hp = 0
+			works = works and corridor.pending_encounter() == encounter_id and corridor.encounter_options().size() > option
+			if corridor.encounter_options()[option]["enabled"]:
+				corridor.resolve_encounter(option)
+				works = works and corridor.pending_encounter().is_empty()
+	_check(works, "every option of every corridor encounter can be taken")
+	_finished = true
+
+
+func _test_trees() -> void:
+	var trees_sound := true
+	for node_id: String in Network.NODES:
+		trees_sound = trees_sound and Network.TREES.has(Network.tree_of(node_id))
+	_check(trees_sound and Network.nodes_on("network").has("pilot") and Network.nodes_on("backlot").size() >= 15 and Network.nodes_on("talent").size() >= 10 and Network.nodes_on("resistance").has("decoy"), "every node is on one of the four trees")
+	var profile := Profile.new()
+	_check(profile.revealed("backlot") and profile.revealed("agency") and not profile.revealed("editbay") and not profile.can_buy("backlot"), "the Backlot and the Talent Agency can be seen from the start, and cost royalties to enter")
+	profile.royalties = 2000
+	for node_id: String in ["backlot", "editbay", "hr", "liveaudience", "telethon", "sets1", "agency", "widernet", "headhunters", "recast", "physicals", "physio", "physicals2", "severance", "retainers", "signing"]:
+		_check(profile.buy(node_id), "buying %s" % node_id)
+	_check(profile.unlocks().has("scalpel") and profile.formats().has("liveaudience") and profile.formats().has("telethon"), "Backlot nodes add cards and formats")
+	var season := Season.new(71, profile)
+	_check(season.pool_ids(Content.CARDS).has("scalpel") and season.pool_ids(Content.ROOMS).has("gallery") and not season.pool_ids(Content.ROOMS).has("chapel"), "and a season uses what they unlocked")
+	var plain_season := Season.new(71, Profile.new())
+	_check(season.cast[0].max_hp == plain_season.cast[0].max_hp + 4 and season.cast[0].hp == season.cast[0].max_hp and season.budget == 20, "the Talent Agency sends healthier contestants and a signing bonus")
+	var call := season.casting_call()
+	_check(call.size() == Content.GROUP_SIZE + Content.CASTING_EXTRA + 1 and call[0].fame >= 1 and call[1].fame == (1 if call[1].perk == "veteran" else 0), "a wider net, and the first candidate already known")
+	var first_names := call.map(func(contestant: Contestant) -> String: return contestant.display_name)
+	_check(season.recast_available() and season.recast() and not season.recast_available() and not season.recast() and season.candidates.size() == first_names.size() and not first_names.has(season.candidates[1].display_name), "a casting call can be sent back once")
+	season.begin_episode()
+	_check(season.recast_available() == false and season.candidates.is_empty(), "(the episode has started)")
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+	season.end_episode()
+	season.casting_call()
+	_check(season.recast_available(), "and again at the next call")
+	season.group[0].defiance = 3
+	if season.group[0].perk == "loyal":
+		season.group[0].perk = "plain"
+		season.group[0].defiance = 3
+	var budget := season.budget
+	_check(season.bribe_price() == Content.BRIBE_PRICE - 10 and season.bribe(season.group[0]) and season.budget == budget - season.bribe_price(), "a bribe is cheaper with retainers")
+	budget = season.budget
+	_check(season.write_out(season.group[1]) and season.budget == budget + 15, "and writing someone out pays severance")
+	var live := Season.new(72, null, "liveaudience")
+	var telethon := Season.new(73, null, "telethon")
+	_check(live.target() == roundi(Content.EPISODE_TARGETS[0] * 1.25) and live.begin_episode().airtime == Content.AIRTIME_PER_ROOM + 1 and telethon.budget == 100 and telethon.target() == roundi(Content.EPISODE_TARGETS[0] * 1.15), "the two Backlot formats change airtime, targets and the opening budget")
+	var weak := _contestant("plain", 3)
+	var strong := _contestant("plain", 20)
+	var mercy := _episode([weak, strong], [], [], [], 9, {"cut_in": {"desk": 1, "room": 1, "card": "blade"}, "cut_in_mercy": true})
+	_check(mercy.cut_in_targets() == ([strong] as Array[Contestant]) and mercy.cut_in_risk().is_empty(), "with the decoy, a cut-in passes over anyone at 3 HP or less")
+	mercy.next_room()
+	_check(weak.hp == 3 and strong.hp < 20, "and lands on someone who can take it")
 	_finished = true
 
 

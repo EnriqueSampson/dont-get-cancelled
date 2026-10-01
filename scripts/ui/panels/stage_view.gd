@@ -23,6 +23,11 @@ const PALETTES := {
 	"lounge": [Color("4a3b14"), Color("2a210b")],
 	"confessional": [Color("36194b"), Color("1f0e2c")],
 	"locker": [Color("23414e"), Color("14262e")],
+	"gallery": [Color("2b2440"), Color("171326")],
+	"armoury": [Color("3a3324"), Color("201c13")],
+	"ballpit": [Color("1d3a4f"), Color("122431")],
+	"chapel": [Color("2e2a33"), Color("19171d")],
+	"lift": [Color("33363b"), Color("1b1d20")],
 	"finale": [Color("4b1327"), Color("2a0a16")],
 	"corridor": [Color("25222d"), Color("131118")],
 }
@@ -499,6 +504,58 @@ func _draw_room(room_id: String, offset: float) -> void:
 				var at := Vector2(width * fmod(flake * 0.173 + 0.05, 1.0), height * fmod(flake * 0.291 + 0.1, 0.9))
 				draw_line(at - Vector2(3, 0), at + Vector2(3, 0), Color(1, 1, 1, twinkle), 1.0)
 				draw_line(at - Vector2(0, 3), at + Vector2(0, 3), Color(1, 1, 1, twinkle), 1.0)
+		"gallery":
+			# Rows of the audience behind glass, leaning in.
+			draw_rect(Rect2(0.0, height * 0.12, width, height * 0.42), Color(0.75, 0.85, 1.0, 0.07))
+			draw_rect(Rect2(0.0, height * 0.54, width, 2.0), wall.lightened(0.3))
+			for row in range(2):
+				for seat in range(13):
+					var sway := sin(_time * 1.3 + seat * 0.9 + row * 2.0) * 1.5
+					var head := Vector2(width * (0.05 + seat * 0.075 + row * 0.035), height * (0.3 + row * 0.13) + sway)
+					draw_circle(head, 5.0, wall.lightened(0.22 + 0.08 * row))
+					draw_rect(Rect2(head.x - 6.0, head.y + 4.0, 12.0, height * 0.1), wall.lightened(0.14 + 0.08 * row))
+		"armoury":
+			# Racks of props: mallets, a hoop, a suspicious barrel.
+			for rack in range(3):
+				var left := width * (0.06 + rack * 0.33)
+				draw_rect(Rect2(left, height * 0.2, width * 0.22, 3.0), Color("8a7446"))
+				draw_rect(Rect2(left, height * 0.45, width * 0.22, 3.0), Color("8a7446"))
+				for prop in range(4):
+					var x := left + width * (0.025 + prop * 0.055)
+					draw_line(Vector2(x, height * 0.2), Vector2(x, height * 0.38), Color("b9a26a"), 2.0)
+					draw_rect(Rect2(x - 5.0, height * 0.38, 10.0, 7.0), Color("d8c58d") if prop % 2 == 0 else Color("c0443f"))
+			draw_rect(Rect2(width * 0.9, ground - height * 0.24, width * 0.07, height * 0.24), Color("6a4a2a"))
+			draw_rect(Rect2(width * 0.9, ground - height * 0.16, width * 0.07, 3.0), Color("3d2a17"))
+		"ballpit":
+			# A pit of balls up to the knees, and a slide into it.
+			var balls: Array[Color] = [Color("ff5d73"), Color("ffd23f"), Color("3bceac"), Color("4f9dff")]
+			for ball in range(46):
+				var bob := sin(_time * 1.6 + ball * 1.9) * 1.5
+				var at := Vector2(width * fmod(ball * 0.0731 + 0.02, 1.0), ground - 4.0 + fmod(ball * 7.0, 14.0) + bob)
+				draw_circle(at, 6.0, balls[ball % balls.size()])
+			draw_colored_polygon(PackedVector2Array([Vector2(width * 0.9, height * 0.2), Vector2(width, height * 0.2), Vector2(width, ground), Vector2(width * 0.78, ground)]), wall.lightened(0.14))
+		"chapel":
+			# A tall window, pews, and candles that almost go out.
+			var arch := PackedVector2Array([Vector2(width * 0.44, ground - height * 0.2), Vector2(width * 0.44, height * 0.25), Vector2(width * 0.5, height * 0.1), Vector2(width * 0.56, height * 0.25), Vector2(width * 0.56, ground - height * 0.2)])
+			draw_colored_polygon(arch, Color(0.85, 0.75, 1.0, 0.16))
+			draw_line(Vector2(width * 0.5, height * 0.1), Vector2(width * 0.5, ground - height * 0.2), wall.lightened(0.3), 2.0)
+			draw_line(Vector2(width * 0.44, height * 0.36), Vector2(width * 0.56, height * 0.36), wall.lightened(0.3), 2.0)
+			for pew in range(3):
+				draw_rect(Rect2(width * (0.03 + pew * 0.1), ground - height * 0.16, width * 0.08, height * 0.16), wall.lightened(0.1))
+				draw_rect(Rect2(width * (0.89 - pew * 0.1), ground - height * 0.16, width * 0.08, height * 0.16), wall.lightened(0.1))
+			for candle in range(4):
+				var wick := Vector2(width * (0.34 + candle * 0.1067), ground - height * 0.3)
+				draw_rect(Rect2(wick.x - 2.0, wick.y, 4.0, height * 0.1), Color("e9e2d0"))
+				draw_circle(wick - Vector2(0.0, 4.0), 3.0 + sin(_time * 5.0 + candle * 1.7), Color(1.0, 0.8, 0.35, 0.85))
+		"lift":
+			# A steel box: a seam down the middle, a cage wall, a floor counter.
+			draw_rect(Rect2(width * 0.498, 0.0, 3.0, ground), wall.darkened(0.35))
+			for bar in range(16):
+				draw_line(Vector2(width * bar / 15.0, 0.0), Vector2(width * bar / 15.0, height * 0.12), wall.lightened(0.2), 1.5)
+			draw_rect(Rect2(width * 0.44, height * 0.16, width * 0.12, height * 0.14), Color("0b0b0e"))
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(width * 0.44, height * 0.27), "B%d" % (1 + int(_time * 0.5) % 9), HORIZONTAL_ALIGNMENT_CENTER, width * 0.12, 16, BroadcastTheme.DANGER)
+			draw_rect(Rect2(width * 0.02, ground - height * 0.5, 4.0, height * 0.5), wall.lightened(0.25))
+			draw_rect(Rect2(width * 0.98 - 4.0, ground - height * 0.5, 4.0, height * 0.5), wall.lightened(0.25))
 		"corridor":
 			# Door frames marching off down the corridor, and whatever is in it.
 			for frame in range(4):

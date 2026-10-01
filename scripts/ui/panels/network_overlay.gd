@@ -26,7 +26,7 @@ const ORIGIN := Vector2(8, 24)
 
 var _profile: Profile
 var _format := "standard"
-## Which tree is on show: "network" or "resistance".
+## Which tree is on show: a key of Network.TREES.
 var _tab := "network"
 var _title: Label
 var _tabs: HBoxContainer
@@ -168,7 +168,7 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	_profile = profile
 	if not profile.formats().has(_format):
 		_format = "standard"
-	if not profile.owns(Network.RESISTANCE_ROOT):
+	if _tab == "resistance" and not profile.owns(Network.RESISTANCE_ROOT):
 		_tab = "network"
 	var news := PackedStringArray()
 	var season: Dictionary = report.get("season", {})
@@ -178,7 +178,7 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	if int(report.get("idle", 0)) > 0:
 		news.append("While you were gone, your reruns earned %d royalties." % int(report["idle"]))
 	if news.is_empty():
-		news.append("Every season you finish, cancelled or not, pays royalties and can earn more as a rerun while you're away. Spend them on the tree: you can see one step ahead of what you own. Press H for the handbook." if profile.seasons_played == 0 else "The reruns are running. The tree is waiting.")
+		news.append("Every season you finish, cancelled or not, pays royalties and can earn more as a rerun while you're away. Spend them on the trees (the tabs above): you can see one step ahead of what you own. Press H for the handbook." if profile.seasons_played == 0 else "The reruns are running. The trees are waiting.")
 	_news.text = "  ".join(news)
 	_refresh()
 	visible = true
@@ -193,23 +193,28 @@ func refresh() -> void:
 func _refresh() -> void:
 	var underground := _profile.owns(Network.RESISTANCE_ROOT)
 	_royalties.text = "ROYALTIES  %d%s" % [_profile.royalties, "     TRUST  %d" % _profile.trust if underground else ""]
-	_title.text = "THE RESISTANCE" if _tab == "resistance" else "THE NETWORK"
+	_title.text = str(Network.TREES[_tab]["name"])
 	_title.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.2) if _tab == "resistance" else BroadcastTheme.GOLD)
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)
 		child.queue_free()
-	if underground:
-		for tab: String in ["network", "resistance"]:
-			var button := Button.new()
-			button.text = "THE NETWORK" if tab == "network" else "THE OTHER LEDGER"
-			button.toggle_mode = true
-			button.button_pressed = tab == _tab
-			button.add_theme_font_size_override("font_size", 13)
-			button.focus_mode = Control.FOCUS_NONE
-			button.pressed.connect(func() -> void:
-				_tab = tab
-				_refresh())
-			_tabs.add_child(button)
+	# A tab for each tree, with how much of it is owned. The resistance's
+	# stays out of sight until the story hands over its root.
+	for tab: String in Network.TREES:
+		if tab == "resistance" and not underground:
+			continue
+		var nodes := Network.nodes_on(tab)
+		var owned := nodes.filter(func(node_id: String) -> bool: return _profile.owns(node_id)).size()
+		var button := Button.new()
+		button.text = "%s  %d/%d" % [Network.TREES[tab]["tab"], owned, nodes.size()]
+		button.toggle_mode = true
+		button.button_pressed = tab == _tab
+		button.add_theme_font_size_override("font_size", 13)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(func() -> void:
+			_tab = tab
+			_refresh())
+		_tabs.add_child(button)
 	_rebuild_tree()
 	_rebuild_formats()
 	_show_format()
@@ -244,10 +249,11 @@ func _rebuild_tree() -> void:
 	for child in _tree.get_children():
 		_tree.remove_child(child)
 		child.queue_free()
-	for index in range(Network.COLUMNS.size() if _tab == "network" else 0):
+	var columns: Array = Network.TREES[_tab]["columns"]
+	for index in range(columns.size()):
 		var heading := Label.new()
-		heading.text = Network.COLUMNS[index]
-		heading.position = Vector2(ORIGIN.x + index * COLUMN_STEP, ORIGIN.y + ROW_STEP - 15.0)
+		heading.text = str(columns[index])
+		heading.position = Vector2(ORIGIN.x + _column_x(_tab, index), ORIGIN.y + ROW_STEP - 15.0)
 		heading.size = Vector2(NODE_SIZE.x, 14)
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heading.add_theme_font_size_override("font_size", 11)
@@ -340,8 +346,9 @@ func _describe_daily() -> void:
 ## The info line's resting state: the format the next season will use.
 func _show_format() -> void:
 	var format: Dictionary = Network.FORMATS[_format]
-	if _tab == "resistance":
-		_info.text = "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."
+	var about := str(Network.TREES[_tab]["about"])
+	if not about.is_empty():
+		_info.text = about
 		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		return
 	_info.text = "NEXT: %s   %s" % [format["name"], format["text"]]
@@ -350,17 +357,30 @@ func _show_format() -> void:
 
 ## Whether a node belongs to the tree on show.
 func _on_tab(node_id: String) -> bool:
-	return Profile.is_resistance(node_id) == (_tab == "resistance")
+	return Network.tree_of(node_id) == _tab
+
+
+## Where column `index` of `tree` starts, from the left of the drawing. A
+## tree with few columns spreads them wider, and every tree is centred.
+func _column_x(tree: String, index: int) -> float:
+	var count := (Network.TREES[tree]["columns"] as Array).size()
+	var step := COLUMN_STEP if count > 4 else RESISTANCE_STEP
+	return _middle() + (index - (count - 1) * 0.5) * step
+
+
+## The middle of the drawing: where a tree's root sits.
+func _middle() -> float:
+	return (Network.COLUMNS.size() - 1) * 0.5 * COLUMN_STEP
 
 
 func _place(node_id: String) -> Vector2:
 	var node: Dictionary = Network.NODES[node_id]
 	var at: Vector2i = node["at"]
-	var middle := (Network.COLUMNS.size() - 1) * 0.5 * COLUMN_STEP
-	if Profile.is_resistance(node_id):
-		return ORIGIN + Vector2(middle + (at.x - 1) * RESISTANCE_STEP, (at.y + 0.5) * ROW_STEP)
-	# The pilot, and the top floor, sit over the middle of the tree.
-	var across := middle if node_id == Network.ROOT or node.get("centre", false) else at.x * COLUMN_STEP
+	var tree := Network.tree_of(node_id)
+	if tree == "resistance":
+		return ORIGIN + Vector2(_middle() + (at.x - 1) * RESISTANCE_STEP, (at.y + 0.5) * ROW_STEP)
+	# A root, and the top floor, sit over the middle of the tree.
+	var across := _middle() if node_id == Network.ROOT or node.get("centre", false) else _column_x(tree, at.x)
 	return ORIGIN + Vector2(across, at.y * ROW_STEP)
 
 
@@ -371,6 +391,9 @@ func _draw_tree() -> void:
 			continue
 		var top := _place(node_id) + Vector2(NODE_SIZE.x * 0.5, 0.0)
 		for required: String in Network.NODES[node_id]["requires"]:
+			# A root hangs off the pilot, which is on another tab.
+			if not _on_tab(required):
+				continue
 			var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)
 			var colour := BroadcastTheme.GOLD if _profile != null and _profile.owns(node_id) else BroadcastTheme.PANEL_EDGE
 			var bend := bottom.y + (top.y - bottom.y) * 0.3

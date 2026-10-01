@@ -19,7 +19,7 @@ You're the loyal showrunner of a deadly game show, working for the System. Each 
 - **Single player.** No networking.
 - **The player's role:** the System's loyal showrunner at the start, who slowly turns (the long story). The turn is the player's choice: there is a loyal ending and a rebel one.
 - **The season:** 100 contestants go in. Survivors become stars, and stars try to break the System: they sabotage hazards and shield weaker contestants. Your best ratings are also your biggest threat.
-- **Idle progression between runs** (the developer's preferred kind of incremental): reruns earn while away and feed a sprawling Network tree of unlocks. Built: 34 nodes so far.
+- **Idle progression between runs** (the developer's preferred kind of incremental): reruns earn while away and feed a sprawling Network tree of unlocks. Built: 78 nodes across four trees so far (the Network, the Backlot, the Talent Agency, and the resistance).
 - **Naming:** contestants are "contestants", never "crawlers". Sponsors and copy are invented: no real brands, and nothing from *Dungeon Crawler Carl* (whose main plot is also stars breaking a game show from inside, so keep our own spin: the producer as protagonist and the keep-them-barely-alive mechanic).
 
 ## The frame (decided September 30, 2026)

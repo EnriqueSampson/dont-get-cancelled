@@ -24,15 +24,15 @@ static func mark(data: Dictionary) -> Dictionary:
 		return {"glyph": "⚡", "color": Color("ffe14a")}
 	if data.has("wet"):
 		return {"glyph": "≈", "color": Color("4fb4ff")}
-	if data.has("bleed"):
+	if data.has("bleed") or data.has("per_bleed"):
 		return {"glyph": "♦", "color": BroadcastTheme.DANGER}
 	if data.has("calm") or data.has("rile") or data.has("cow"):
 		return {"glyph": "⚑", "color": BroadcastTheme.MAGENTA.lightened(0.25)}
-	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear"):
+	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear") or data.has("replay"):
 		return {"glyph": "★", "color": BroadcastTheme.GOLD}
 	if data.has("coin") or data.has("extremes") or int(data.get("max", 0)) - int(data.get("min", 0)) >= 8:
 		return {"glyph": "?", "color": BroadcastTheme.MAGENTA}
-	if data.has("half") or int(data.get("min", 0)) == int(data.get("max", 1)):
+	if data.has("half") or data.has("finish") or int(data.get("min", 0)) == int(data.get("max", 1)):
 		return {"glyph": "◎", "color": BroadcastTheme.CYAN}
 	if str(data["target"]) == "all":
 		return {"glyph": "✱", "color": Color("ff9a3d")}

@@ -89,6 +89,21 @@ func _run(path: String) -> void:
 	_check(await _play("sprinklers", -1) and target.wet, "a hit-everyone status card plays out")
 	_check(await _play("wirefloor", -1) and not target.wet, "a shock card plays out")
 	_check(await _play("sudden", -1) and episode.gasp_bonus > 0.0, "a room card plays out")
+	target.hp = 20
+	target.perk = "plain"
+	_check(await _play("cuecards", -1) and episode.hand.size() == 2, "a card that draws plays out")
+	_check(await _play("overtime", -1) and episode.airtime == 5, "a card that adds airtime plays out")
+	_check(await _play("laser", 0) and await _play("encore", -1) and episode.hand.has("laser"), "an encore plays out")
+	var seen := target.spectacle
+	_check(await _play("replay", 0) and target.spectacle > seen, "a replay plays out")
+	target.hp = 4
+	_check(await _play("finisher", 0) and target.hp == 1, "a finishing touch plays out")
+	target.hp = 20
+	target.bleed = 2
+	_check(await _play("salt", 0) and target.hp == 14, "salt in the wound plays out")
+	target.bleed = 0
+	_check(await _play("scapegoat", 0) and target.defiance >= 3, "a card that moves defiance plays out")
+	target.defiance = 0
 	target.perk = "fainter"
 	target.hp = 5
 	_check(await _play("laser", 0) and target.fainted, "a faint plays out")
@@ -168,6 +183,13 @@ func _run(path: String) -> void:
 		_check(_flow.profile.seen.has("receipt"), "which is put away once read")
 		_flow.profile.bought.append(Network.RESISTANCE_ROOT)
 		_flow.profile.seen.append("hijack")
+		var tree: Control = _flow.network.get("_tree")
+		var drawn := true
+		for tab: String in Network.TREES:
+			_flow.network.set("_tab", tab)
+			_flow.network.refresh()
+			drawn = drawn and tree.get_child_count() >= Network.nodes_on(tab).size()
+		_check(drawn, "every tree has a tab with all of its nodes on it")
 		_flow.network.set("_tab", "resistance")
 		_flow.network.refresh()
 		_flow.system.hijack("A TEST OF THE OTHER LINE", "CH 13")

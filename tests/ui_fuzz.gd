@@ -6,15 +6,29 @@ extends SceneTree
 ## paths the other tests don't reach. A script error stops whatever was
 ## running, so the run stalls and fails; the output also shows the error.
 ## Exit code = 1 on a stall, else 0.
-##   godot --headless --path . --script res://tests/ui_fuzz.gd -- [seasons] [seed]
+##   godot --headless --path . --script res://tests/ui_fuzz.gd -- [seasons] [seed] [trace]
+## A seed makes the whole run repeatable. With "trace", every change of
+## state is printed as it happens, so a crash can be placed.
 
 const SCENES: Array[String] = ["res://scenes/ControlRoom.tscn", "res://scenes/Main.tscn"]
 ## Frames with nothing changing before the run is called stalled.
 const STALL_FRAMES := 900
+## Seconds one frame may take before the watchdog ends the run. A layout
+## that never settles spins inside a single frame until the engine's
+## message queue overflows and it crashes; this stops it first, and says
+## where the run was.
+const FRAME_SECONDS := 4.0
 
 var _rng := RandomNumberGenerator.new()
 var _flow: ShowFlow
 var _failed := false
+var _trace := false
+## For the watchdog thread: when the last frame finished (msec), and what
+## the run was doing.
+var _last_frame := 0
+var _doing := ""
+var _watchdog := Thread.new()
+var _watching := true
 var _seen := {}
 
 
@@ -26,14 +40,29 @@ func _run_all() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := int(args[0]) if args.size() > 0 else 12
 	_rng.seed = int(args[1]) if args.size() > 1 else 20261001
+	_trace = args.has("trace")
 	ShowFlow.save_path = ""
+	ShowFlow.test_seed = int(_rng.seed)
+	_last_frame = Time.get_ticks_msec()
+	_watchdog.start(_watch)
 	for path in SCENES:
 		await _play(path, seasons)
 	var kinds := PackedStringArray(_seen.keys())
 	kinds.sort()
 	print("saw: %s" % ", ".join(kinds))
 	print("FAIL: the run stalled" if _failed else "PASS: %d seasons on each screen" % seasons)
+	_watching = false
+	_watchdog.wait_to_finish()
 	quit(1 if _failed else 0)
+
+
+## Runs on its own thread: ends the process if a frame never finishes.
+func _watch() -> void:
+	while _watching:
+		OS.delay_msec(250)
+		if Time.get_ticks_msec() - _last_frame > int(FRAME_SECONDS * 1000.0):
+			printerr("FAIL: a frame never finished (a layout that doesn't settle?) after: %s" % _doing)
+			OS.kill(OS.get_process_id())
 
 
 func _play(path: String, seasons: int) -> void:
@@ -47,8 +76,11 @@ func _play(path: String, seasons: int) -> void:
 	while _flow.profile.seasons_played < seasons and not _failed:
 		_step()
 		await process_frame
+		_last_frame = Time.get_ticks_msec()
 		var state := _fingerprint()
 		idle = idle + 1 if state == last else 0
+		if _trace and state != last:
+			printerr(state)
 		last = state
 		if idle > STALL_FRAMES:
 			_failed = true
@@ -101,6 +133,7 @@ func _on_network() -> void:
 	profile.trust_total += 1
 	for node_id: String in Network.NODES:
 		if profile.can_buy(node_id) and _rng.randf() < 0.3:
+			_say("buying %s" % node_id)
 			_flow.network.call("_buy", node_id)
 			_note("bought a node")
 	if not profile.season_in_progress.is_empty():
@@ -109,10 +142,12 @@ func _on_network() -> void:
 		return
 	if _rng.randf() < 0.2:
 		_note("daily")
+		_say("starting the daily")
 		_flow.network.start_daily.emit()
 		return
 	var formats := profile.formats()
 	var format := formats[_rng.randi_range(0, formats.size() - 1)]
+	_say("starting a %s season" % format)
 	_note("format %s" % format)
 	_flow.network.start_season.emit(format)
 
@@ -161,7 +196,11 @@ func _between_episodes() -> void:
 			if options[index]["enabled"]:
 				open.append(index)
 		_flow.overlay.call("_on_backstage", open[_rng.randi_range(0, open.size() - 1)])
+	_say("casting")
 	_flow.overlay.call("_show_casting")
+	if _rng.randf() < 0.5 and season.recast():
+		_note("second auditions")
+		_flow.overlay.call("_show_casting")
 	var candidates := season.casting_call()
 	var picks: Array[Contestant] = []
 	for candidate in candidates:
@@ -221,5 +260,14 @@ func _in_episode() -> void:
 	_flow.call("_on_contestant_picked", targets[_rng.randi_range(0, targets.size() - 1)])
 
 
+## With "trace", says what the run is about to do.
+func _say(what: String) -> void:
+	_doing = what
+	if _trace:
+		printerr("  " + what)
+
+
 func _note(kind: String) -> void:
+	if _trace and not _seen.has(kind):
+		printerr("first: %s" % kind)
 	_seen[kind] = true

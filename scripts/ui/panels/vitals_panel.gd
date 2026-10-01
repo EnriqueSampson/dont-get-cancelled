@@ -180,7 +180,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		_outlook.text = "GOT AWAY\npays %s, no close call" % LiveBadge.short_count(episode.payout(contestant)) if contestant.escaped else "DIED ON AIR\nshock pays %s" % LiveBadge.short_count(episode.payout(contestant))
 		_next.text = ""
 	var status := PackedStringArray()
-	if episode.cut_in_room() >= 0 and episode.cut_in_worst(contestant) >= contestant.hp:
+	if episode.cut_in_could_kill(contestant):
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
 	if contestant.protected:
 		status.append("MUST SURVIVE")
@@ -274,7 +274,15 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		_set_preview("HEALS %d-%d" % [int(data["heal_min"]), int(data["heal_max"])], BroadcastTheme.SAFE)
 		return
 	if data.has("spotlight"):
-		_set_preview("SPOTLIGHT: HITS COUNT +%d%%%s" % [roundi(float(data["spotlight"]) * 100.0), "  ·  DEFIANCE +%d" % int(data["rile"]) if data.has("rile") else ""], BroadcastTheme.GOLD)
+		var grudge := "  ·  DEFIANCE +%d" % int(data["rile"]) if data.has("rile") else ("  ·  DEFIANCE -%d" % mini(int(data["calm"]), _contestant.defiance) if data.has("calm") and _contestant.defiance > 0 else "")
+		_set_preview("SPOTLIGHT: HITS COUNT +%d%%%s" % [roundi(float(data["spotlight"]) * 100.0), grudge], BroadcastTheme.GOLD)
+		return
+	if data.has("replay"):
+		var again := _contestant.last_hit * float(data["replay"])
+		_set_preview("REPLAY: +%s SPECTACLE" % number(snappedf(again, 0.1)) if again > 0.0 else "NO HIT TO REPLAY YET", BroadcastTheme.GOLD if again > 0.0 else BroadcastTheme.MUTED)
+		return
+	if data.has("rile"):
+		_set_preview("DEFIANCE +%d%s" % [int(data["rile"]), "  ·  EVERYONE ELSE -%d" % int(data["cow"]) if data.has("cow") else ""], BroadcastTheme.MAGENTA.lightened(0.25))
 		return
 	if data.has("calm"):
 		_set_preview("DEFIANCE -%d" % mini(int(data["calm"]), _contestant.defiance) if _contestant.defiance > 0 else "NO GRUDGE TO SETTLE", BroadcastTheme.SAFE if _contestant.defiance > 0 else BroadcastTheme.MUTED)
@@ -289,7 +297,13 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 			effects.append("GETS WET")
 		if data.has("fear"):
 			effects.append("TERRIFIED THIS ROOM")
-		_set_preview("  ·  ".join(effects) if not effects.is_empty() else "NO EFFECT", BroadcastTheme.CYAN if not effects.is_empty() else BroadcastTheme.MUTED)
+		# Or a card that needs something they haven't got.
+		var nothing := "NO EFFECT"
+		if data.has("finish"):
+			nothing = "NEEDS %d HP OR LESS" % int(data["finish"])
+		elif data.has("per_bleed"):
+			nothing = "NOT BLEEDING: NOTHING HAPPENS"
+		_set_preview("  ·  ".join(effects) if not effects.is_empty() else nothing, BroadcastTheme.CYAN if not effects.is_empty() else BroadcastTheme.MUTED)
 		return
 	var takes := "TAKES %d-%d" % [damage.x, damage.y] if damage.x != damage.y else "TAKES %d" % damage.x
 	if damage.x != damage.y and (data.has("extremes") or episode.is_terrified(_contestant)):

@@ -4,9 +4,10 @@ extends RefCounted
 ## Every card, sponsor, room, perk and number the game runs on, in one place
 ## so tuning means editing this file.
 ##
-## Cards, sponsors, rooms and encounters carry a "tier". Tier 0 is what a
-## new showrunner starts with; anything higher has to be unlocked in the
-## Network tree (scripts/game/network.gd), by id. See available().
+## Cards, sponsors, rooms, perks, encounters and backstage events carry a
+## "tier". Tier 0 is what a new showrunner starts with; anything higher has
+## to be unlocked by a node on one of the trees (scripts/game/network.gd),
+## by id. See available().
 
 const GROUP_SIZE := 5
 const CAST_SIZE := 100
@@ -117,7 +118,12 @@ const PPV_VIEWERS := 40000
 ## (doubled on the wet). Statuses put on the target: "chill", "bleed", "wet",
 ## "fear". Room effects: "room_bonus", "gasp_bonus", "death_bonus". Defiance:
 ## "calm" (the target loses that much), "rile" (the target gains it), "cow"
-## (everyone else loses it).
+## (everyone else loses it), "rile_all" (everyone gains it). More damage
+## rules: "finish" (at that HP or less they drop to exactly 1 HP, ignoring
+## perks; otherwise nothing), "per_bleed" (that much for each point of
+## bleeding). And the rest: "replay" (the last hit they took counts for
+## spectacle again, times that), "draw" (cards drawn), "airtime" (added to
+## this room), "recall" (the last card played comes back to the hand).
 const CARDS := {
 	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "price": 20, "tier": 0},
 	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "price": 15, "tier": 0},
@@ -156,6 +162,25 @@ const CARDS := {
 	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "price": 30, "tier": 2},
 	# Shock value: deaths as a business plan.
 	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "price": 35, "tier": 2},
+	# The Backlot's props: more of everything.
+	"scalpel": {"name": "Surgical Strike", "cost": 2, "min": 3, "max": 3, "target": "one", "text": "Exactly 3 damage.", "price": 35, "tier": 3},
+	"finisher": {"name": "The Finishing Touch", "cost": 2, "finish": 4, "target": "one", "text": "At 4 HP or less, they drop to exactly 1 HP. Otherwise nothing happens.", "price": 45, "tier": 3},
+	"replay": {"name": "Slow-Motion Replay", "cost": 1, "replay": 1.0, "target": "one", "text": "No damage. The last hit they took counts for spectacle again.", "price": 35, "tier": 3},
+	"sympathy": {"name": "Sympathy Vote", "cost": 1, "spotlight": 0.5, "calm": 1, "target": "one", "text": "No damage. Their hits this room count +50%. Their defiance falls by 1.", "price": 30, "tier": 3},
+	"doubleornothing": {"name": "Double or Nothing", "cost": 1, "min": 2, "max": 9, "extremes": true, "target": "one", "text": "2 damage or 9. Nothing between.", "price": 30, "tier": 3},
+	"confetti": {"name": "Confetti Cannon", "cost": 2, "min": 1, "max": 6, "target": "all", "text": "1-6 damage to everyone. Festive.", "price": 40, "tier": 3},
+	"anvil": {"name": "Falling Anvil", "cost": 3, "min": 10, "max": 14, "target": "one", "text": "10-14 damage. A classic.", "price": 45, "tier": 3},
+	"blindfold": {"name": "Blindfold Round", "cost": 1, "fear": true, "target": "all", "text": "No damage. Everyone is terrified this room: hits roll lowest or highest.", "price": 25, "tier": 3},
+	"spa": {"name": "Spa Day", "cost": 2, "heal_min": 3, "heal_max": 5, "target": "all", "text": "Heal everyone 3-5. Cucumber slices not included.", "price": 40, "tier": 3},
+	"cuecards": {"name": "Cue Cards", "cost": 0, "draw": 2, "target": "none", "text": "Draw 2 cards.", "price": 30, "tier": 3},
+	"overtime": {"name": "Overtime", "cost": 0, "airtime": 2, "rile_all": 1, "target": "none", "text": "+2 airtime this room. Everyone's defiance rises by 1.", "price": 35, "tier": 3},
+	"encore": {"name": "Encore", "cost": 1, "recall": true, "target": "none", "text": "The last card you played comes back to your hand.", "price": 35, "tier": 3},
+	"hose": {"name": "Fire Hose", "cost": 1, "min": 1, "max": 2, "wet": true, "target": "all", "text": "1-2 damage to everyone. Everyone is wet.", "price": 35, "tier": 3},
+	"taser": {"name": "Stage Taser", "cost": 1, "min": 3, "max": 3, "shock": true, "target": "one", "text": "Exactly 3 shock damage. Double on the wet.", "price": 35, "tier": 3},
+	"glass": {"name": "Broken Glass Floor", "cost": 2, "bleed": 1, "target": "all", "text": "No damage now. Everyone bleeds 1 entering each room.", "price": 35, "tier": 3},
+	"salt": {"name": "Salt in the Wound", "cost": 1, "per_bleed": 3, "target": "one", "text": "3 damage for each point of bleeding. Nothing if they aren't.", "price": 30, "tier": 3},
+	"pep": {"name": "Pep Talk", "cost": 1, "calm": 1, "target": "all", "text": "No damage. Everyone's defiance falls by 1.", "price": 30, "tier": 3},
+	"scapegoat": {"name": "The Scapegoat", "cost": 1, "rile": 3, "cow": 2, "target": "one", "text": "No damage. Their defiance rises by 3. Everyone else's falls by 2.", "price": 30, "tier": 3},
 	# Defiance: a grudge is a resource.
 	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "price": 25, "tier": 2},
 	"example": {"name": "Make an Example", "cost": 2, "min": 3, "max": 6, "cow": 1, "target": "one", "text": "3-6 damage. Everyone else's defiance falls by 1.", "price": 35, "tier": 2},
@@ -184,6 +209,13 @@ const SPONSORS := {
 	"riot": {"name": "Riot Gear Rentals", "text": "+4% viewers for every point of unrest when the episode ends.", "price": 55, "tier": 2},
 	"goodcop": {"name": "Good Cop Coffee Co.", "text": "Entering each room, the most defiant contestant loses 1 defiance.", "price": 45, "tier": 2},
 	"ppv": {"name": "Pay-Per-View Uprisings", "text": "A mutiny adds 40,000 viewers.", "price": 50, "tier": 2},
+	"tabloid": {"name": "The Daily Gawp", "text": "The audience's favourite's hits count another +30%.", "price": 50, "tier": 3},
+	"pharma": {"name": "Mostly Legal Pharmaceuticals", "text": "Every heal restores 2 more.", "price": 40, "tier": 3},
+	"stopwatch": {"name": "Tick-Tock Stopwatches", "text": "Draw 1 more card in every new room.", "price": 55, "tier": 3},
+	"swimwear": {"name": "Soggy Bottom Swimwear", "text": "Hits on wet contestants count +50% spectacle.", "price": 45, "tier": 3},
+	"bookies": {"name": "Hi-Lo Bookmakers", "text": "A hit that rolls its highest number counts double spectacle.", "price": 50, "tier": 3},
+	"fanclub": {"name": "Official Fan Club Ltd", "text": "Every star alive when the episode ends adds 8,000 viewers.", "price": 45, "tier": 3},
+	"earlybird": {"name": "Early Bird Breakfast Cereal", "text": "+1 airtime in the first room and the last.", "price": 45, "tier": 3},
 }
 
 ## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.
@@ -201,6 +233,11 @@ const ROOMS := {
 	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 1},
 	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 1},
 	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 1},
+	"gallery": {"name": "THE VIEWING GALLERY", "text": "The audience is right there: gasps pay +50% here.", "gasp_bonus": 0.5, "tier": 3},
+	"armoury": {"name": "THE PROP ARMOURY", "text": "Draw 1 more card on the way in.", "draw": 1, "tier": 3},
+	"ballpit": {"name": "THE BALL PIT", "text": "Hit-everyone cards deal +1 here.", "all_bonus": 1, "tier": 3},
+	"chapel": {"name": "THE CHAPEL OF REST", "text": "Deaths here pay double. Everyone's defiance falls by 1 on the way in.", "death_bonus": 1.0, "enter_calm": 1, "tier": 3},
+	"lift": {"name": "THE SERVICE LIFT", "text": "1 less airtime, but every hit is worth +50% spectacle.", "airtime": -1, "room_bonus": 0.5, "tier": 3},
 	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0},
 }
 
@@ -209,7 +246,9 @@ const ROOMS := {
 ## forbids cards with that target; "airtime" changes airtime per room;
 ## "no_gasp" turns gasps off; "protect" marks one contestant whose death
 ## costs "penalty" of the episode's viewers; "need_death" costs "penalty"
-## if nobody dies.
+## if nobody dies; "need_all_hurt" costs "penalty" unless every contestant
+## takes a hit; "ban_heal" forbids heal cards; "target" raises the episode's
+## target by that share.
 const ORDER_EPISODES: Array[int] = [2, 4]
 const ORDERS := {
 	"nogroups": {"name": "NO GROUP HAZARDS", "text": "Legal says no hit-everyone cards this week.", "ban_target": "all"},
@@ -217,6 +256,9 @@ const ORDERS := {
 	"blood": {"name": "SOMEONE DIES TONIGHT", "text": "If nobody dies, the episode loses 30% of its viewers.", "need_death": true, "penalty": 0.3},
 	"cuts": {"name": "BUDGET CUTS", "text": "1 less airtime in every room.", "airtime": -1},
 	"family": {"name": "FAMILY HOUR", "text": "Gasps pay nothing this week.", "no_gasp": true},
+	"nomedics": {"name": "NO MEDICS ON SET", "text": "The insurance has lapsed: heal cards can't be played this week.", "ban_heal": true},
+	"sweeps": {"name": "SWEEPS WEEK", "text": "The target is 15% higher this week.", "target": 0.15},
+	"everybody": {"name": "EVERYBODY PLAYS", "text": "Every contestant must take a hit, or the episode loses 20% of its viewers.", "need_all_hurt": true, "penalty": 0.2},
 }
 
 ## Encounters: what the group can run into in a corridor between rooms. The
@@ -255,6 +297,31 @@ const ENCOUNTERS := {
 		{"label": "LET THEM USE IT", "text": "Your weakest contestant heals 5. Everyone's defiance falls by 1.", "heal_lowest": 5, "defiance": -1, "trust": 1},
 		{"label": "MAKE IT A SEGMENT", "text": "+15,000 viewers. Everyone heals 2.", "viewers": 15000, "heal": 2},
 	]},
+	"fan": {"tier": 3, "name": "A FAN WHO GOT IN", "text": "Someone in a homemade T-shirt has got past security and is hugging your contestants one at a time.", "options": [
+		{"label": "AIR THE HUGS", "text": "+15,000 viewers. Everyone heals 1.", "viewers": 15000, "heal": 1},
+		{"label": "CALL SECURITY, ON AIR", "text": "+30,000 viewers. Everyone's defiance rises by 1.", "viewers": 30000, "defiance": 1, "trust": -1},
+		{"label": "WALK THEM OUT QUIETLY", "text": "Everyone's defiance falls by 1.", "defiance": -1, "trust": 1},
+	]},
+	"vending": {"tier": 3, "name": "A VENDING MACHINE", "text": "It takes budget, not coins. Nobody knows who stocks it.", "options": [
+		{"label": "BUY A ROUND", "text": "-$20. Everyone heals 3.", "budget": -20, "heal": 3},
+		{"label": "SHAKE IT", "text": "Even odds: a Bandage Drone for your hand, or everyone takes 1 damage.", "coin": [{"card": "bandage"}, {"damage": [1, 1]}]},
+		{"label": "WALK PAST", "text": "Nothing happens."},
+	]},
+	"understudy": {"tier": 3, "name": "THE UNDERSTUDY", "text": "A contestant from the reserve list is standing in the corridor in full costume, just in case.", "options": [
+		{"label": "PUT THEM IN", "text": "They take a dead contestant's place, at low health.", "join": true},
+		{"label": "SWAP THEM IN", "text": "Your weakest contestant goes home. The understudy takes their place.", "trade": true, "trust": 1},
+		{"label": "SEND THEM BACK", "text": "+$10 from the costume deposit.", "budget": 10},
+	]},
+	"powercut": {"tier": 3, "name": "A POWER CUT", "text": "The lights go. The cameras have night vision. The contestants do not.", "options": [
+		{"label": "KEEP ROLLING", "text": "Everyone takes 1-3 damage. +25,000 viewers.", "damage": [1, 3], "viewers": 25000},
+		{"label": "FIND THE FUSE BOX", "text": "1 less airtime in the next room. Everyone's defiance falls by 1.", "airtime": -1, "defiance": -1, "trust": 1},
+		{"label": "SELL IT AS A SPECIAL", "text": "+$25. Everyone's defiance rises by 1.", "budget": 25, "defiance": 1},
+	]},
+	"escalator": {"tier": 3, "name": "THE BROKEN ESCALATOR", "text": "It is technically stairs now. Very fast stairs.", "options": [
+		{"label": "SEND THEM DOWN IT", "text": "Even odds: +35,000 viewers, or everyone takes 2-3 damage.", "coin": [{"viewers": 35000}, {"damage": [2, 3]}]},
+		{"label": "TAKE THE LIFT", "text": "+1 airtime in the next room. Everyone's defiance rises by 1.", "airtime": 1, "defiance": 1},
+		{"label": "TAKE THE STAIRS", "text": "Nothing happens."},
+	]},
 	"door": {"tier": 1, "name": "A DOOR THAT ISN'T ON THE FLOOR PLAN", "text": "It wasn't there last week. The System has no comment.", "options": [
 		{"label": "OPEN IT", "text": "Even odds: +40,000 viewers, or everyone takes 2 damage.", "coin": [{"viewers": 40000}, {"damage": [2, 2]}]},
 		{"label": "BOARD IT UP", "text": "Nothing happens. Probably."},
@@ -287,7 +354,7 @@ const SPECIAL_ENCOUNTERS := {
 ## opens with that share of its target already watching; {viewers} in the
 ## text), "target" (the next target, up or down by that share), "trust",
 ## "card" (joins the deck; "random" draws one from the pool, {card} in the
-## text), "coin" (two effect sets, one picked at random), and for the
+## text; "cards" for more than one), "coin" (two effect sets, one picked at random), and for the
 ## subject "subject_defiance" (-99 clears it), "subject_fame",
 ## "subject_heal" (99 is all of it), "subject_hurt" (never below 1 HP) and
 ## "subject_out" (they go home alive). "after" is what the page says once
@@ -333,6 +400,26 @@ const BACKSTAGE := {
 		{"label": "A SECOND OPINION", "text": "Even odds: {name} heals 6, or loses 2 HP.", "coin": [{"subject_heal": 6, "after": "The second medic is better. {name} heals 6."}, {"subject_hurt": 2, "after": "The second medic is the first medic in a hat. {name} loses 2 HP."}]},
 		{"label": "FILE THE REPORT", "text": "Nothing happens.", "after": "The report joins the others, in the drawer marked LATER."},
 	]},
+	"audit": {"tier": 3, "name": "THE AUDITORS", "text": "Two people in grey have asked to see the receipts. All of them.", "options": [
+		{"label": "SHOW THEM EVERYTHING", "text": "$20. The next target falls by 10%.", "price": 20, "target": -0.1, "after": "They find the books honest, which surprises everyone, including the books."},
+		{"label": "SHOW THEM THE GOOD ONES", "text": "Even odds: +$40, or the next target rises by 10%.", "coin": [{"budget": 40, "after": "They sign off on a refund. +$40. You do not ask what for."}, {"target": 0.1, "after": "They notice the other drawer. The next target rises by 10%."}]},
+		{"label": "BE OUT", "text": "Nothing happens.", "after": "You spend the afternoon in a supply cupboard. It is quite nice."},
+	]},
+	"visit": {"tier": 3, "subject": "defiant", "name": "A FAMILY VISIT", "text": "{name}'s family is in the car park with a banner. The banner has your name on it, and not kindly.", "options": [
+		{"label": "LET THEM IN", "text": "{name}'s defiance drops to 0.", "subject_defiance": -99, "trust": 1, "after": "Twenty minutes in the canteen. {name} comes back quieter, holding a sandwich in foil."},
+		{"label": "FILM THE REUNION", "text": "The next episode opens with {viewers} viewers already watching. {name}'s defiance rises by 1.", "head_start": 0.2, "subject_defiance": 1, "trust": -1, "after": "The banner tests very well with viewers aged 18 to 34."},
+		{"label": "SELL THEM TICKETS", "text": "+$25.", "budget": 25, "after": "Front row. Restricted view. No refunds."},
+	]},
+	"merch": {"tier": 3, "subject": "famous", "name": "THE MERCHANDISE MEETING", "text": "Marketing wants a doll of {name}. The doll screams when you squeeze it.", "options": [
+		{"label": "APPROVE THE DOLL", "text": "+$40. {name}'s defiance rises by 1.", "budget": 40, "subject_defiance": 1, "after": "{name} is shown the prototype. It screams. So, briefly, does {name}."},
+		{"label": "GIVE THEM A CUT", "text": "+$15. {name}'s defiance falls by 2.", "budget": 15, "subject_defiance": -2, "trust": 1, "after": "{name} now owns four percent of their own face."},
+		{"label": "PASS", "text": "Nothing happens.", "after": "Marketing leaves the prototype on your desk. It watches you."},
+	]},
+	"stunts": {"tier": 3, "name": "THE STUNT COORDINATOR QUITS", "text": "He has left a crate of things he says nobody should ever use, and a note that says the same thing in capitals.", "options": [
+		{"label": "USE THEM", "text": "Two random hazard cards join your deck.", "card": "random", "cards": 2, "after": "The crate is opened. The last of it was {card}."},
+		{"label": "ASK HIM BACK", "text": "$20. Survivors heal 3 more.", "price": 20, "heal": 3, "after": "He comes back for one week, and spends it padding things."},
+		{"label": "RETURN THE CRATE", "text": "+$20.", "budget": 20, "after": "The supplier refunds you and asks never to hear how you got it."},
+	]},
 }
 
 ## Sponsor demands: each episode, if you have a sponsor, one of them wants
@@ -343,19 +430,51 @@ const DEMANDS := {
 	"clean": {"text": "Nobody dies.", "pays": 20},
 	"bighit": {"text": "Land one hit of 8 or more.", "pays": 20},
 	"everyone": {"text": "Hurt every contestant at least once.", "pays": 25},
+	"calm": {"text": "No mutiny.", "pays": 20},
+	"gasp": {"text": "Get the audience to gasp.", "pays": 25},
+	"busy": {"text": "Play 10 cards or more.", "pays": 20},
+	"bloody": {"text": "Make someone bleed.", "pays": 20},
 }
 
-## Perks shape how a contestant takes damage. Weights pick them for the cast.
+## Perks shape how a contestant takes damage, earns and behaves. Weights
+## pick them for the cast, from the perks the season can use.
 const PERKS := {
-	"plain": {"name": "", "weight": 6, "text": ""},
-	"tough": {"name": "Tough", "weight": 2, "text": "Takes 1 less damage per hit."},
-	"fragile": {"name": "Fragile", "weight": 2, "text": "Takes 1 more damage per hit."},
-	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits. A dodge still earns half the hit's spectacle, and their gasps pay for the whole danger: the dodge makes them safer, not duller."},
-	"dramatic": {"name": "Dramatic", "weight": 2, "text": "Their spectacle counts 50% more."},
-	"pleader": {"name": "Pleader", "weight": 1, "text": "Begs at 5 HP or less: their hits count double."},
-	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room."},
-	"jumpy": {"name": "Jumpy", "weight": 1, "text": "Panics at 5 HP or less: hits roll lowest or highest only."},
+	"plain": {"name": "", "weight": 6, "text": "", "tier": 0},
+	"tough": {"name": "Tough", "weight": 2, "text": "Takes 1 less damage per hit.", "tier": 0},
+	"fragile": {"name": "Fragile", "weight": 2, "text": "Takes 1 more damage per hit.", "tier": 0},
+	"lucky": {"name": "Lucky", "weight": 2, "text": "Dodges 25% of hits. A dodge still earns half the hit's spectacle, and their gasps pay as if they couldn't dodge.", "tier": 0},
+	"dramatic": {"name": "Dramatic", "weight": 2, "text": "Their spectacle counts 50% more.", "tier": 0},
+	"pleader": {"name": "Pleader", "weight": 1, "text": "Begs at 5 HP or less: their hits count double.", "tier": 0},
+	"fainter": {"name": "Fainter", "weight": 1, "text": "Once an episode, a hit that leaves them at 3 HP or less makes them faint: untouchable for the rest of the room.", "tier": 0},
+	"jumpy": {"name": "Jumpy", "weight": 1, "text": "Panics at 5 HP or less: hits roll lowest or highest only.", "tier": 0},
+	# The Talent Agency's finds.
+	"ham": {"name": "Ham", "weight": 2, "text": "Plays to the camera: their gasps pay 50% more.", "tier": 3},
+	"hothead": {"name": "Hothead", "weight": 2, "text": "Arrives angry: 1 more defiance at the start of every episode. Their hits count 25% more.", "tier": 3},
+	"hardy": {"name": "Hardy", "weight": 2, "text": "Heals twice as much between episodes.", "tier": 3},
+	"veteran": {"name": "Veteran", "weight": 1, "text": "Has done a show before: arrives already known to the audience, one episode ahead of everyone else.", "tier": 3},
+	"stubborn": {"name": "Stubborn", "weight": 1, "text": "Once an episode, a hit that would kill them leaves them at 1 HP.", "tier": 3},
+	"brittle": {"name": "Brittle", "weight": 1, "text": "A hit of 5 or more deals 2 more.", "tier": 3},
+	"loyal": {"name": "Loyal", "weight": 1, "text": "Believes in the show: their defiance never rises.", "tier": 3},
+	"conductive": {"name": "Conductive", "weight": 1, "text": "Shock hits on them deal +2.", "tier": 3},
+	"beloved": {"name": "Beloved", "weight": 1, "text": "Their death pays double the shock, and everyone who watches it gains 2 defiance, not 1.", "tier": 3},
 }
+## What the perks above are worth, where it isn't a whole number in the text.
+const HAM_GASP := 1.5
+const HOTHEAD_SPECTACLE := 1.25
+const HARDY_HEAL := 2.0
+const BRITTLE_FROM := 5
+const BRITTLE_EXTRA := 2
+const CONDUCTIVE_EXTRA := 2
+const BELOVED_SHOCK := 2.0
+const BELOVED_GRIEF := 2
+## With the resistance's decoy, another desk's cut-in passes over anyone at
+## this HP or less.
+const CUT_IN_MERCY_HP := 3
+## What the Backlot's sponsors are worth.
+const TABLOID_BONUS := 0.3
+const PHARMA_HEAL := 2
+const SWIMWEAR_BONUS := 0.5
+const FAN_CLUB_VIEWERS := 8000
 
 
 ## Stitching, in the shop: two cards from the deck become one. The second
@@ -509,7 +628,7 @@ static func restore_stitched(saved: Dictionary) -> void:
 		_stitch_count = maxi(_stitch_count, int(id.get_slice("_", 1)))
 
 
-## Ids from `pool` (CARDS, SPONSORS, ROOMS, ENCOUNTERS or BACKSTAGE) a season can use:
+## Ids from `pool` (CARDS, SPONSORS, ROOMS, PERKS, ENCOUNTERS or BACKSTAGE) a season can use:
 ## the tier 0 ones plus whatever is in `unlocks`, or all of them if
 ## `everything` is set.
 static func available(pool: Dictionary, unlocks: Array[String], everything: bool) -> Array[String]:

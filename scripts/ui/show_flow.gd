@@ -19,6 +19,9 @@ const SLOT_COUNT := 5
 
 ## Where the profile is saved. Empty keeps it in memory only (the tests).
 static var save_path := "user://profile.json"
+## Tests set this to make a run repeatable: every season's seed and every
+## line the System picks then follow from it. 0 leaves both to chance.
+static var test_seed := 0
 ## How long the reel spins, the extra when the roll could kill, the silent
 ## beat before that roll lands, the gap between contestants hit by one card,
 ## and the pause before a gasp. A click skips whatever is left.
@@ -74,7 +77,10 @@ var _rng := RandomNumberGenerator.new()
 ## Wires the panels up and starts a season. Call once, after this node and
 ## every panel are in the tree.
 func start() -> void:
-	_rng.randomize()
+	if test_seed != 0:
+		_rng.seed = test_seed
+	else:
+		_rng.randomize()
 	sound = SoundBoard.new()
 	add_child(sound)
 	programme.ticked.connect(func() -> void: sound.play("tick"))
@@ -127,7 +133,7 @@ func _on_beat_closed() -> void:
 ## player has picked their group.
 func _new_season(format_id: String) -> void:
 	network.visible = false
-	season = Season.new(0, profile, format_id)
+	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id)
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	overlay.show_casting(season)

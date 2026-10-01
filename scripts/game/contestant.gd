@@ -11,7 +11,10 @@ var hp := 20
 ## Episodes survived; at Content.STAR_FAME they are a star.
 var fame := 0
 ## Stars grow defiant; past Content.DEFIANCE_TO_ACT they work against you.
-var defiance := 0
+## A Loyal contestant's never rises.
+var defiance := 0:
+	set(value):
+		defiance = mini(value, defiance) if perk == "loyal" else value
 ## Extra damage on their next hit (Frost Vent).
 var chill := 0
 ## Damage they take on entering each room. A heal card stops it.
@@ -46,6 +49,10 @@ var on_segment := false
 var running := false
 ## Got away. They are out of the show, alive.
 var escaped := false
+## The spectacle their last hit earned this episode, for a replay.
+var last_hit := 0.0
+## A Stubborn contestant has already refused to die this episode.
+var dug_in := false
 
 
 ## Still in the show: not dead, and not escaped.
@@ -56,6 +63,12 @@ func is_alive() -> bool:
 ## Whether a card can reach them: in the show, conscious and on the floor.
 func can_be_hit() -> bool:
 	return is_alive() and not fainted and not on_segment
+
+
+## Whether a lethal hit would leave them at 1 HP instead: Stubborn, once
+## an episode.
+func refuses_death() -> bool:
+	return perk == "stubborn" and not dug_in
 
 
 func is_star() -> bool:
@@ -99,3 +112,7 @@ func reset_for_episode() -> void:
 	protected = false
 	on_segment = false
 	running = false
+	last_hit = 0.0
+	dug_in = false
+	if perk == "hothead":
+		defiance += 1

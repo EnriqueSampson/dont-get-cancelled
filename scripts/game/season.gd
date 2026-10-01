@@ -55,6 +55,18 @@ var friendly_acts := false
 var bonus_cards: Array[String] = []
 var calm := 0
 var escape_pay := 1.0
+var order_penalty := 1.0
+var cut_in_mercy := false
+## What the Talent Agency has arranged: what writing someone out pays, what
+## a bribe costs less, whether each casting call's first candidate arrives
+## already known, and whether a casting call can be sent back once.
+var write_out_pay := 0
+var bribe_discount := 0
+var headhunters := false
+var can_recast := false
+var _recast_used := false
+## The share an executive order adds to this episode's target.
+var order_target := 0.0
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
@@ -79,13 +91,10 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		rng.seed = seed_value
 	else:
 		rng.randomize()
-	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng)
 	format = format_id
 	var rules: Dictionary = Network.FORMATS[format]
 	target_scale = float(rules.get("target_scale", 1.0))
-	for contestant in cast:
-		contestant.fame = int(rules.get("fame", 0))
-		contestant.defiance = int(rules.get("defiance", 0))
+	var newcomer_hp := 0
 	if profile != null:
 		everything = false
 		unlocks = profile.unlocks()
@@ -102,6 +111,21 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		escape_pay += profile.perk("escape_pay")
 		if profile.perk("bonus_bandage") > 0.0:
 			bonus_cards.append("bandage")
+		order_penalty = 1.0 - profile.perk("order_mercy")
+		cut_in_mercy = profile.perk("cut_in_mercy") > 0.0
+		newcomer_hp = int(profile.perk("newcomer_hp"))
+		write_out_pay = int(profile.perk("write_out_pay"))
+		bribe_discount = int(profile.perk("bribe_discount"))
+		headhunters = profile.perk("headhunters") > 0.0
+		can_recast = profile.perk("recast") > 0.0
+	budget += int(rules.get("budget", 0))
+	# The cast is rolled once the season knows which perks it can have.
+	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS))
+	for contestant in cast:
+		contestant.fame += int(rules.get("fame", 0))
+		contestant.defiance = int(rules.get("defiance", 0))
+		contestant.max_hp += newcomer_hp
+		contestant.hp = contestant.max_hp
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 
@@ -173,7 +197,7 @@ func episode_count() -> int:
 
 
 func target() -> int:
-	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus))
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus + order_target))
 
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
@@ -215,9 +239,32 @@ func open_slots() -> int:
 ## Safe to call again; it only ever adds people (after a write-out, say).
 func casting_call() -> Array[Contestant]:
 	var wanted := open_slots() + casting_extra
+	var fresh := candidates.is_empty()
 	while candidates.size() < wanted and not cast.is_empty():
 		candidates.append(cast.pop_back())
+	# Headhunters: the first face in a new call is one the audience knows.
+	if headhunters and fresh and not candidates.is_empty():
+		candidates[0].fame = maxi(candidates[0].fame, 1)
 	return candidates
+
+
+## Whether the casting call can be sent back for a fresh set: once per
+## call, with Second Auditions.
+func recast_available() -> bool:
+	return can_recast and not _recast_used and state == State.PLAYING and cast.size() >= candidates.size() and not candidates.is_empty()
+
+
+## Sends the candidates back to the cast and calls the same number of new
+## ones. Returns whether it happened.
+func recast() -> bool:
+	if not recast_available():
+		return false
+	_recast_used = true
+	for candidate in candidates:
+		cast.push_front(candidate)
+	candidates.clear()
+	casting_call()
+	return true
 
 
 ## Sends a surviving contestant home between episodes, alive, to make room
@@ -227,14 +274,20 @@ func write_out(contestant: Contestant) -> bool:
 		return false
 	group.erase(contestant)
 	trust += 2 if contestant.is_star() else 1
+	budget += write_out_pay
 	return true
+
+
+## What a bribe costs this season.
+func bribe_price() -> int:
+	return maxi(0, Content.BRIBE_PRICE - bribe_discount)
 
 
 ## Pays a contestant to forget their grievances: their defiance goes to 0.
 func bribe(contestant: Contestant) -> bool:
-	if budget < Content.BRIBE_PRICE or contestant.defiance <= 0 or not group.has(contestant):
+	if budget < bribe_price() or contestant.defiance <= 0 or not group.has(contestant):
 		return false
-	budget -= Content.BRIBE_PRICE
+	budget -= bribe_price()
 	contestant.defiance = 0
 	return true
 
@@ -272,9 +325,11 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale()}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy}
+	_recast_used = false
 	head_start = 0
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
+	order_target = float(episode.order_data().get("target", 0.0))
 	return episode
 
 
@@ -301,7 +356,7 @@ func end_episode() -> Dictionary:
 			contestant.fame += 1
 			if contestant.is_star():
 				contestant.defiance += 1
-			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share))
+			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share * (Content.HARDY_HEAL if contestant.perk == "hardy" else 1.0)))
 		elif contestant.hp <= 0:
 			dead += 1
 	deaths += dead
@@ -327,6 +382,7 @@ func end_episode() -> Dictionary:
 	else:
 		episode_index += 1
 	target_bonus = 0.0
+	order_target = 0.0
 	backstage_event = _roll_backstage() if state == State.PLAYING else ""
 	return results
 
@@ -484,7 +540,7 @@ func resolve_backstage(option_index: int) -> String:
 		if contestant.is_alive():
 			contestant.hp = mini(contestant.max_hp, contestant.hp + int(effects.get("heal", 0)))
 			contestant.defiance = maxi(0, contestant.defiance + int(effects.get("defiance", 0)))
-	if effects.has("card"):
+	for copy in range(int(effects.get("cards", 1)) if effects.has("card") else 0):
 		var card_id := str(effects["card"])
 		if card_id == "random":
 			var card_ids := pool_ids(Content.CARDS)

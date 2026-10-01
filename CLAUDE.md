@@ -11,13 +11,16 @@ godot --path .                                                 # play, in the 3D
 godot --path . res://scenes/Main.tscn                          # play on the flat screen
 godot --headless --path . --script res://tests/run_tests.gd    # rule checks; exit code = failures (a test stopped by a script error counts as one)
 godot --headless --path . --script res://tests/ui_smoke.gd     # plays every kind of roll through both screens
-godot --headless --path . --script res://tests/ui_fuzz.gd -- 40 # random play through whole seasons on both screens; fails if it stalls
+godot --headless --path . --script res://tests/ui_fuzz.gd -- 40 7 # random play through 40 seasons on both screens from seed 7; add "trace" to print every step. Fails if it stalls, and a watchdog ends it if one frame never finishes
+godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the Network tabs, a casting call and every room to PNGs (needs a renderer: no --headless; never touches the save)
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool
 godot --headless --path . --import                             # after adding a class_name script
 ```
 
 This project treats "type inferred from a Variant" as an error: give such variables explicit types.
+
+A layout that never settles hangs a frame until the engine's message queue overflows and Godot aborts with a crash report. The one that happened: a `ScrollContainer` whose bar showed and hid in turn, because the content (a flow of tiles of different heights) got shorter when the bar made the page narrower. Give such a container `SCROLL_MODE_RESERVE`. A wrapping `Label` also reports its height from the width it has had so far, so don't size anything from one before its first layout.
 
 After adding a `class_name` script while the editor is open, restart the editor (quit it, run `--import`, start `godot-dgc` again). An editor that was open when the script appeared never registers the class: it reports it as "not declared", and it can later write its stale class list over `.godot/global_script_class_cache.cfg`, after which the headless tests fail with "Could not find type". `--import` with the editor closed repairs it.
 
@@ -33,10 +36,10 @@ After adding a `class_name` script while the editor is open, restart the editor 
 - `scripts/game/` holds the rules, with no UI:
   - `content.gd`: every card, sponsor, room, perk, encounter, backstage event and number. A new card effect is a field here plus its handling in `episode.gd`;
   - `contestant.gd`;
-  - `cast_generator.gd`: the 100-contestant cast;
+  - `cast_generator.gd`: the 100-contestant cast (names, quirks, and perks from the ones the season can use);
   - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
   - `season.gd`: episodes, targets, casting, the rival desks, budget, shop and backstage events;
-  - `network.gd`: the Network tree and the season formats (what royalties buy);
+  - `network.gd`: the four trees (`TREES`: the Network, the Backlot, the Talent Agency, the resistance), their nodes and the season formats. A node unlocks content by id, adds perks to every season, or opens a format;
   - `story.gd`: the story beats, endings and what colleagues and contestants say, all as data keyed to the profile's record;
   - `profile.gd`: what carries over between seasons (royalties, nodes owned, the back catalogue of reruns), saved to `user://profile.json`. A `Season` made without a profile has every card, sponsor and room; made with one, only what the tree has unlocked;
   - `system_voice.gd`: the System's lines.

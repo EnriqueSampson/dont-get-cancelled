@@ -35,6 +35,14 @@ var demand_sponsor := ""
 var _heals_played := 0
 var _biggest_hit := 0
 var _hurt := {}
+var _cards_played := 0
+var _gasps := 0
+var _made_bleed := false
+## What the resistance has arranged: the share of an executive order's
+## penalty that still applies, and whether a cut-in passes over anyone at
+## CUT_IN_MERCY_HP or less.
+var _order_penalty := 1.0
+var _cut_in_mercy := false
 ## The audience's favourite this episode, or null: worth more to hurt, and
 ## costly to kill.
 var favourite: Contestant
@@ -97,8 +105,10 @@ var _rng: RandomNumberGenerator
 ## (whether the audience picks one), and "demand" with "demand_sponsor"
 ## (what a sponsor wants this episode, and which one), "head_start"
 ## (viewers already watching when it opens), "cut_in" (another desk's
-## hazard: {desk, room, card}) and "showdown" (a star may call one before
-## the last room).
+## hazard: {desk, room, card}), "showdown" (a star may call one before
+## the last room), "order_penalty" (the share of an executive order's
+## penalty that applies) and "cut_in_mercy" (a cut-in passes over the
+## nearly dead).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -115,6 +125,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	head_start = int(setup.get("head_start", 0))
 	cut_in = setup.get("cut_in", {})
 	showdown = bool(setup.get("showdown", false))
+	_order_penalty = float(setup.get("order_penalty", 1.0))
+	_cut_in_mercy = bool(setup.get("cut_in_mercy", false))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -179,7 +191,13 @@ func playable(hand_index: int) -> bool:
 	var data := card(hand_index)
 	if data.is_empty() or int(data["cost"]) > airtime:
 		return false
-	return str(order_data().get("ban_target", "")) != str(data["target"])
+	return not _banned(data)
+
+
+## Whether the executive order forbids a card.
+func _banned(data: Dictionary) -> bool:
+	var rules := order_data()
+	return str(rules.get("ban_target", "")) == str(data["target"]) or (rules.has("ban_heal") and data.has("heal_min"))
 
 
 ## Why the card at `hand_index` can't be played right now, in a few words
@@ -188,7 +206,7 @@ func blocked_reason(hand_index: int) -> String:
 	var data := card(hand_index)
 	if data.is_empty() or playable(hand_index):
 		return ""
-	if str(order_data().get("ban_target", "")) == str(data["target"]):
+	if _banned(data):
 		return "BANNED BY ORDER"
 	return "NEEDS %d AIRTIME" % int(data["cost"])
 
@@ -211,7 +229,22 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 	var data: Dictionary = Content.card(card_id)
 	airtime -= int(data["cost"])
 	hand.remove_at(hand_index)
+	_cards_played += 1
+	if data.has("recall") and not discard_pile.is_empty():
+		var again: String = discard_pile.pop_back()
+		hand.append(again)
+		events.append({"kind": "draw", "who": null, "amount": 1, "text": "%s: %s is back in your hand" % [data["name"], Content.card(again)["name"]]})
 	discard_pile.append(card_id)
+	if data.has("draw"):
+		_draw(int(data["draw"]))
+		events.append({"kind": "draw", "who": null, "amount": int(data["draw"]), "text": "%s: drew %d" % [data["name"], int(data["draw"])]})
+	if data.has("airtime"):
+		_shift_airtime(int(data["airtime"]), str(data["name"]))
+		events.append({"kind": "bonus", "who": null, "amount": int(data["airtime"]), "text": "%s: +%d airtime" % [data["name"], int(data["airtime"])]})
+	if data.has("rile_all"):
+		for contestant in alive():
+			contestant.defiance += int(data["rile_all"])
+		events.append({"kind": "unrest", "who": null, "amount": int(data["rile_all"]), "text": "%s: everyone's defiance rises" % data["name"]})
 	var targets: Array[Contestant] = []
 	match str(data["target"]):
 		"one":
@@ -236,6 +269,13 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		if data.has("spotlight"):
 			target.spotlight += float(data["spotlight"])
 			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s is in the spotlight" % target.display_name})
+		if data.has("replay"):
+			if target.last_hit > 0.0:
+				target.spectacle += target.last_hit * float(data["replay"])
+				events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s: %s's last hit, one more time" % [data["name"], target.display_name]})
+				events.append({"kind": "status", "who": target, "amount": 0, "text": "REPLAY"})
+			else:
+				events.append({"kind": "status", "who": target, "amount": 0, "text": "NOTHING TO REPLAY"})
 		if data.has("calm") or data.has("rile"):
 			target.defiance = maxi(0, target.defiance - int(data.get("calm", 0)) + int(data.get("rile", 0)))
 			events.append({"kind": "status", "who": target, "amount": 0, "text": "RILED" if data.has("rile") else "CALMER"})
@@ -264,7 +304,8 @@ func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if risk <= 0.0 or not target.is_alive() or gasp_rate() <= 0.0:
 		return events
-	target.gasp += risk * gasp_rate()
+	target.gasp += risk * gasp_rate() * (Content.HAM_GASP if target.perk == "ham" else 1.0)
+	_gasps += 1
 	var percent := roundi(risk * 100.0)
 	events.append({"kind": "gasp", "who": target, "amount": percent, "text": "%s survived a %d%% chance of dying" % [target.display_name, percent]})
 	if sponsors.has("cola"):
@@ -316,6 +357,8 @@ func hit_outcomes(card_id: String, target: Contestant) -> Array[Dictionary]:
 ## first lethal hit of an episode, so while it's unused a hit-everyone card
 ## can only kill someone after an earlier contestant's hit was lethal.
 func kill_chance(card_id: String, target: Contestant) -> float:
+	if target.refuses_death():
+		return 0.0
 	var own := _lethal_chance(card_id, target)
 	if own <= 0.0 or not sponsors.has("ogre") or _ogre_used:
 		return own
@@ -348,7 +391,11 @@ func spectacle_weight(target: Contestant) -> float:
 	if sponsors.has("agent") and target.is_star():
 		weight *= 1.5
 	if target == favourite:
-		weight *= 1.0 + Content.FAVOURITE_BONUS
+		weight *= 1.0 + Content.FAVOURITE_BONUS + (Content.TABLOID_BONUS if sponsors.has("tabloid") else 0.0)
+	if target.perk == "hothead":
+		weight *= Content.HOTHEAD_SPECTACLE
+	if target.wet and sponsors.has("swimwear"):
+		weight *= 1.0 + Content.SWIMWEAR_BONUS
 	return weight
 
 
@@ -382,8 +429,9 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 		contestant.running = false
 	room += 1
 	_encounter_done = false
-	_draw(Content.DRAW_PER_ROOM)
-	events.append({"kind": "draw", "who": null, "amount": Content.DRAW_PER_ROOM, "text": "Entering %s" % room_data()["name"]})
+	var drawn := Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0)
+	_draw(drawn)
+	events.append({"kind": "draw", "who": null, "amount": drawn, "text": "Entering %s" % room_data()["name"]})
 	events.append_array(_enter_room())
 	if sponsors.has("goodcop"):
 		var angriest: Contestant = null
@@ -396,11 +444,12 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
-	if not cut_in.is_empty() and int(cut_in["room"]) == room and not standing().is_empty():
-		var targets := standing()
-		_cut_in_target = targets[_rng.randi_range(0, targets.size() - 1)]
-		if not hold_cut_in:
-			events.append_array(resolve_cut_in())
+	if not cut_in.is_empty() and int(cut_in["room"]) == room:
+		var targets := cut_in_targets()
+		if not targets.is_empty():
+			_cut_in_target = targets[_rng.randi_range(0, targets.size() - 1)]
+			if not hold_cut_in:
+				events.append_array(resolve_cut_in())
 	return events
 
 
@@ -409,6 +458,15 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 ## The room another desk will cut in on, if it is still ahead; else -1.
 func cut_in_room() -> int:
 	return int(cut_in["room"]) if not cut_in.is_empty() and int(cut_in["room"]) > room else -1
+
+
+## Who a cut-in could land on: everyone standing, or, with the resistance's
+## decoy, everyone standing who isn't nearly dead.
+func cut_in_targets() -> Array[Contestant]:
+	var targets := standing()
+	if _cut_in_mercy:
+		targets = targets.filter(func(contestant: Contestant) -> bool: return contestant.hp > Content.CUT_IN_MERCY_HP)
+	return targets
 
 
 ## The most the coming cut-in could do to `contestant` as they stand,
@@ -437,9 +495,16 @@ func cut_in_range() -> Vector2i:
 func cut_in_risk() -> PackedStringArray:
 	var names := PackedStringArray()
 	for contestant in alive():
-		if cut_in_worst(contestant) >= contestant.hp:
+		if cut_in_could_kill(contestant):
 			names.append(contestant.display_name)
 	return names
+
+
+## Whether the coming cut-in could kill `contestant` as they stand.
+func cut_in_could_kill(contestant: Contestant) -> bool:
+	if cut_in_room() < 0 or contestant.refuses_death() or (_cut_in_mercy and contestant.hp <= Content.CUT_IN_MERCY_HP):
+		return false
+	return cut_in_worst(contestant) >= contestant.hp
 
 
 ## Whether a cut-in has picked its target and is waiting to land.
@@ -538,7 +603,7 @@ func act_chance(contestant: Contestant) -> float:
 ## Final tally: each contestant's state, spectacle, multiplier and viewers,
 ## plus "bonus" (sponsor money on top), "encounters" (viewers picked up in
 ## corridors), "head_start" (viewers who were watching before it began),
-## "unrest_bonus" and "mutiny" (what the defiance sponsors paid),
+## "unrest_bonus", "mutiny" and "fan_club" (what those sponsors paid),
 ## "order_factor" (what an executive order kept of it all) and the "total".
 func results() -> Dictionary:
 	var rows: Array[Dictionary] = []
@@ -561,8 +626,13 @@ func results() -> Dictionary:
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
 	var unrest_bonus := roundi(total * Content.RIOT_PER_UNREST * unrest()) if sponsors.has("riot") else 0
+	var fan_club := 0
+	if sponsors.has("fanclub"):
+		for contestant in alive():
+			if contestant.is_star():
+				fan_club += Content.FAN_CLUB_VIEWERS
 	var factor := order_factor() * favourite_factor()
-	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "unrest_bonus": unrest_bonus, "mutiny": mutiny_viewers, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start + unrest_bonus + mutiny_viewers) * factor)}
+	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "unrest_bonus": unrest_bonus, "mutiny": mutiny_viewers, "fan_club": fan_club, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start + unrest_bonus + mutiny_viewers + fan_club) * factor)}
 
 
 ## Whether the sponsor's demand is met as things stand (false with no demand).
@@ -578,6 +648,14 @@ func demand_met() -> bool:
 			return _biggest_hit >= 8
 		"everyone":
 			return contestants.all(func(contestant: Contestant) -> bool: return _hurt.has(contestant))
+		"calm":
+			return not _mutinied
+		"gasp":
+			return _gasps > 0
+		"busy":
+			return _cards_played >= 10
+		"bloody":
+			return _made_bleed
 	return false
 
 
@@ -596,13 +674,14 @@ func favourite_factor() -> float:
 ## unless the order has been broken.
 func order_factor() -> float:
 	var data := order_data()
-	if data.has("need_death") and deaths_here == 0:
-		return 1.0 - float(data["penalty"])
+	var broken := data.has("need_death") and deaths_here == 0
+	if data.has("need_all_hurt"):
+		broken = not contestants.all(func(contestant: Contestant) -> bool: return _hurt.has(contestant))
 	if data.has("protect"):
 		for contestant in contestants + fallen:
 			if contestant.protected and contestant.hp <= 0:
-				return 1.0 - float(data["penalty"])
-	return 1.0
+				broken = true
+	return 1.0 - float(data["penalty"]) * _order_penalty if broken else 1.0
 
 
 ## Viewers `contestant` would bring in if the episode ended now. Someone who
@@ -619,12 +698,14 @@ func _enter_room() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var rule := room_data()
 	room_bonus = float(rule.get("room_bonus", 0.0))
-	gasp_bonus = 0.0
-	death_bonus = 0.0
+	gasp_bonus = float(rule.get("gasp_bonus", 0.0))
+	death_bonus = float(rule.get("death_bonus", 0.0))
 	airtime_notes.clear()
 	airtime = Content.AIRTIME_PER_ROOM
 	if sponsors.has("intern"):
 		_shift_airtime(1, "Unpaid Intern")
+	if sponsors.has("earlybird") and (room == 0 or is_last_room()):
+		_shift_airtime(1, "Early Bird")
 	_shift_airtime(int(rule.get("airtime", 0)), str(rule["name"]).capitalize())
 	_shift_airtime(int(order_data().get("airtime", 0)), str(order_data().get("name", "")).capitalize())
 	_shift_airtime(_format_airtime, _format_name)
@@ -661,6 +742,8 @@ func _enter_room() -> Array[Dictionary]:
 			contestant.fear = true
 		if rule.has("enter_chill"):
 			contestant.chill += int(rule["enter_chill"])
+		if rule.has("enter_calm"):
+			contestant.defiance = maxi(0, contestant.defiance - int(rule["enter_calm"]))
 	var weakest := _weakest()
 	if rule.has("spotlight_lowest") and weakest != null:
 		weakest.spotlight += 1.0
@@ -683,6 +766,10 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 	var rolls: Array[int] = []
 	if data.has("half"):
 		rolls.append(floori(target.hp / 2.0))
+	elif data.has("finish"):
+		rolls.append(target.hp - 1 if target.hp > 1 and target.hp <= int(data["finish"]) else 0)
+	elif data.has("per_bleed"):
+		rolls.append(target.bleed * int(data["per_bleed"]))
 	elif data.has("coin"):
 		rolls.append(0)
 		rolls.append(int(data["coin"]))
@@ -703,18 +790,20 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 ## A roll after chill, sponsors, perks and water. A hit always does at least
 ## 1. "half" cards ignore all of it.
 func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
-	if data.has("half"):
+	if data.has("half") or data.has("finish"):
 		return rolled
 	var damage := rolled + target.chill + (1 if sponsors.has("splat") else 0)
-	if sponsors.has("megaphone") and str(data["target"]) == "all":
-		damage += 1
-	if sponsors.has("batteries") and data.has("shock"):
-		damage += 2
+	if str(data["target"]) == "all":
+		damage += (1 if sponsors.has("megaphone") else 0) + int(room_data().get("all_bonus", 0))
+	if data.has("shock"):
+		damage += (2 if sponsors.has("batteries") else 0) + (Content.CONDUCTIVE_EXTRA if target.perk == "conductive" else 0)
 	if target.perk == "tough":
 		damage -= 1
 	elif target.perk == "fragile":
 		damage += 1
 	damage = maxi(1, damage)
+	if target.perk == "brittle" and damage >= Content.BRITTLE_FROM:
+		damage += Content.BRITTLE_EXTRA
 	return damage * 2 if data.has("shock") and target.wet else damage
 
 
@@ -742,11 +831,14 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 		target.spectacle += _modified(rolled, target, data) * Content.LUCKY_DODGE_SPECTACLE * spectacle_weight(target)
 		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky) The crowd loved it."}]
 	var damage := _modified(rolled, target, data)
-	if not data.has("half"):
+	if not data.has("half") and not data.has("finish"):
 		target.chill = 0
 	if data.has("shock"):
 		target.wet = false
-	return _wound(target, damage, "hit")
+	# Hi-Lo Bookmakers pay out on a card's top roll, if it has more than one.
+	var rolls := _rolls(data, target)
+	var top_roll := sponsors.has("bookies") and rolls.size() > 1 and rolled == int(rolls.max())
+	return _wound(target, damage, "hit", 2.0 if top_roll else 1.0)
 
 
 ## Takes `damage` off `target` as an event of `kind` ("hit" or "bleed"),
@@ -754,26 +846,34 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 ## landing on 1 HP. `weight` scales the spectacle it earns.
 func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if damage >= target.hp and sponsors.has("ogre") and not _ogre_used:
+	if damage >= target.hp and target.refuses_death():
+		target.dug_in = true
+		damage = target.hp - 1
+		events.append({"kind": "saved", "who": target, "amount": 0, "text": "%s is too stubborn to die: left at 1 HP" % target.display_name})
+	elif damage >= target.hp and sponsors.has("ogre") and not _ogre_used:
 		_ogre_used = true
 		damage = target.hp - 1
 		events.append({"kind": "saved", "who": target, "amount": 0, "text": "Ogre-Shield Insurance: left at 1 HP"})
 	if damage <= 0:
 		return events
-	target.spectacle += damage * spectacle_weight(target) * weight
+	var earned := damage * spectacle_weight(target) * weight
+	target.spectacle += earned
+	if kind == "hit":
+		target.last_hit = earned
 	target.hp -= damage
 	_hurt[target] = true
 	if kind == "hit":
 		_biggest_hit = maxi(_biggest_hit, damage)
 	events.append({"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage})
 	if not target.is_alive():
-		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus)
+		var beloved := target.perk == "beloved"
+		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if beloved else 1.0)
 		deaths_here += 1
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
 		# Everyone else saw it.
 		if not alive().is_empty():
 			for witness in alive():
-				witness.defiance += 1
+				witness.defiance += Content.BELOVED_GRIEF if beloved else 1
 			events.append({"kind": "unrest", "who": null, "amount": 1, "text": "The group watched %s die. Everyone's defiance rises." % target.display_name})
 		return events
 	if kind != "hit":
@@ -792,7 +892,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 
 
 func _heal(target: Contestant, amount: int) -> Array[Dictionary]:
-	var healed := mini(target.max_hp - target.hp, amount)
+	var healed := mini(target.max_hp - target.hp, amount + (Content.PHARMA_HEAL if sponsors.has("pharma") else 0))
 	target.hp += healed
 	target.bleed = 0
 	if sponsors.has("plasters"):
@@ -807,6 +907,7 @@ func _afflict(target: Contestant, data: Dictionary) -> Array[Dictionary]:
 		target.chill += int(data["chill"])
 		events.append({"kind": "status", "who": target, "amount": 0, "text": "CHILLED"})
 	if data.has("bleed"):
+		_made_bleed = true
 		target.bleed += int(data["bleed"])
 		events.append({"kind": "status", "who": target, "amount": 0, "text": "BLEEDING"})
 	if data.has("wet"):
@@ -962,9 +1063,9 @@ func encounter_options() -> Array[Dictionary]:
 			if not effects.has("damage"):
 				continue
 			for contestant in standing():
-				if int(effects["damage"][1]) >= contestant.hp and not risk.has(contestant.display_name):
+				if int(effects["damage"][1]) >= contestant.hp and not contestant.refuses_death() and not risk.has(contestant.display_name):
 					risk.append(contestant.display_name)
-		if option.has("subject_damage") and subject != null and int(option["subject_damage"][1]) >= subject.hp:
+		if option.has("subject_damage") and subject != null and int(option["subject_damage"][1]) >= subject.hp and not subject.refuses_death():
 			risk.append(subject.display_name)
 		out.append({"label": option["label"], "text": _named(str(option["text"])), "enabled": enabled, "risk": risk})
 	return out
@@ -1018,7 +1119,7 @@ func _apply_effects(effects: Dictionary, subject: Contestant = null) -> Array[Di
 				if damage >= subject.hp:
 					deadly += 1
 			# Ogre-Shield would catch it, so there is nothing to gasp at.
-			var risk := 0.0 if sponsors.has("ogre") and not _ogre_used else deadly / float(int(span[1]) - int(span[0]) + 1)
+			var risk := 0.0 if subject.refuses_death() or (sponsors.has("ogre") and not _ogre_used) else deadly / float(int(span[1]) - int(span[0]) + 1)
 			events.append_array(_wound(subject, _rng.randi_range(int(span[0]), int(span[1])), "hit"))
 			events.append_array(_gasp(subject, risk))
 	if effects.has("airtime"):

@@ -14,9 +14,11 @@ extends RefCounted
 ## then says what the perk is. A node is revealed once everything it requires is owned; until
 ## then the tree shows only that something is there.
 ##
-## There is a second tree, the resistance: nodes with "tree": "resistance".
-## It is paid for in trust, which the contestants give for mercy, and it
-## stays out of sight until the story hands over its root (see Story).
+## There are four trees (TREES). A node belongs to the one named by its
+## "tree", or to the Network if it names none. The Backlot and the Talent
+## Agency are bought into with royalties, from their roots. The resistance
+## is paid for in trust, which the contestants give for mercy, and stays
+## out of sight until the story hands over its root (see Story).
 
 const ROOT := "pilot"
 ## The resistance tree's root, given by a story beat rather than bought.
@@ -42,6 +44,16 @@ const DAILY_STREAK_BONUS := 5
 const DAILY_STREAK_MAX := 5
 
 const COLUMNS: Array[String] = ["SYNDICATION", "PRODUCTION", "CRAFT", "HAZARDS", "MALPRACTICE", "WATERWORKS", "SALES", "FACILITIES"]
+
+## The trees, in tab order: the name on the tab and over the tree, the
+## headings over its columns, what its nodes cost ("royalties" or "trust"),
+## and what the screen says about it while nothing is pointed at.
+const TREES := {
+	"network": {"tab": "THE NETWORK", "name": "THE NETWORK", "columns": COLUMNS, "currency": "royalties", "about": ""},
+	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["PRECISION", "CHAOS", "FIRST AID", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
+	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
+	"resistance": {"tab": "THE OTHER LEDGER", "name": "THE RESISTANCE", "columns": [], "currency": "trust", "about": "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."},
+}
 
 const NODES := {
 	"pilot": {"name": "THE PILOT", "text": "The show that started it all. It's yours now.", "cost": 0, "requires": [], "at": Vector2i(3, 0)},
@@ -86,6 +98,42 @@ const NODES := {
 	"corridors": {"name": "THE BACK CORRIDORS", "cost": 60, "requires": ["rooms3"], "at": Vector2i(7, 4), "unlocks": ["blindspot", "contraband", "door"]},
 	# The top of the ladder. Owning it is the loyal ending.
 	"head": {"name": "HEAD OF PROGRAMMING", "text": "The top floor. All royalties are doubled, and the System reports to you.", "cost": 400, "requires": ["royalty1", "budget2", "sales3"], "at": Vector2i(3, 5), "centre": true, "perks": {"royalty_bonus": 1.0}},
+	# The Backlot: more of everything the show is made of.
+	"backlot": {"tree": "backlot", "name": "THE BACKLOT", "text": "A gate at the end of the car park, and a key. Everything behind it is yours to use.", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 0), "centre": true},
+	"editbay": {"tree": "backlot", "name": "THE EDIT BAY", "cost": 40, "requires": ["backlot"], "at": Vector2i(0, 1), "unlocks": ["scalpel", "replay"]},
+	"finishing": {"tree": "backlot", "name": "FINISHING SCHOOL", "cost": 65, "requires": ["editbay"], "at": Vector2i(0, 2), "unlocks": ["finisher", "sympathy"]},
+	"party": {"tree": "backlot", "name": "THE PARTY CUPBOARD", "cost": 40, "requires": ["backlot"], "at": Vector2i(1, 1), "unlocks": ["doubleornothing", "confetti"]},
+	"rigging": {"tree": "backlot", "name": "HEAVY RIGGING", "cost": 60, "requires": ["party"], "at": Vector2i(1, 2), "unlocks": ["anvil", "blindfold"]},
+	"bar": {"tree": "backlot", "name": "THE GREEN ROOM BAR", "cost": 40, "requires": ["backlot"], "at": Vector2i(2, 1), "unlocks": ["spa", "cuecards"]},
+	"union": {"tree": "backlot", "name": "UNION OVERTIME", "cost": 65, "requires": ["bar"], "at": Vector2i(2, 2), "unlocks": ["overtime", "encore"]},
+	"brigade": {"tree": "backlot", "name": "THE FIRE BRIGADE", "cost": 40, "requires": ["backlot"], "at": Vector2i(3, 1), "unlocks": ["hose", "taser"]},
+	"glaziers": {"tree": "backlot", "name": "THE GLAZIERS", "cost": 55, "requires": ["brigade"], "at": Vector2i(3, 2), "unlocks": ["glass", "salt"]},
+	"hr": {"tree": "backlot", "name": "HUMAN RESOURCES", "cost": 50, "requires": ["backlot"], "at": Vector2i(4, 1), "unlocks": ["pep", "scapegoat"]},
+	"liveaudience": {"tree": "backlot", "name": "LIVE STUDIO AUDIENCE", "text": "A new format.", "cost": 90, "requires": ["hr"], "at": Vector2i(4, 2), "format": "liveaudience"},
+	"telethon": {"tree": "backlot", "name": "THE TELETHON", "text": "A new format.", "cost": 90, "requires": ["liveaudience"], "at": Vector2i(4, 3), "format": "telethon"},
+	"sets1": {"tree": "backlot", "name": "THE NORTH WING", "cost": 45, "requires": ["backlot"], "at": Vector2i(5, 1), "unlocks": ["gallery", "armoury"]},
+	"sets2": {"tree": "backlot", "name": "THE ANNEX", "cost": 65, "requires": ["sets1"], "at": Vector2i(5, 2), "unlocks": ["ballpit", "lift"]},
+	"sets3": {"tree": "backlot", "name": "THE CHAPEL", "cost": 70, "requires": ["sets2"], "at": Vector2i(5, 3), "unlocks": ["chapel"]},
+	"passages1": {"tree": "backlot", "name": "THE PUBLIC ENTRANCE", "cost": 45, "requires": ["backlot"], "at": Vector2i(6, 1), "unlocks": ["fan", "vending", "understudy"]},
+	"passages2": {"tree": "backlot", "name": "THE FUSE BOX", "cost": 60, "requires": ["passages1"], "at": Vector2i(6, 2), "unlocks": ["powercut", "escalator"]},
+	"canteen": {"tree": "backlot", "name": "THE STAFF CANTEEN", "cost": 60, "requires": ["passages2"], "at": Vector2i(6, 3), "unlocks": ["audit", "visit", "merch", "stunts"]},
+	"classifieds": {"tree": "backlot", "name": "THE CLASSIFIEDS", "cost": 50, "requires": ["backlot"], "at": Vector2i(7, 1), "unlocks": ["pharma", "swimwear", "earlybird"]},
+	"primetime": {"tree": "backlot", "name": "PRIME TIME", "cost": 80, "requires": ["classifieds"], "at": Vector2i(7, 2), "unlocks": ["tabloid", "stopwatch", "bookies", "fanclub"]},
+	# The Talent Agency: who turns up, and in what state.
+	"agency": {"tree": "talent", "name": "THE TALENT AGENCY", "text": "A small office with a big rolodex. They know everyone who would sign anything.", "cost": 30, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true},
+	"scout1": {"tree": "talent", "name": "OPEN MIC NIGHTS", "cost": 30, "requires": ["agency"], "at": Vector2i(0, 1), "unlocks": ["ham", "hothead"]},
+	"scout2": {"tree": "talent", "name": "THE REUNION CIRCUIT", "cost": 45, "requires": ["scout1"], "at": Vector2i(0, 2), "unlocks": ["hardy", "veteran"]},
+	"scout3": {"tree": "talent", "name": "HARD CASES", "cost": 60, "requires": ["scout2"], "at": Vector2i(0, 3), "unlocks": ["stubborn", "brittle"]},
+	"scout4": {"tree": "talent", "name": "THE FAN CONVENTIONS", "cost": 80, "requires": ["scout3"], "at": Vector2i(0, 4), "unlocks": ["loyal", "conductive", "beloved"]},
+	"widernet": {"tree": "talent", "name": "A WIDER NET", "text": "Every casting call shows 1 more candidate.", "cost": 40, "requires": ["agency"], "at": Vector2i(1, 1), "perks": {"casting_extra": 1}},
+	"headhunters": {"tree": "talent", "name": "HEADHUNTERS", "text": "The first candidate in every casting call arrives already known to the audience: their hits count 20% more from the start.", "cost": 60, "requires": ["widernet"], "at": Vector2i(1, 2), "perks": {"headhunters": 1}},
+	"recast": {"tree": "talent", "name": "SECOND AUDITIONS", "text": "Once per casting call, you can send the candidates back and see a fresh set.", "cost": 80, "requires": ["headhunters"], "at": Vector2i(1, 3), "perks": {"recast": 1}},
+	"physicals": {"tree": "talent", "name": "PRE-SHOW PHYSICALS", "text": "Every contestant arrives with 2 more health.", "cost": 50, "requires": ["agency"], "at": Vector2i(2, 1), "perks": {"newcomer_hp": 2}},
+	"physio": {"tree": "talent", "name": "THE PHYSIO", "text": "Survivors heal 10% more between episodes.", "cost": 70, "requires": ["physicals"], "at": Vector2i(2, 2), "perks": {"heal": 0.1}},
+	"physicals2": {"tree": "talent", "name": "VITAMINS", "text": "Every contestant arrives with another 2 health.", "cost": 100, "requires": ["physio"], "at": Vector2i(2, 3), "perks": {"newcomer_hp": 2}},
+	"severance": {"tree": "talent", "name": "SEVERANCE", "text": "Writing a contestant out pays $15: the agency buys the contract back.", "cost": 35, "requires": ["agency"], "at": Vector2i(3, 1), "perks": {"write_out_pay": 15}},
+	"retainers": {"tree": "talent", "name": "RETAINERS", "text": "A bribe costs $10 less.", "cost": 50, "requires": ["severance"], "at": Vector2i(3, 2), "perks": {"bribe_discount": 10}},
+	"signing": {"tree": "talent", "name": "SIGNING BONUSES", "text": "Every season starts with $20 more.", "cost": 60, "requires": ["retainers"], "at": Vector2i(3, 3), "perks": {"budget": 20}},
 	# The resistance: bought with trust.
 	"contact": {"tree": "resistance", "name": "DESK 02", "text": "Wendell has been here longer than the System. He knows which doors stick.", "cost": 0, "requires": [], "at": Vector2i(1, 0)},
 	"whisper": {"tree": "resistance", "name": "THE WHISPER NETWORK", "text": "Defiant contestants stop going after you: no more sabotaged cards, stolen mics or covered cameras. They rally each other instead.", "cost": 3, "requires": ["contact"], "at": Vector2i(0, 1), "perks": {"friendly_acts": 1}},
@@ -93,6 +141,8 @@ const NODES := {
 	"calm": {"tree": "resistance", "name": "A WORD IN THE GREEN ROOM", "text": "Everyone's defiance drops by 1 at the start of every episode.", "cost": 4, "requires": ["contact"], "at": Vector2i(2, 1), "perks": {"calm": 1}},
 	"solidarity": {"tree": "resistance", "name": "SOLIDARITY", "text": "Survivors heal 20% more between episodes.", "cost": 5, "requires": ["whisper"], "at": Vector2i(0, 2), "perks": {"heal": 0.2}},
 	"exit": {"tree": "resistance", "name": "THE STAFF EXIT", "text": "A contestant who escapes pays three times their spectacle: the audience loves a getaway.", "cost": 5, "requires": ["bandages"], "at": Vector2i(1, 2), "perks": {"escape_pay": 2.0}},
+	"mole": {"tree": "resistance", "name": "A MOLE IN LEGAL", "text": "Breaking an executive order costs half as much.", "cost": 5, "requires": ["calm"], "at": Vector2i(2, 2), "perks": {"order_mercy": 0.5}},
+	"decoy": {"tree": "resistance", "name": "THE DECOY", "text": "When another desk cuts in, the group closes ranks: the hazard never lands on anyone at 3 HP or less.", "cost": 6, "requires": ["solidarity"], "at": Vector2i(0, 3), "perks": {"cut_in_mercy": 1}},
 	"signal": {"tree": "resistance", "name": "THE PIRATE SIGNAL", "text": "A new format.", "cost": 8, "requires": ["solidarity", "exit", "calm"], "at": Vector2i(1, 3), "format": "lastbroadcast"},
 }
 
@@ -100,12 +150,15 @@ const NODES := {
 ## with; "airtime" changes airtime in every room; "target_scale" scales the
 ## viewer targets; "no_fatigue" stops deaths paying less each time;
 ## "royalties" scales what the season earns the Network; "no_deaths" ends
-## the season the moment an episode finishes with anyone dead.
+## the season the moment an episode finishes with anyone dead; "budget" is
+## what the season starts with on top.
 const FORMATS := {
 	"standard": {"name": "THE STANDARD SEASON", "text": "A hundred nobodies, five episodes."},
 	"celebrity": {"name": "CELEBRITY SEASON", "text": "Everyone arrives famous: their hits count 40% more from the first episode, and they arrive with a grudge. Royalties +25%.", "fame": 2, "defiance": 1, "royalties": 1.25},
 	"shoestring": {"name": "SHOESTRING SEASON", "text": "1 less airtime in every room, and targets 20% lower. Royalties +50%.", "airtime": -1, "target_scale": 0.8, "royalties": 1.5},
 	"lastbroadcast": {"name": "THE LAST BROADCAST", "text": "Nobody dies on your watch: finish an episode with anyone dead and the season is over. Targets are halved, and it pays no royalties. Get all five episodes out and the doors open.", "no_deaths": true, "target_scale": 0.5, "royalties": 0.0},
+	"liveaudience": {"name": "LIVE STUDIO AUDIENCE", "text": "They clap when the sign says so: +1 airtime in every room. They also expect a show: targets 25% higher. Royalties +25%.", "airtime": 1, "target_scale": 1.25, "royalties": 1.25},
+	"telethon": {"name": "THE TELETHON", "text": "The phones are open: the season starts with $100. The pledges come with a number: targets 15% higher.", "budget": 100, "target_scale": 1.15},
 	"bloodsport": {"name": "BLOOD SPORT", "text": "The audience never tires of a death, and the contestants know it: everyone starts with 2 defiance. Royalties +25%.", "no_fatigue": true, "defiance": 2, "royalties": 1.25},
 }
 
@@ -121,10 +174,24 @@ static func describe(node_id: String) -> String:
 		return str(node["text"])
 	var names := PackedStringArray()
 	for id: String in node.get("unlocks", []):
-		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS, Content.BACKSTAGE]:
+		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.PERKS, Content.ENCOUNTERS, Content.BACKSTAGE]:
 			if pool.has(id):
 				names.append(str(pool[id]["name"]).capitalize())
 	return "Adds %s.%s" % [", ".join(names), " %s" % node["text"] if node.has("text") else ""]
+
+
+## The tree a node is on: a key of TREES.
+static func tree_of(node_id: String) -> String:
+	return str(NODES[node_id].get("tree", "network"))
+
+
+## The nodes on `tree`, in the order they are listed.
+static func nodes_on(tree: String) -> Array[String]:
+	var ids: Array[String] = []
+	for node_id: String in NODES:
+		if tree_of(node_id) == tree:
+			ids.append(node_id)
+	return ids
 
 
 ## What kind of thing a node adds: "cards", "sponsors", "rooms",
