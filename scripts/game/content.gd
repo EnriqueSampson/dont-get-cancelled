@@ -222,6 +222,64 @@ const ENCOUNTERS := {
 	]},
 }
 
+## Backstage: before the casting call for the episodes in BACKSTAGE_EPISODES
+## (counted from 0) something comes up behind the scenes, and the showrunner
+## picks one option. An event with a "subject" is about one survivor ("famous":
+## the best known, "defiant": the angriest, "weakest": the most hurt), whose
+## name replaces {name}; it needs a survivor to come up at all. An option's
+## effects: "price" (it costs that much budget), "budget", "heal" (every
+## survivor), "defiance" (every survivor), "head_start" (the next episode
+## opens with that share of its target already watching; {viewers} in the
+## text), "target" (the next target, up or down by that share), "trust",
+## "card" (joins the deck; "random" draws one from the pool, {card} in the
+## text), "coin" (two effect sets, one picked at random), and for the
+## subject "subject_defiance" (-99 clears it), "subject_fame",
+## "subject_heal" (99 is all of it), "subject_hurt" (never below 1 HP) and
+## "subject_out" (they go home alive). "after" is what the page says once
+## the choice is made.
+const BACKSTAGE_EPISODES: Array[int] = [1, 3]
+const BACKSTAGE := {
+	"agent": {"tier": 0, "subject": "famous", "name": "THE AGENT CALLS", "text": "{name}'s agent is on line two. {name} did not have an agent last week.", "options": [
+		{"label": "PAY THE RAISE", "text": "$25. {name}'s defiance drops to 0.", "price": 25, "subject_defiance": -99, "after": "{name} signs. The agent takes fifteen percent of the pen."},
+		{"label": "HANG UP", "text": "{name}'s defiance rises by 1.", "subject_defiance": 1, "after": "The agent calls back. You let it ring."},
+		{"label": "RELEASE THEM", "text": "{name} goes home alive, and a newcomer takes their place.", "subject_out": true, "after": "{name} leaves by the front door, which nobody has done before."},
+	]},
+	"leak": {"tier": 0, "name": "A LEAK TO THE PRESS", "text": "A tabloid has photographs of the Boiler Room. They are not flattering to the boiler.", "options": [
+		{"label": "LEAN INTO IT", "text": "The next episode opens with {viewers} viewers already watching. Everyone's defiance rises by 1.", "head_start": 0.2, "defiance": 1, "after": "The photographs run on the front page. The boiler gets its own fan club."},
+		{"label": "BUY THE PHOTOS", "text": "$20. Everyone's defiance falls by 1.", "price": 20, "defiance": -1, "after": "The photographs go in a drawer. The contestants notice that they did."},
+		{"label": "DENY EVERYTHING", "text": "Nothing happens.", "after": "There is no Boiler Room. There has never been a boiler."},
+	]},
+	"crew": {"tier": 0, "name": "THE CREW HAS A LIST", "text": "The camera operators have formed a committee. The committee has a list, and the list has a second page.", "options": [
+		{"label": "MEET THE LIST", "text": "Survivors heal 4 more. The next target rises by 10%.", "heal": 4, "target": 0.1, "after": "Shorter days, softer floors. The network notices the softer floors."},
+		{"label": "BUY THEM LUNCH", "text": "$15. Survivors heal 2 more.", "price": 15, "heal": 2, "after": "The committee adjourns for sandwiches. Some of the sandwiches reach the contestants."},
+		{"label": "LOSE THE LIST", "text": "+$15.", "budget": 15, "after": "The list is filed under the desk. The savings are filed under you."},
+	]},
+	"props": {"tier": 0, "name": "PROP DEPARTMENT CLEAR-OUT", "text": "Props is throwing things out. Some of them still work, which is why they are being thrown out.", "options": [
+		{"label": "TAKE THE BOX", "text": "A random hazard card joins your deck.", "card": "random", "after": "Inside the box: {card}. Mostly intact."},
+		{"label": "SELL THE BOX", "text": "+$25.", "budget": 25, "after": "Somebody across town now owns a box of your problems."},
+	]},
+	"fanmail": {"tier": 1, "subject": "famous", "name": "A SACK OF FAN MAIL", "text": "It is all for {name}. Some of it is ticking, but in a friendly way.", "options": [
+		{"label": "READ IT ON AIR", "text": "{name}'s hits count 20% more from now on. Their defiance rises by 1.", "subject_fame": 1, "subject_defiance": 1, "after": "{name} hears their own name read out forty times, and starts to believe it."},
+		{"label": "DELIVER IT QUIETLY", "text": "Everyone's defiance falls by 1.", "defiance": -1, "trust": 1, "after": "The sack goes round the green room. Somebody reads the kind ones aloud."},
+		{"label": "SELL THE ADDRESSES", "text": "+$30. Everyone's defiance rises by 1.", "budget": 30, "defiance": 1, "trust": -1, "after": "Forty fans receive a brochure for discount coffins. The contestants hear about it."},
+	]},
+	"lunch": {"tier": 1, "name": "LUNCH WITH AN EXECUTIVE", "text": "She has ordered for you. It is a salad and a bigger target.", "options": [
+		{"label": "TAKE THE DEAL", "text": "+$50 now. The next target rises by 15%.", "budget": 50, "target": 0.15, "after": "You shake on it. Her hand is cold and holds a pen."},
+		{"label": "ASK A FAVOUR", "text": "$30. The next target falls by 10%.", "price": 30, "target": -0.1, "after": "A number is quietly changed on a spreadsheet nobody admits to owning."},
+		{"label": "EAT THE SALAD", "text": "Nothing happens.", "after": "It is mostly leaves. So is the conversation."},
+	]},
+	"phone": {"tier": 1, "subject": "defiant", "name": "A CALL HOME", "text": "{name} wants one phone call. The phone in the green room is a prop, but there is a real one in your office.", "options": [
+		{"label": "LEND THEM YOURS", "text": "{name}'s defiance drops to 0.", "subject_defiance": -99, "trust": 1, "after": "{name} talks for an hour. You wait in the corridor, like a person."},
+		{"label": "AIR THE CALL", "text": "The next episode opens with {viewers} viewers already watching. {name}'s defiance rises by 2.", "head_start": 0.15, "subject_defiance": 2, "trust": -1, "after": "The nation hears {name}'s mother ask if they are eating properly."},
+		{"label": "CHARGE THEM FOR IT", "text": "+$20. {name}'s defiance rises by 1.", "budget": 20, "subject_defiance": 1, "after": "Long distance. You round up."},
+	]},
+	"medic": {"tier": 1, "subject": "weakest", "name": "THE MEDIC'S REPORT", "text": "The medic says {name} should not be on television. The medic says this about everyone.", "options": [
+		{"label": "PATCH THEM UP", "text": "$20. {name} is back to full health.", "price": 20, "subject_heal": 99, "after": "{name} is declared fit, in the sense that a coat fits."},
+		{"label": "A SECOND OPINION", "text": "Even odds: {name} heals 6, or loses 2 HP.", "coin": [{"subject_heal": 6, "after": "The second medic is better. {name} heals 6."}, {"subject_hurt": 2, "after": "The second medic is the first medic in a hat. {name} loses 2 HP."}]},
+		{"label": "FILE THE REPORT", "text": "Nothing happens.", "after": "The report joins the others, in the drawer marked LATER."},
+	]},
+}
+
 ## Sponsor demands: each episode, if you have a sponsor, one of them wants
 ## something from the show and pays "pays" into the budget if it gets it.
 const DEMANDS := {
@@ -321,7 +379,7 @@ static func restore_stitched(saved: Dictionary) -> void:
 		_stitch_count = maxi(_stitch_count, int(id.get_slice("_", 1)))
 
 
-## Ids from `pool` (CARDS, SPONSORS, ROOMS or ENCOUNTERS) a season can use:
+## Ids from `pool` (CARDS, SPONSORS, ROOMS, ENCOUNTERS or BACKSTAGE) a season can use:
 ## the tier 0 ones plus whatever is in `unlocks`, or all of them if
 ## `everything` is set.
 static func available(pool: Dictionary, unlocks: Array[String], everything: bool) -> Array[String]:

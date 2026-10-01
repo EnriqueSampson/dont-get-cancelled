@@ -4,7 +4,7 @@ extends RefCounted
 ## The Network: what a showrunner builds between seasons. Finished seasons go
 ## into a back catalogue and earn royalties as reruns, including while the
 ## game is closed. Royalties buy nodes on the tree below, which add cards,
-## sponsors, rooms and encounters to the pool, improve every season's start,
+## sponsors, rooms, encounters and backstage events to the pool, improve every season's start,
 ## grow the catalogue, and open new season formats.
 ##
 ## A node: "name", "text", "cost", "requires" (node ids that must be owned),
@@ -62,6 +62,7 @@ const NODES := {
 	"bloodsport": {"name": "BLOOD SPORT", "text": "A new format.", "cost": 120, "requires": ["shock"], "at": Vector2i(4, 4), "format": "bloodsport"},
 	"water": {"name": "WATERWORKS", "cost": 35, "requires": ["pilot"], "at": Vector2i(5, 1), "unlocks": ["bucket", "sprinklers", "buzzer"]},
 	"electric": {"name": "THE ELECTRICIANS", "cost": 60, "requires": ["water"], "at": Vector2i(5, 2), "unlocks": ["toaster", "wirefloor"]},
+	"cooler": {"name": "THE WATER COOLER", "cost": 45, "requires": ["electric"], "at": Vector2i(5, 3), "unlocks": ["fanmail", "lunch", "phone", "medic"]},
 	# Sponsors.
 	"sales1": {"name": "REGIONAL SALES", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters"]},
 	"sales2": {"name": "NATIONAL SALES", "cost": 55, "requires": ["sales1"], "at": Vector2i(6, 2), "unlocks": ["casino", "packed", "gym"]},
@@ -108,14 +109,14 @@ static func describe(node_id: String) -> String:
 		return str(node["text"])
 	var names := PackedStringArray()
 	for id: String in node.get("unlocks", []):
-		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS]:
+		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS, Content.BACKSTAGE]:
 			if pool.has(id):
 				names.append(str(pool[id]["name"]).capitalize())
 	return "Adds %s." % ", ".join(names)
 
 
 ## What kind of thing a node adds: "cards", "sponsors", "rooms",
-## "encounters", "format" or "perk".
+## "encounters", "backstage", "format" or "perk".
 static func kind(node_id: String) -> String:
 	var node: Dictionary = NODES[node_id]
 	if node.has("format"):
@@ -127,4 +128,6 @@ static func kind(node_id: String) -> String:
 		return "cards"
 	if Content.SPONSORS.has(unlocks[0]):
 		return "sponsors"
+	if Content.BACKSTAGE.has(unlocks[0]):
+		return "backstage"
 	return "rooms" if Content.ROOMS.has(unlocks[0]) else "encounters"

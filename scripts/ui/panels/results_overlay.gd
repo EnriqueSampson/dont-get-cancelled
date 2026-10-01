@@ -2,8 +2,9 @@ class_name ResultsOverlay
 extends ColorRect
 
 ## What comes up between episodes, a page at a time: the ratings and the
-## shop, then the casting call for the next episode. A season opens on the
-## casting call alone and ends on the ratings alone.
+## shop, whatever has come up backstage, then the casting call for the next
+## episode. A season opens on the casting call alone and ends on the ratings
+## alone.
 
 ## The player has cast the next episode: `picks` are the newcomers chosen.
 signal next_episode(picks: Array[Contestant])
@@ -74,6 +75,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_line("%s   %s   spectacle %s x %s%s = %s" % [contestant.display_name, row["label"], VitalsPanel.number(float(row["spectacle"])), VitalsPanel.number(float(row["multiplier"])), " x %s gasp" % VitalsPanel.number(1.0 + gasp) if gasp > 0.0 else "", LiveBadge.format_count(int(row["viewers"]))], BroadcastTheme.DANGER if not contestant.is_alive() else (BroadcastTheme.GOLD if float(row["multiplier"]) >= 3.0 else BroadcastTheme.TEXT))
 	if int(results["bonus"]) > 0:
 		_line("Packed House Seating Co.   nobody died   +%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
+	if int(results.get("head_start", 0)) > 0:
+		_line("Already watching when it opened   +%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
 	if int(results["encounters"]) > 0:
 		_line("In the corridors   +%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
@@ -83,7 +86,7 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 	if not season.episode.demand.is_empty():
 		var met: bool = results.get("demand_met", false)
 		_line("%s wanted: %s   %s" % [season.episode.demand_sponsor, Content.DEMANDS[season.episode.demand]["text"], "+$%d" % season.episode.demand_pays() if met else "not this time"], BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
-	var target := Content.EPISODE_TARGETS[mini(season.episode_index - (1 if season.state == Season.State.PLAYING else 0), season.episode_count() - 1)]
+	var target := int(results["target"])
 	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
 	if results.get("broken", false):
 		_note("Someone died on your watch. The Last Broadcast is over.", BroadcastTheme.DANGER)
@@ -100,7 +103,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_build_shop()
 		if not note.is_empty():
 			_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
-		_button("TO THE CASTING CALL ▶", _show_casting)
+		if season.backstage_event.is_empty():
+			_button("TO THE CASTING CALL ▶", _show_casting)
+		else:
+			_button("BACKSTAGE ▶", _show_backstage)
 	else:
 		var stars := PackedStringArray()
 		for contestant in season.group:
@@ -242,6 +248,44 @@ func _on_deck_card(index: int) -> void:
 		_season.stitch(_stitch_host, index)
 		_stitch_host = -1
 	_build_shop()
+
+
+# --- Backstage ---------------------------------------------------------------------
+
+## The page between the shop and the casting call, when something has come
+## up backstage: what it is, and the choices.
+func _show_backstage() -> void:
+	_clear()
+	var story := _season.backstage_story()
+	_note("BACKSTAGE  ·  BEFORE EPISODE %d  ·  BUDGET $%d" % [_season.episode_index + 1, _season.budget], BroadcastTheme.MUTED)
+	_heading(str(story["name"]), 36, BroadcastTheme.GOLD)
+	_note(str(story["text"]), BroadcastTheme.TEXT)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_box.add_child(row)
+	var options := _season.backstage_options()
+	for index in range(options.size()):
+		var option := options[index]
+		var tile := _tile(row, "%s\n%s" % [option["label"], option["text"]], Vector2(0, 110))
+		tile.add_theme_font_size_override("font_size", 14)
+		tile.disabled = not option["enabled"]
+		if tile.disabled:
+			tile.tooltip_text = "Not enough budget."
+		tile.pressed.connect(_on_backstage.bind(index))
+
+
+## The player has picked a backstage option: say what came of it.
+func _on_backstage(option: int) -> void:
+	var label := str(_season.backstage_options()[option]["label"])
+	var story := _season.backstage_story()
+	var after := _season.resolve_backstage(option)
+	if after.is_empty():
+		return
+	_clear()
+	_note("BACKSTAGE  ·  %s" % story["name"], BroadcastTheme.MUTED)
+	_heading(label, 36, BroadcastTheme.GOLD)
+	_note(after, BroadcastTheme.TEXT)
+	_button("TO THE CASTING CALL ▶", _show_casting)
 
 
 # --- The casting call --------------------------------------------------------------

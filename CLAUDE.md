@@ -31,11 +31,11 @@ After adding a `class_name` script while the editor is open, restart the editor 
 ## Layout
 
 - `scripts/game/` holds the rules, with no UI:
-  - `content.gd`: every card, sponsor, room, perk and number. A new card effect is a field here plus its handling in `episode.gd`;
+  - `content.gd`: every card, sponsor, room, perk, encounter, backstage event and number. A new card effect is a field here plus its handling in `episode.gd`;
   - `contestant.gd`;
   - `cast_generator.gd`: the 100-contestant cast;
   - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
-  - `season.gd`: episodes, targets, casting, the rival desks, budget and shop;
+  - `season.gd`: episodes, targets, casting, the rival desks, budget, shop and backstage events;
   - `network.gd`: the Network tree and the season formats (what royalties buy);
   - `story.gd`: the story beats, endings and what colleagues and contestants say, all as data keyed to the profile's record;
   - `profile.gd`: what carries over between seasons (royalties, nodes owned, the back catalogue of reruns), saved to `user://profile.json`. A `Season` made without a profile has every card, sponsor and room; made with one, only what the tree has unlocked;

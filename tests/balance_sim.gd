@@ -34,9 +34,12 @@ func _initialize() -> void:
 
 func _run(bot: String, seasons: int) -> void:
 	var reached: Array[int] = []
+	# Counted against each season's own target: a backstage deal can move it.
+	var passed: Array[int] = []
 	var viewers: Array[Array] = []
 	for episode_index in range(Content.EPISODE_TARGETS.size()):
 		reached.append(0)
+		passed.append(0)
 		viewers.append([])
 	var renewed := 0
 	var deaths := 0
@@ -52,9 +55,13 @@ func _run(bot: String, seasons: int) -> void:
 			var episode := season.begin_episode()
 			_episodes_left = season.episode_count() - 1 - season.episode_index
 			_play_episode(episode, bot)
+			var target := season.target()
 			var results := season.end_episode()
 			viewers[index].append(int(results["total"]))
+			if int(results["total"]) >= target:
+				passed[index] += 1
 			_shop(season)
+			_backstage(season, bot)
 		deaths += season.deaths
 		if season.state == Season.State.RENEWED:
 			renewed += 1
@@ -63,16 +70,20 @@ func _run(bot: String, seasons: int) -> void:
 		var list: Array = viewers[index]
 		list.sort()
 		var median := int(list[list.size() / 2]) if not list.is_empty() else 0
-		var passed := list.filter(func(value: int) -> bool: return value >= Content.EPISODE_TARGETS[index]).size()
-		print("episode %d  target %6d  reached %3d  median %6d  passed %3d" % [index + 1, Content.EPISODE_TARGETS[index], reached[index], median, passed])
+		print("episode %d  target %6d  reached %3d  median %6d  passed %3d" % [index + 1, Content.EPISODE_TARGETS[index], reached[index], median, passed[index]])
 	print("renewed %d of %d seasons  ·  %.1f deaths per episode" % [renewed, seasons, deaths / float(maxi(1, episodes))])
 
 
 func _play_episode(episode: Episode, bot: String) -> void:
 	while true:
 		var best := _best_play(episode, bot)
+		var plays := 0
 		while not best.is_empty():
-			episode.play(int(best["hand"]), int(best["target"]))
+			# A play that does nothing would be chosen again for ever.
+			plays += 1
+			if episode.play(int(best["hand"]), int(best["target"])).is_empty() or plays > 200:
+				printerr("%s is stuck on %s (hand %s, airtime %d)" % [bot, best, episode.hand, episode.airtime])
+				break
 			best = _best_play(episode, bot)
 		if episode.is_last_room():
 			return
@@ -117,6 +128,8 @@ func _best_play(episode: Episode, bot: String) -> Dictionary:
 	for hand_index in range(episode.hand.size()):
 		var data := episode.card(hand_index)
 		var cost := int(data["cost"])
+		if not episode.playable(hand_index):
+			continue
 		if data.has("spotlight") and int(best["target"]) >= 0 and episode.contestants[int(best["target"])].spotlight <= 1.0:
 			return {"hand": hand_index, "target": int(best["target"]), "cost": cost}
 		if data.has("room_bonus") and episode.room_bonus == 0.0 and episode.airtime >= cost + int(best["cost"]):
@@ -177,6 +190,20 @@ func _shop(season: Season) -> void:
 	for card_id in offers["cards"]:
 		if _hurts(Content.CARDS[card_id]):
 			season.buy_card(card_id)
+
+
+## Backstage, the cautious bot takes the last option that keeps everyone
+## (usually the quiet one) and the others the first they can pay for.
+func _backstage(season: Season, bot: String) -> void:
+	var options := season.backstage_options()
+	if options.is_empty():
+		return
+	var effects: Array = Content.BACKSTAGE[season.backstage_event]["options"]
+	var pick := -1
+	for index in range(options.size()):
+		if options[index]["enabled"] and not effects[index].has("subject_out") and (pick < 0 or bot == "cautious"):
+			pick = index
+	season.resolve_backstage(pick)
 
 
 ## Whether a card deals damage. The bots ignore the rest, except Guilt Trip

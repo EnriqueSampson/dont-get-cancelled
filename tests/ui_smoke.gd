@@ -164,6 +164,11 @@ func _run(path: String) -> void:
 		_flow.overlay.call("_on_deck_card", 8)
 		_check(_flow.season.deck.size() == 8, "and cuts one")
 		_check(_flow.overlay.get("_offers") == offers, "without the offers changing for free")
+		_check(not _flow.season.backstage_event.is_empty(), "something has come up backstage")
+		_flow.overlay.call("_show_backstage")
+		await process_frame
+		_flow.overlay.call("_on_backstage", _flow.season.backstage_options().size() - 1)
+		_check(_flow.season.backstage_event.is_empty() and _flow.season.backstage_seen.size() == 1, "and picking an option puts it away")
 		_flow.overlay.call("_show_casting")
 		await process_frame
 		_flow.call("_start_episode")

@@ -163,7 +163,7 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 		system.say(SystemVoice.line("episode_start", [season.episode_index + 1, LiveBadge.format_count(season.target())], _rng))
 	programme.idle(episode)
 	programme.stage.show_episode(episode)
-	ratings.set_viewers(0, season.target(), false)
+	ratings.set_viewers(int(episode.results()["total"]), season.target(), false)
 	_refresh()
 	episode_started.emit()
 

@@ -96,7 +96,7 @@ func _step() -> void:
 func _on_network() -> void:
 	var profile := _flow.profile
 	# A generous allowance, so the trees get explored.
-	profile.royalties += 15
+	profile.royalties += 60
 	profile.trust += 1
 	profile.trust_total += 1
 	for node_id: String in Network.NODES:
@@ -147,6 +147,15 @@ func _between_episodes() -> void:
 		_note("quit to the network")
 		_flow.call("_open_network", {})
 		return
+	if not season.backstage_event.is_empty():
+		_note("backstage %s" % season.backstage_event)
+		_flow.overlay.call("_show_backstage")
+		var options := season.backstage_options()
+		var open: Array[int] = []
+		for index in range(options.size()):
+			if options[index]["enabled"]:
+				open.append(index)
+		_flow.overlay.call("_on_backstage", open[_rng.randi_range(0, open.size() - 1)])
 	_flow.overlay.call("_show_casting")
 	var candidates := season.casting_call()
 	var picks: Array[Contestant] = []

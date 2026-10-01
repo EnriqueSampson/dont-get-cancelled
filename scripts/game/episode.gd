@@ -47,6 +47,8 @@ var fallen: Array[Contestant] = []
 ## Viewers and budget picked up in encounters.
 var bonus_viewers := 0
 var budget_bonus := 0
+## Viewers already watching when the episode opened (a backstage choice).
+var head_start := 0
 ## What the contestants made of this episode's choices: up for mercy in a
 ## corridor or letting a runner go, down for cruelty. See Profile.trust.
 var trust := 0
@@ -79,7 +81,8 @@ var _rng: RandomNumberGenerator
 ## act against your hand, airtime or cameras), "escape_pay" (what an
 ## escaped contestant's spectacle is multiplied by) and "favourite"
 ## (whether the audience picks one), and "demand" with "demand_sponsor"
-## (what a sponsor wants this episode, and which one).
+## (what a sponsor wants this episode, and which one), and "head_start"
+## (viewers already watching when it opens).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -93,6 +96,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_format_name = str(setup.get("airtime_why", ""))
 	_friendly_acts = bool(setup.get("friendly_acts", false))
 	_escape_pay = float(setup.get("escape_pay", 1.0))
+	head_start = int(setup.get("head_start", 0))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -366,8 +370,8 @@ func act_chance(contestant: Contestant) -> float:
 
 ## Final tally: each contestant's state, spectacle, multiplier and viewers,
 ## plus "bonus" (sponsor money on top), "encounters" (viewers picked up in
-## corridors), "order_factor" (what an executive order kept of it all) and
-## the "total".
+## corridors), "head_start" (viewers who were watching before it began),
+## "order_factor" (what an executive order kept of it all) and the "total".
 func results() -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var total := 0
@@ -389,7 +393,7 @@ func results() -> Dictionary:
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
 	var factor := order_factor() * favourite_factor()
-	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers) * factor)}
+	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start) * factor)}
 
 
 ## Whether the sponsor's demand is met as things stand (false with no demand).

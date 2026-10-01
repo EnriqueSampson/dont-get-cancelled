@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -547,14 +547,14 @@ func _test_network_tree() -> void:
 		for required: String in node["requires"]:
 			sound = sound and Network.NODES.has(required)
 		for id: String in node.get("unlocks", []):
-			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.ENCOUNTERS.has(id))
+			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.ENCOUNTERS.has(id) or Content.BACKSTAGE.has(id))
 			unlockable[id] = true
 		if node.has("format"):
 			sound = sound and Network.FORMATS.has(node["format"])
 		sound = sound and not Network.describe(node_id).is_empty()
 	_check(sound, "every Network node has its own place, real prerequisites and real content")
 	var reachable := true
-	for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS]:
+	for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.ENCOUNTERS, Content.BACKSTAGE]:
 		for id: String in pool:
 			reachable = reachable and (int(pool[id]["tier"]) == 0 or unlockable.has(id))
 	_check(reachable, "everything beyond the starting pool is unlocked by some node")
@@ -885,13 +885,76 @@ func _test_season_flow() -> void:
 	shop.budget = 1000
 	var offers := shop.shop_offers()
 	_check((offers["cards"] as Array).size() == 3 and shop.buy_sponsor(str(offers["sponsor"])) and shop.buy_card(offers["cards"][0]), "the shop sells cards and sponsors")
+	_finished = true
+
+
+func _test_backstage() -> void:
+	var events_sound := true
+	for id: String in Content.BACKSTAGE:
+		var data: Dictionary = Content.BACKSTAGE[id]
+		events_sound = events_sound and (data["options"] as Array).size() >= 2 and ["", "famous", "defiant", "weakest"].has(str(data.get("subject", "")))
+		for option: Dictionary in data["options"]:
+			var sides: Array = option.get("coin", [option])
+			for side: Dictionary in sides:
+				events_sound = events_sound and side.has("after")
+	_check(events_sound, "every backstage event has options, a known subject and something to say afterwards")
+	var season := Season.new(91)
+	season.begin_episode()
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+		contestant.hp = 4
+	season.end_episode()
+	_check(season.episode_index == Content.BACKSTAGE_EPISODES[0] and Content.BACKSTAGE.has(season.backstage_event), "something comes up backstage before the second episode")
+	season.group[2].fame = 3
+	season.group[2].defiance = 2
+	season.group[2].display_name = "Morag Pew"
+	season.backstage_event = "agent"
+	season.budget = 30
+	_check(season.backstage_subject() == season.group[2] and str(season.backstage_story()["text"]).begins_with("Morag Pew's agent") and season.backstage_options()[0]["enabled"], "an event about someone names the best-known survivor")
+	var after := season.resolve_backstage(0)
+	_check(season.budget == 5 and season.group[2].defiance == 0 and after.begins_with("Morag Pew signs") and season.backstage_event.is_empty() and season.backstage_seen.has("agent"), "paying the agent settles their defiance, and the event is put away")
+	season.backstage_event = "lunch"
+	_check(not season.backstage_options()[1]["enabled"] and season.resolve_backstage(1).is_empty() and season.backstage_event == "lunch", "an option you can't pay for stays shut")
+	var before := season.target()
+	season.resolve_backstage(0)
+	_check(season.budget == 55 and season.target() == roundi(before * 1.15), "an executive's deal pays now and raises the next target")
+	season.backstage_event = "leak"
+	_check(str(season.backstage_options()[0]["text"]).contains("15,000 viewers"), "a head start is shown as a share of the next target")
+	season.resolve_backstage(0)
+	_check(season.head_start == 15000 and season.group[0].defiance == 1, "leaning into a leak buys a head start and raises defiance")
+	season.backstage_event = "props"
+	var size := season.deck.size()
+	var found := season.resolve_backstage(0)
+	_check(season.deck.size() == size + 1 and found.contains(str(Content.CARDS[season.deck[size]]["name"])), "the prop box adds a card to the deck and says which")
+	season.backstage_event = "medic"
+	season.group[4].hp = 2
+	season.budget = 20
+	_check(season.backstage_subject() == season.group[4] and not season.resolve_backstage(0).is_empty() and season.group[4].hp == season.group[4].max_hp, "the medic patches up the weakest survivor")
+	season.backstage_event = "agent"
+	var released := season.backstage_subject()
+	season.resolve_backstage(2)
+	_check(not season.group.has(released) and season.open_slots() == 1, "releasing someone sends them home alive")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
+	var resumed := Season.from_dict(saved, Profile.new())
+	_check(resumed.head_start == 15000 and is_equal_approx(resumed.target_bonus, 0.15) and resumed.backstage_seen == season.backstage_seen, "what was arranged backstage is saved with the season")
+	var episode := season.begin_episode()
+	_check(int(episode.results()["total"]) == 15000 and int(episode.results()["head_start"]) == 15000 and season.head_start == 0, "the head start is on the board when the episode opens")
+	for contestant in season.group:
+		contestant.spectacle = 500.0
+		contestant.hp = 1
+	var results := season.end_episode()
+	_check(int(results["target"]) == roundi(before * 1.15) and is_zero_approx(season.target_bonus) and season.backstage_event.is_empty(), "the raised target lasts one episode, and nothing comes up before the third")
+	var alone := Season.new(92, Profile.new())
+	alone.episode_index = Content.BACKSTAGE_EPISODES[0]
+	var seen := {}
+	for attempt in range(40):
+		seen[alone.call("_roll_backstage")] = true
+	_check(seen.size() == 3 and seen.has("leak") and seen.has("crew") and seen.has("props"), "with nobody left, only events about nobody come up, from the starting pool")
+	_finished = true
 
 
 ## An episode with plenty of airtime. `rooms` fills from the front; missing
 ## rooms are the plain first room.
-	_finished = true
-
-
 func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_value := 9, setup := {}) -> Episode:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value

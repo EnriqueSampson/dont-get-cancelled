@@ -52,6 +52,15 @@ var escape_pay := 1.0
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
+## What has come up backstage before the next casting call (an id in
+## Content.BACKSTAGE), or "": see backstage_options(). The events this
+## season has already had don't come up again.
+var backstage_event := ""
+var backstage_seen: Array[String] = []
+## What a backstage choice arranged for the next episode: viewers already
+## watching when it opens, and a share added to (or taken off) its target.
+var head_start := 0
+var target_bonus := 0.0
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
@@ -97,6 +106,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"backstage_seen": backstage_seen, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -122,6 +132,9 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.deaths = int(data["deaths"])
 	season.trust = int(data["trust"])
 	season.moments = int(data["moments"])
+	season.backstage_seen.assign(data.get("backstage_seen", []))
+	season.head_start = int(data.get("head_start", 0))
+	season.target_bonus = float(data.get("target_bonus", 0.0))
 	Content.restore_stitched(data.get("stitched", {}))
 	season.deck.assign(data["deck"])
 	season.sponsors = data["sponsors"]
@@ -141,7 +154,7 @@ func episode_count() -> int:
 
 
 func target() -> int:
-	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale)
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus))
 
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
@@ -240,7 +253,8 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start}
+	head_start = 0
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	return episode
 
@@ -257,6 +271,7 @@ func end_episode() -> Dictionary:
 	results["demand_met"] = episode.demand_met()
 	var earned := roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS) + episode.budget_bonus + (episode.demand_pays() if episode.demand_met() else 0)
 	budget += earned
+	results["target"] = target()
 	results["passed"] = viewers >= target()
 	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
@@ -292,6 +307,8 @@ func end_episode() -> Dictionary:
 		state = State.RENEWED
 	else:
 		episode_index += 1
+	target_bonus = 0.0
+	backstage_event = _roll_backstage() if state == State.PLAYING else ""
 	return results
 
 
@@ -357,6 +374,114 @@ func _roll_encounters() -> Dictionary:
 		var corridor: int = corridors.pop_at(rng.randi_range(0, corridors.size() - 1))
 		rolled[corridor] = str(ids.pop_at(rng.randi_range(0, ids.size() - 1)))
 	return rolled
+
+
+# --- Backstage ---------------------------------------------------------------------
+
+## What comes up before the next casting call: an event the season can use
+## and hasn't had, or "" between most episodes.
+func _roll_backstage() -> String:
+	if not Content.BACKSTAGE_EPISODES.has(episode_index):
+		return ""
+	var survivors := group.any(func(contestant: Contestant) -> bool: return contestant.is_alive())
+	var ids: Array[String] = []
+	for id in pool_ids(Content.BACKSTAGE):
+		if not backstage_seen.has(id) and (survivors or not Content.BACKSTAGE[id].has("subject")):
+			ids.append(id)
+	return ids[rng.randi_range(0, ids.size() - 1)] if not ids.is_empty() else ""
+
+
+## The survivor the backstage event is about, or null if it isn't about
+## anyone: the best known, the angriest or the most hurt.
+func backstage_subject() -> Contestant:
+	if backstage_event.is_empty():
+		return null
+	var wanted := str(Content.BACKSTAGE[backstage_event].get("subject", ""))
+	var subject: Contestant = null
+	for contestant in group:
+		if not contestant.is_alive() or wanted.is_empty():
+			continue
+		var better := subject == null
+		match wanted:
+			"famous":
+				better = better or contestant.fame > subject.fame
+			"defiant":
+				better = better or contestant.defiance > subject.defiance
+			"weakest":
+				better = better or float(contestant.hp) / contestant.max_hp < float(subject.hp) / subject.max_hp
+		if better:
+			subject = contestant
+	return subject
+
+
+## The backstage event's name and story, with the subject's name filled in.
+func backstage_story() -> Dictionary:
+	var data: Dictionary = Content.BACKSTAGE[backstage_event]
+	return {"name": str(data["name"]), "text": _backstage_text(str(data["text"]))}
+
+
+## The backstage event's options, as {label, text, enabled}. An option you
+## can't pay for is not enabled.
+func backstage_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if backstage_event.is_empty():
+		return out
+	for option: Dictionary in Content.BACKSTAGE[backstage_event]["options"]:
+		out.append({"label": option["label"], "text": _backstage_text(str(option["text"]), option), "enabled": budget >= int(option.get("price", 0))})
+	return out
+
+
+## Takes one of the backstage event's options and puts the event away.
+## Returns what the page says happened, or "" if the option isn't open.
+func resolve_backstage(option_index: int) -> String:
+	var options := backstage_options()
+	if option_index < 0 or option_index >= options.size() or not options[option_index]["enabled"]:
+		return ""
+	var effects: Dictionary = Content.BACKSTAGE[backstage_event]["options"][option_index]
+	var subject := backstage_subject()
+	budget -= int(effects.get("price", 0))
+	if effects.has("coin"):
+		var sides: Array = effects["coin"]
+		effects = sides[rng.randi_range(0, sides.size() - 1)]
+	var after := _backstage_text(str(effects.get("after", "")), effects)
+	budget += int(effects.get("budget", 0))
+	trust = maxi(0, trust + int(effects.get("trust", 0)))
+	target_bonus += float(effects.get("target", 0.0))
+	head_start += _head_start(effects)
+	for contestant in group:
+		if contestant.is_alive():
+			contestant.hp = mini(contestant.max_hp, contestant.hp + int(effects.get("heal", 0)))
+			contestant.defiance = maxi(0, contestant.defiance + int(effects.get("defiance", 0)))
+	if effects.has("card"):
+		var card_id := str(effects["card"])
+		if card_id == "random":
+			var card_ids := pool_ids(Content.CARDS)
+			card_id = card_ids[rng.randi_range(0, card_ids.size() - 1)]
+		deck.append(card_id)
+		after = after.replace("{card}", str(Content.CARDS[card_id]["name"]))
+	if subject != null:
+		subject.defiance = maxi(0, subject.defiance + int(effects.get("subject_defiance", 0)))
+		subject.fame += int(effects.get("subject_fame", 0))
+		subject.hp = mini(subject.max_hp, subject.hp + int(effects.get("subject_heal", 0)))
+		subject.hp = maxi(1, subject.hp - int(effects.get("subject_hurt", 0)))
+		if effects.has("subject_out"):
+			write_out(subject)
+	backstage_seen.append(backstage_event)
+	backstage_event = ""
+	return after
+
+
+## Viewers an option's head start is worth: a share of the next target,
+## to the nearest thousand.
+func _head_start(effects: Dictionary) -> int:
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * float(effects.get("head_start", 0.0)) / 1000.0) * 1000
+
+
+func _backstage_text(text: String, effects: Dictionary = {}) -> String:
+	var subject := backstage_subject()
+	if subject != null:
+		text = text.replace("{name}", subject.display_name)
+	return text.replace("{viewers}", "%d,000" % roundi(_head_start(effects) / 1000.0))
 
 
 # --- The shop ----------------------------------------------------------------------

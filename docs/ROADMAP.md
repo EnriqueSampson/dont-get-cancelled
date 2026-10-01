@@ -1,6 +1,6 @@
 # Roadmap
 
-**Updated:** September 30, 2026
+**Updated:** October 1, 2026
 
 ## Where we are
 
@@ -124,13 +124,17 @@ Moved ahead of the control room after the first playtest: the loop needed variet
 - **Retuned:** the later targets are steeper (130,000, 220,000 and 340,000) now that fame compounds, and the gasp pays +3% per 1% of kill chance, up from +2%.
 - **Sim, 200 seasons:** cautious renewed in 76, gambler in 52, butcher in 1. The gambler out-earns the cautious bot in episodes 1 and 2 and falls behind from episode 3, because every death now also throws away a contestant's fame.
 
-Not built from the list below: more ways to answer a star (the finale showdown), events between episodes, and a rival showrunner playing hazards on your group.
+Not built from the list below: more ways to answer a star (the finale showdown), and a rival showrunner playing hazards on your group. Events between episodes came later (see Backstage below).
 
 **Added later (October 1, 2026):**
 
 - **Stitching.** The shop will sew two cards from your deck together for $40: the second is destroyed and what it leaves on its target (chill, bleed, wet, terror, shock, a spotlight, lowest-or-highest rolls) goes into the first. A card can be stitched once.
 - **Sponsor demands.** If you have a sponsor, one of them wants something each episode (no healing, a 1 HP finish, nobody dying, one hit of 8 or more, everyone hurt) and pays $20 to $30 into the budget if it gets it. The sponsor monitor shows the demand and whether it is met so far.
 - **The audience's favourite.** Each episode one contestant is the favourite: their hits count 30% more, and if they die the episode loses 25% of its viewers. The targets went up a little with it (75,000, 140,000, 240,000 and 380,000 from episode 2).
+
+- **Backstage.** Before the casting calls for episodes 2 and 4, something comes up behind the scenes and you pick how to handle it: an agent wanting a raise for your best-known contestant, a leak to the press, the crew's list of demands, a box from the prop department. The choices trade budget, healing, defiance, trust, a card for the deck, viewers already watching when the next episode opens, and the next target itself. Four events are in the starting pool and four more (fan mail, lunch with an executive, a call home, the medic's report) come from a new Network node, The Water Cooler. An event comes up once a season at most. Episodes 3 and 5 already bring an executive order, so every gap between episodes now has news.
+- **A shop fix.** Switching between cutting and stitching, or cutting a card, used to draw new offers for free. The offers now stay until you pay for new ones.
+- **Sim, 200 seasons, with backstage:** everything unlocked, cautious renewed in 69, gambler in 48, butcher in 0; a new showrunner, 117, 78 and 0. The cautious bot always takes the quiet option backstage and the gambler the first it can pay for.
 
 **Defiance pass (October 1, 2026), after a playtest:** the developer couldn't tell why cards went grey, and asked for defiance to be a bigger part of the game.
 
@@ -161,7 +165,7 @@ Not built from the list below: more ways to answer a star (the finale showdown),
 
 - **The game now opens on the Network**, and every season ends there. A finished season, cancelled or renewed, pays royalties at once (1 per 10,000 viewers, plus 20 for a renewal).
 - **Reruns.** The best three seasons sit in the back catalogue and earn royalties by the hour, for up to 8 hours away. A season's rate comes from its viewers and from how many contestants it left at exactly 1 HP. The Network tells you what came in while you were gone.
-- **The tree** has 30 nodes in eight branches. You see one step ahead of what you own. It adds the cards, sponsors, rooms and encounters that used to be available from the start, improves every season's opening (budget, casting calls, hand, healing, shop, a fourth sponsor slot), grows the catalogue, and opens three formats.
+- **The tree** has 31 nodes in eight branches. You see one step ahead of what you own. It adds the cards, sponsors, rooms and encounters that used to be available from the start, improves every season's opening (budget, casting calls, hand, healing, shop, a fourth sponsor slot), grows the catalogue, and opens three formats.
 - **A new showrunner starts with the prototype's pool:** 14 cards, 5 sponsors, two middle rooms and three encounters.
 - **Formats:** Celebrity Season, Shoestring Season and Blood Sport.
 - **The room:** S turns to a shelf behind the chair, with a set playing your reruns and a tape for each season in the catalogue.
