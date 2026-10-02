@@ -8,6 +8,8 @@ extends SceneTree
 
 const SCENES: Array[String] = ["res://scenes/Main.tscn", "res://scenes/ControlRoom.tscn"]
 const SETTLE_FRAMES := 240
+## Where the control room's camera sits when you are in your chair.
+const CHAIR_EYE := Vector3(0.0, 1.25, 0.0)
 
 var _checks := 0
 var _failures := 0
@@ -129,6 +131,12 @@ func _run(path: String) -> void:
 	_flow.profile.royalties = 60
 	_flow.network.call("_buy", "precision")
 	_check(_flow.profile.owns("precision") and _flow.profile.royalties == 30, "a node can be bought from the tree")
+	if _scene == "ControlRoom":
+		_flow.profile.royalties = 40
+		_flow.network.call("_buy", "yourdesk")
+		var wall: Array = screen.get("_monitors")
+		_check(_flow.profile.owns("yourdesk") and not ((wall[0] as Monitor).get("_tape") as Node3D).visible, "the room changes as soon as a node is bought: Your Desk services the sets")
+		_flow.profile.royalties = 30
 	_flow.call("_new_season", "standard")
 	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("tack"), "a season opens on the casting call, with what the Network has unlocked")
 	_flow.call("_start_episode", false)
@@ -159,6 +167,33 @@ func _run(path: String) -> void:
 		elif not target.is_alive() and detail.text.contains("DIED ON AIR"):
 			died = true
 	_check(finished and gasped and died, "a roll that could kill plays out both ways: a gasp and a death")
+
+	# With the kill switch, a fatal roll stops and asks, once an episode.
+	for pull: bool in [true, false]:
+		target.hp = 3
+		target.shielded = false
+		episode.plugs_left = 1
+		episode.hand.assign(["wrecking"])
+		episode.airtime = 3
+		_flow.call("_play", 0, 0)
+		for frame in range(SETTLE_FRAMES):
+			if _flow.encounter.visible:
+				break
+			_flow.set("_skip", true)
+			await process_frame
+		_check(_flow.encounter.visible and _flow.encounter.plug and episode.plug_victim() == target and _flow.get("_busy"), "a fatal roll stops on the kill switch")
+		_flow.encounter.plug_decided.emit(pull)
+		for frame in range(SETTLE_FRAMES):
+			if not _flow.get("_busy"):
+				break
+			_flow.set("_skip", true)
+			await process_frame
+		if pull:
+			_check(target.is_alive() and target.hp == 3 and episode.plugs_pulled == 1 and not _flow.encounter.visible and detail.text.contains("SPARED"), "pulling the plug spares them, and the screen says so")
+		else:
+			_check(not target.is_alive() and episode.plugs_left == 1 and detail.text.contains("DIED ON AIR"), "letting it air plays the death out")
+	episode.plugs_left = 0
+	episode.plugs_pulled = 0
 
 	target.hp = 12
 	for contestant in episode.contestants:
@@ -286,6 +321,82 @@ func _run(path: String) -> void:
 		_flow.programme.stage.stare(1.0)
 		_flow.profile_changed.emit()
 		await process_frame
+		if _scene == "ControlRoom":
+			var corner: Corner = screen.get("_corner")
+			var bare := (corner.get("_things") as Node3D).get_child_count()
+			for node_id: String in Network.NODES:
+				if not _flow.profile.owns(node_id):
+					_flow.profile.bought.append(node_id)
+			_flow.profile.renewals = 2
+			_flow.profile_changed.emit()
+			await process_frame
+			_check((corner.get("_things") as Node3D).get_child_count() > bare + 40 and not (corner.get("_hands") as Array).is_empty(), "the corner fills up as the trees do")
+			# Channel 13: turn round and click the set.
+			_flow.network.visible = false
+			_flow.story.visible = false
+			_flow.profile.seen.append("channel")
+			var camera: Camera3D = screen.get("_camera")
+			camera.rotation.y = PI
+			screen.set("_view", 2)
+			var rerun_set: Monitor = corner.get("_rerun_set")
+			screen.call("_press_corner", camera.unproject_position(rerun_set.global_position))
+			var tuned := (corner.get("_reruns") as RerunPanel).get("_thirteen") as bool
+			_check(_flow.story.visible and _flow.story.transmission and tuned and _flow.profile.watched.size() == 1, "clicking the set in your corner tunes it to Channel 13")
+			_flow.story.put_away()
+			_check(not ((corner.get("_reruns") as RerunPanel).get("_thirteen") as bool), "and putting it away turns it back to the reruns")
+			for item in Story.CHANNEL:
+				if not _flow.profile.watched.has(str(item["id"])):
+					_flow.profile.watched.append(str(item["id"]))
+			screen.call("_press_corner", camera.unproject_position(rerun_set.global_position))
+			_check(_flow.story.visible and _flow.story.transmission and (_flow.story.get("_title") as Label).text == "STILL BREATHING", "with nothing new, the channel shows who you sent home alive")
+			_flow.story.put_away()
+			camera.rotation.y = 0.0
+			screen.set("_view", 0)
+			# The rebel ending gets you up from the desk before its note.
+			var walk: EndingWalk = screen.get("_ending")
+			for beat in Story.BEATS:
+				if str(beat["id"]) != "rebel" and not _flow.profile.seen.has(str(beat["id"])):
+					_flow.profile.seen.append(str(beat["id"]))
+			_flow.profile.endings.append("rebel")
+			_flow.call("_open_network", {})
+			await process_frame
+			_check(walk.playing and not _flow.network.visible and not _flow.story.visible and _flow.get("_busy"), "the rebel ending walks you out before its note")
+			for frame in range(SETTLE_FRAMES):
+				if not walk.playing:
+					break
+				_flow.set("_skip", true)
+				await process_frame
+			_check(walk.door_open() and _flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST" and not _flow.get("_busy"), "a click skips to the open door, and the note comes up")
+			(_flow.story.get("_close") as Button).pressed.emit()
+			await process_frame
+			var wendell: Array = (screen.get("_rival_sets") as Dictionary)[2]["parts"]
+			_check(camera.position == CHAIR_EYE and camera.rotation == Vector3.ZERO and not walk.door_open() and not (wendell[0] as Node3D).visible and _flow.network.visible, "putting it away puts you back in your chair, and Wendell's stays empty")
+			screen.call("_play_ending", "loyal")
+			for frame in range(SETTLE_FRAMES):
+				if not walk.playing:
+					break
+				_flow.set("_skip", true)
+				await process_frame
+			_check(walk.replaced() and walk.fade.color.a > 0.9, "the loyal ending looks back at someone new in your chair")
+			_flow.ending_over.emit()
+			_check(not walk.replaced() and is_zero_approx(walk.fade.color.a), "and play carries on from the chair")
+		else:
+			_flow.story.visible = false
+			_flow.profile.seen.append("channel")
+			_flow.network.refresh()
+			var button: Button = _flow.network.get("_channel")
+			_check(button.visible, "the flat screen offers Channel 13 on the Network")
+			button.pressed.emit()
+			_check(_flow.story.visible and _flow.story.transmission, "and it opens there")
+			_flow.story.put_away()
+			_check(not _flow.story.visible or not _flow.story.transmission, "and closes")
+			# The flat screen has no room to walk out of: the note just comes up.
+			for beat in Story.BEATS:
+				if str(beat["id"]) != "rebel" and not _flow.profile.seen.has(str(beat["id"])):
+					_flow.profile.seen.append(str(beat["id"]))
+			_flow.profile.endings.append("rebel")
+			_flow.call("_open_network", {})
+			_check(_flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST", "on the flat screen an ending's note comes straight up")
 	if _flow.season.state == Season.State.PLAYING:
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])

@@ -64,6 +64,9 @@ func _run() -> void:
 		var viewport := _viewport(SIZE, network)
 		network.set("_tab", tab)
 		network.show_network(profile, {})
+		# A node that puts something in the room, described.
+		if tab == "desk":
+			network.call("_describe", "yourdesk")
 		await _save(viewport, "%s/network_%s.png" % [folder, tab])
 	# The busiest casting call there is: everything owned, nine candidates.
 	var everything := Profile.new()
@@ -106,9 +109,13 @@ func _run() -> void:
 		root.add_child(screen)
 		await process_frame
 		var flow: ShowFlow = screen.get("flow")
+		# A new showrunner's corner, behind the chair: moving boxes.
+		if tag == "controlroom":
+			await _shoot_corner(screen, flow, "%s/controlroom_corner_new.png" % folder)
 		for node_id: String in Network.NODES:
 			if not flow.profile.bought.has(node_id):
 				flow.profile.bought.append(node_id)
+		flow.profile_changed.emit()
 		flow.network.start_season.emit("standard")
 		flow.season.sponsors = ["splat", "ruler", "riot"]
 		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
@@ -136,6 +143,30 @@ func _run() -> void:
 		await _shoot("%s/%s_encounter.png" % [folder, tag])
 		flow.call("_on_encounter_chosen", 3)
 		for frame in range(80):
+			if flow.encounter.visible and flow.encounter.plug:
+				flow.encounter.plug_decided.emit(false)
+			flow.set("_skip", true)
+			await process_frame
+		# A fatal roll, held on the kill switch, and then the plug pulled.
+		var doomed := episode.contestants[1]
+		doomed.hp = 3
+		doomed.shielded = false
+		doomed.perk = "plain"
+		episode.plugs_left = 1
+		episode.hand.assign(["wrecking", "laser", "pit"])
+		episode.airtime = 3
+		flow.call("_play", 0, 1)
+		for frame in range(120):
+			if flow.encounter.visible:
+				break
+			flow.set("_skip", true)
+			await process_frame
+		await _shoot("%s/%s_kill_switch.png" % [folder, tag])
+		flow.encounter.plug_decided.emit(true)
+		for frame in range(12):
+			await process_frame
+		await _shoot("%s/%s_plug_pulled.png" % [folder, tag])
+		for frame in range(80):
 			flow.set("_skip", true)
 			await process_frame
 		for contestant in episode.alive():
@@ -153,6 +184,44 @@ func _run() -> void:
 			await _shoot("%s/%s_backstage.png" % [folder, tag])
 		flow.handbook.toggle()
 		await _shoot("%s/%s_handbook.png" % [folder, tag])
+		flow.handbook.toggle()
+		# The same corner with every tree bought and three renewals.
+		if tag == "controlroom":
+			flow.profile.renewals = 3
+			flow.profile.seen.append("camera")
+			await _shoot_corner(screen, flow, "%s/controlroom_corner_full.png" % folder)
+			# Channel 13: a transmission over the corner, then the set left on it.
+			flow.profile.seen.append("channel")
+			var camera: Camera3D = screen.get("_camera")
+			camera.rotation.y = PI
+			flow.open_channel()
+			await _shoot("%s/controlroom_channel13.png" % folder)
+			flow.story.visible = false
+			await _shoot("%s/controlroom_corner_13.png" % folder)
+			# Getting up from the desk: the rebel walk at the open door, and the
+			# loyal walk looking back at someone new in your chair.
+			flow.story.visible = false
+			flow.ending_over.emit()
+			var walk: EndingWalk = screen.get("_ending")
+			for ending: String in ["rebel", "loyal"]:
+				flow.set("_skip", false)
+				screen.call("_play_ending", ending)
+				var frames := 0
+				while walk.playing and frames < 3000:
+					frames += 1
+					await process_frame
+					var ready := walk.door_open() if ending == "rebel" else walk.fade.color.a > 0.0
+					if ready:
+						# The door the rest of the way open.
+						for settle in range(30 if ending == "rebel" else 0):
+							await process_frame
+						root.get_texture().get_image().save_png("%s/controlroom_walk_%s.png" % [folder, ending])
+						break
+				flow.set("_skip", true)
+				while walk.playing:
+					await process_frame
+				flow.set("_skip", false)
+				flow.ending_over.emit()
 		screen.free()
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))
@@ -220,6 +289,19 @@ func _save_and_keep(viewport: SubViewport, path: String) -> void:
 	for frame in range(4):
 		await process_frame
 	viewport.get_texture().get_image().save_png(path)
+
+
+## Turns the control room's chair to the corner behind it, with nothing
+## over the room, and saves it.
+func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
+	for panel: Control in [flow.network, flow.overlay, flow.story, flow.encounter]:
+		panel.visible = false
+	flow.profile_changed.emit()
+	var camera: Camera3D = screen.get("_camera")
+	var facing := camera.rotation.y
+	camera.rotation.y = PI
+	await _shoot(path)
+	camera.rotation.y = facing
 
 
 ## Saves what the window is showing, after giving it time to settle.

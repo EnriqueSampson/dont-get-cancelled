@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
-## "mutiny", "cutin".
+## "mutiny", "cutin", "plug".
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -100,6 +100,15 @@ var _no_fatigue := false
 var _friendly_acts := false
 var _escape_pay := 1.0
 var _ogre_used := false
+## The resistance's kill switch: how many more times this episode the
+## showrunner can pull the plug on a hit that is about to kill, and how many
+## times they have (each costs Content.PLUG_DEAD_AIR of the viewers).
+var plugs_left := 0
+var plugs_pulled := 0
+## The death the plug can still stop, from the action just taken, with what
+## it changed so pull_plug() can take it back: {target, damage, earned,
+## last_hit, hurt, biggest, grief, witnesses, events}. {} if there is none.
+var _doomed := {}
 var _rng: RandomNumberGenerator
 
 
@@ -116,8 +125,9 @@ var _rng: RandomNumberGenerator
 ## hazard: {desk, room, card}), "showdown" (a star may call one before
 ## the last room), "order_penalty" (the share of an executive order's
 ## penalty that applies), "cut_in_mercy" (a cut-in passes over the nearly
-## dead), and the desk's "airtime_first", "airtime_last", "draw_bonus",
-## "brink_pay" and "gasp_pay".
+## dead), the desk's "airtime_first", "airtime_last", "draw_bonus",
+## "brink_pay" and "gasp_pay", and "plugs" (how often the plug can be
+## pulled this episode).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -141,6 +151,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_draw_bonus = int(setup.get("draw_bonus", 0))
 	_brink_pay = float(setup.get("brink_pay", 0.0))
 	_gasp_pay = float(setup.get("gasp_pay", 0.0))
+	plugs_left = int(setup.get("plugs", 0))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -239,6 +250,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if not can_play(hand_index, target_index):
 		return events
+	_doomed = {}
 	var card_id := hand[hand_index]
 	var data: Dictionary = Content.card(card_id)
 	airtime -= int(data["cost"])
@@ -458,6 +470,8 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
+	# The plug is for a hit you watch land, not for the walk in.
+	_doomed = {}
 	if not cut_in.is_empty() and int(cut_in["room"]) == room:
 		var targets := cut_in_targets()
 		if not targets.is_empty():
@@ -543,6 +557,7 @@ func resolve_cut_in() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if _cut_in_target == null:
 		return events
+	_doomed = {}
 	var target := _cut_in_target
 	_cut_in_target = null
 	var card_id := str(cut_in["card"])
@@ -553,6 +568,71 @@ func resolve_cut_in() -> Array[Dictionary]:
 	events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
 	events.append_array(_gasp(target, risk))
 	return events
+
+
+# --- The kill switch -----------------------------------------------------------------
+
+## The small print beside the airtime: what has changed it this room, and
+## whether the kill switch is armed.
+func desk_notes() -> PackedStringArray:
+	var notes := airtime_notes.duplicate()
+	if plugs_left > 0:
+		notes.append("Kill switch armed")
+	return notes
+
+
+## Who is about to die on air from the action just taken, if the plug can
+## still be pulled on it; else null.
+func plug_victim() -> Contestant:
+	return _doomed.get("target") if not _doomed.is_empty() else null
+
+
+## Lets the death just dealt air: the plug stays where it is.
+func let_it_air() -> void:
+	_doomed = {}
+
+
+## Pulls the plug on the death the last action dealt (plug_victim()): the
+## power to the floor is cut and the hit never lands. They keep the HP they
+## had, the hit earns nothing, nobody saw anyone die, and the contestants
+## give Content.PLUG_TRUST for it. The episode will lose
+## Content.PLUG_DEAD_AIR of its viewers to dead air (see dead_air_factor()).
+## `events` are what the action returned: they come back with the lethal
+## hit, the death and the grief taken out and a "plug" event in their place.
+func pull_plug(events: Array[Dictionary]) -> Array[Dictionary]:
+	var target := plug_victim()
+	if target == null:
+		return events
+	var undo := _doomed
+	_doomed = {}
+	plugs_left -= 1
+	plugs_pulled += 1
+	trust += Content.PLUG_TRUST
+	target.hp += int(undo["damage"])
+	target.spectacle = maxf(0.0, target.spectacle - float(undo["earned"]))
+	target.last_hit = float(undo["last_hit"])
+	target.shock_scale = 1.0
+	if not undo["hurt"]:
+		_hurt.erase(target)
+	_biggest_hit = int(undo["biggest"])
+	deaths_here -= 1
+	for witness: Contestant in undo["witnesses"]:
+		witness.defiance = maxi(0, witness.defiance - int(undo["grief"]))
+	var out: Array[Dictionary] = []
+	var replaced := false
+	for event in events:
+		if not (undo["events"] as Array).any(func(gone: Dictionary) -> bool: return is_same(gone, event)):
+			out.append(event)
+		elif not replaced:
+			replaced = true
+			out.append({"kind": "plug", "who": target, "amount": 0, "text": "Plug pulled: %s is spared. Dead air: -%d%% viewers" % [target.display_name, roundi(Content.PLUG_DEAD_AIR * 100.0)]})
+	return out
+
+
+## The share of the episode's viewers left after the dead air of every plug
+## pulled: 1 if none was.
+func dead_air_factor() -> float:
+	return pow(1.0 - Content.PLUG_DEAD_AIR, plugs_pulled)
 
 
 ## How well known a contestant is to the audience: the episodes they have
@@ -618,7 +698,9 @@ func act_chance(contestant: Contestant) -> float:
 ## plus "bonus" (sponsor money on top), "encounters" (viewers picked up in
 ## corridors), "head_start" (viewers who were watching before it began),
 ## "unrest_bonus", "mutiny" and "fan_club" (what those sponsors paid),
-## "order_factor" (what an executive order kept of it all) and the "total".
+## "order_factor" (what an executive order kept of it all),
+## "favourite_factor", "dead_air_factor" (what pulling the plug kept) and
+## the "total".
 func results() -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var total := 0
@@ -645,8 +727,8 @@ func results() -> Dictionary:
 		for contestant in alive():
 			if contestant.is_star():
 				fan_club += Content.FAN_CLUB_VIEWERS
-	var factor := order_factor() * favourite_factor()
-	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "unrest_bonus": unrest_bonus, "mutiny": mutiny_viewers, "fan_club": fan_club, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "total": roundi((total + bonus + bonus_viewers + head_start + unrest_bonus + mutiny_viewers + fan_club) * factor)}
+	var factor := order_factor() * favourite_factor() * dead_air_factor()
+	return {"rows": rows, "bonus": bonus, "encounters": bonus_viewers, "head_start": head_start, "unrest_bonus": unrest_bonus, "mutiny": mutiny_viewers, "fan_club": fan_club, "order_factor": order_factor(), "favourite_factor": favourite_factor(), "dead_air_factor": dead_air_factor(), "total": roundi((total + bonus + bonus_viewers + head_start + unrest_bonus + mutiny_viewers + fan_club) * factor)}
 
 
 ## Whether the sponsor's demand is met as things stand (false with no demand).
@@ -881,7 +963,10 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		events.append({"kind": "saved", "who": target, "amount": 0, "text": "Ogre-Shield Insurance: left at 1 HP"})
 	if damage <= 0:
 		return events
+	# What this hit changes, in case the plug is pulled on it.
+	var undo := {"target": target, "damage": damage, "last_hit": target.last_hit, "hurt": _hurt.has(target), "biggest": _biggest_hit, "witnesses": [], "events": []}
 	var earned := damage * spectacle_weight(target) * weight
+	undo["earned"] = earned
 	target.spectacle += earned
 	if kind == "hit":
 		target.last_hit = earned
@@ -889,17 +974,26 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	_hurt[target] = true
 	if kind == "hit":
 		_biggest_hit = maxi(_biggest_hit, damage)
-	events.append({"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage})
+	var wounded := {"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage}
+	events.append(wounded)
 	if not target.is_alive():
 		var beloved := target.perk == "beloved"
 		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if beloved else 1.0)
 		deaths_here += 1
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
+		undo["grief"] = Content.BELOVED_GRIEF if beloved else 1
 		# Everyone else saw it.
 		if not alive().is_empty():
 			for witness in alive():
-				witness.defiance += Content.BELOVED_GRIEF if beloved else 1
+				var before := witness.defiance
+				witness.defiance += int(undo["grief"])
+				if witness.defiance > before:
+					undo["witnesses"].append(witness)
 			events.append({"kind": "unrest", "who": null, "amount": 1, "text": "The group watched %s die. Everyone's defiance rises." % target.display_name})
+		# A hit you're watching land can still be stopped, once an episode.
+		if kind == "hit" and plugs_left > 0 and _doomed.is_empty():
+			undo["events"] = [wounded] + events.slice(events.find(wounded) + 1)
+			_doomed = undo
 		return events
 	if kind != "hit":
 		return events
@@ -1104,6 +1198,7 @@ func resolve_encounter(option_index: int) -> Array[Dictionary]:
 	var effects: Dictionary = Content.encounter(pending_encounter())["options"][option_index]
 	var subject := encounter_subject()
 	_encounter_done = true
+	_doomed = {}
 	return _apply_effects(effects, subject)
 
 

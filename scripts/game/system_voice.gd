@@ -68,6 +68,15 @@ const LINES := {
 		"%s has left the program. Permanently. The sponsors are taking notes.",
 		"The audience gasps. Then checks their phones. Shock doesn't last, showrunner.",
 	],
+	"lethal": [
+		"That roll is fatal. Let it air, showrunner. You have nothing else to do.",
+		"%s is about to leave the program. Stay with the shot.",
+	],
+	"plug": [
+		"We are experiencing technical difficulties. I am experiencing a feeling.",
+		"The feed dropped just as %s was about to die. I will be speaking to facilities.",
+		"Dead air. The one thing the audience never forgives. Please stand by.",
+	],
 	"dodge": [
 		"Missed! The audience demands a refund.",
 		"Nothing. Riveting. Truly.",

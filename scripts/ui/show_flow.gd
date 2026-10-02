@@ -14,6 +14,14 @@ signal room_entered
 signal profile_changed
 ## The contestants have taken the System's line for a moment.
 signal hijacked
+## The showrunner has pulled the plug: every feed drops for a moment.
+signal plug_pulled
+## Channel 13 has come on (true) or gone off (false). `title` is what it is
+## showing.
+signal channel_tuned(on: bool, title: String)
+## An ending's note has been put away after play_ending walked you out: the
+## screen puts you back in your chair.
+signal ending_over
 
 const SLOT_COUNT := 5
 const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
@@ -37,6 +45,8 @@ const STAGGER_SECONDS := 0.14
 const GASP_SECONDS := 0.45
 ## How long another desk's cut-in is announced before its reel spins.
 const CUT_IN_SECONDS := 1.1
+## How long the feed stays down after the plug is pulled.
+const PLUG_SECONDS := 1.2
 
 ## What carries over between seasons: royalties, the Network, the reruns.
 var profile: Profile
@@ -60,6 +70,10 @@ var handbook: HandbookOverlay
 ## The title screen and the pause menu.
 var menu: MenuOverlay
 var sound: SoundBoard
+## How the screen plays an ending out before its note, called with the
+## beat's "walk" and awaited: the control room gets you up from the desk.
+## Left empty, the note just comes up.
+var play_ending := Callable()
 
 var _selected_card := -1
 var _hovered_card := -1
@@ -105,7 +119,11 @@ func start() -> void:
 	network.resume_season.connect(_resume_season)
 	network.abandon_season.connect(_abandon_season)
 	story.closed.connect(_on_beat_closed)
+	story.transmission_closed.connect(_on_channel_closed)
+	network.channel_requested.connect(open_channel)
 	network.menu_requested.connect(_pause)
+	# What a node puts in the room turns up as soon as it is bought.
+	network.bought.connect(func(_node_id: String) -> void: profile_changed.emit())
 	menu.slot_chosen.connect(_on_slot_chosen)
 	menu.title_requested.connect(_open_title)
 	menu.handbook_requested.connect(func() -> void: handbook.toggle())
@@ -126,6 +144,12 @@ func start() -> void:
 ## title screen" comes back to. Whatever was on screen is put away.
 func _open_title() -> void:
 	_save_where_we_are()
+	# A lethal roll waiting on the kill switch airs: leaving mid-episode
+	# replays the episode anyway.
+	if encounter.visible and encounter.plug:
+		encounter.plug_decided.emit(false)
+	if story.visible and story.transmission:
+		story.put_away()
 	_skip = true
 	_selected_card = -1
 	for panel: Control in [overlay, encounter, network, story, handbook]:
@@ -187,18 +211,71 @@ func _open_network(report: Dictionary) -> void:
 	_show_next_beat()
 
 
-## Shows the next story beat that has come due, if there is one.
+## Shows the next story beat that has come due, if there is one. An ending
+## is played out first, if the screen has a way to: the Network goes away
+## and a click skips it.
 func _show_next_beat() -> void:
 	_beat = Story.next_beat(profile)
-	if not _beat.is_empty():
-		story.show_beat(_beat)
+	if _beat.is_empty():
+		return
+	if _beat.has("walk") and play_ending.is_valid():
+		network.visible = false
+		_busy = true
+		_skip = false
+		await play_ending.call(str(_beat["walk"]))
+		_busy = false
+		_skip = false
+		# Gone to the title screen meanwhile: the note waits for next time.
+		if menu.visible and menu.title:
+			return
+	story.show_beat(_beat)
+
+
+## Whether the player has clicked to skip what is playing out.
+func skipping() -> bool:
+	return _skip
 
 
 func _on_beat_closed() -> void:
+	if _beat.is_empty():
+		return
+	if _beat.has("walk") and play_ending.is_valid():
+		network.visible = true
+		ending_over.emit()
 	Story.settle(_beat, profile)
 	network.refresh()
 	profile_changed.emit()
 	_show_next_beat()
+
+
+## Tunes to Channel 13: the next transmission the contestants have left,
+## or with nothing new, the ledger of the people you sent home alive.
+## Returns whether there is a Channel 13 to tune to yet.
+func open_channel() -> bool:
+	if profile == null or not Story.channel_open(profile) or story.visible:
+		return false
+	var item := Story.next_transmission(profile)
+	var title := "STILL BREATHING"
+	if item.is_empty():
+		story.show_ledger(profile)
+	else:
+		Story.watch(item, profile)
+		var found := Story.channel_progress(profile)
+		story.show_transmission(item, found.x, found.y)
+		title = str(item["title"])
+		profile_changed.emit()
+	sound.play("gasp", 1.6)
+	channel_tuned.emit(true, title)
+	return true
+
+
+## Channel 13 is put away. On the Network, whatever it changed (trust, and
+## the story beats that go by it) shows at once.
+func _on_channel_closed() -> void:
+	channel_tuned.emit(false, "")
+	if network.visible:
+		network.refresh()
+		_show_next_beat()
 
 
 ## A season opens on its first casting call; the episode starts once the
@@ -325,6 +402,7 @@ func _on_encounter_chosen(option: int) -> void:
 	_skip = false
 	_style = "slash"
 	_refresh_desk()
+	events = await _offer_plug(events)
 	programme.stage.recast(episode)
 	await _land(events, label)
 	await _wait(1.0)
@@ -386,7 +464,8 @@ func _cut_in() -> void:
 		await _wait(HUSH_SECONDS)
 	slots.clear()
 	programme.stage.brace(slots)
-	await _land(episode.resolve_cut_in(), "DESK %s" % desk)
+	var events := await _offer_plug(episode.resolve_cut_in())
+	await _land(events, "DESK %s" % desk)
 	_busy = false
 	_refresh()
 
@@ -496,9 +575,40 @@ func _play(hand_index: int, target: int) -> void:
 			await _wait(HUSH_SECONDS)
 	slots.clear()
 	programme.stage.brace(slots)
+	events = await _offer_plug(events)
 	await _land(events, str(data["name"]).to_upper())
 	_busy = false
 	_refresh()
+
+
+## A hit is about to kill someone and the kill switch is in reach: the roll
+## stops on the lethal number and the player decides whether it airs.
+## Returns the events to show: as they were, or with the death taken out.
+func _offer_plug(events: Array[Dictionary]) -> Array[Dictionary]:
+	var victim := episode.plug_victim()
+	if victim == null:
+		return events
+	var slots: Array[int] = [episode.contestants.find(victim)]
+	programme.land("LETHAL", "%s IS ABOUT TO DIE ON AIR" % victim.display_name.to_upper(), BroadcastTheme.DANGER)
+	programme.stage.brace(slots)
+	system.say(SystemVoice.line("lethal", [victim.display_name], _rng))
+	sound.play("gasp")
+	encounter.show_plug(episode, victim)
+	var pull: bool = await encounter.plug_decided
+	encounter.visible = false
+	slots.clear()
+	programme.stage.brace(slots)
+	# The click that answered also asked to skip what was playing.
+	_skip = false
+	if not pull:
+		episode.let_it_air()
+		return events
+	var cut := episode.pull_plug(events)
+	plug_pulled.emit()
+	programme.land("PLEASE STAND BY", "TECHNICAL DIFFICULTIES", BroadcastTheme.MUTED)
+	sound.play("miss")
+	await _wait(PLUG_SECONDS)
+	return cut
 
 
 ## Shows a play's events in order: the result on the programme monitor, then
@@ -552,6 +662,9 @@ func _headline(events: Array[Dictionary], card_name: String) -> Dictionary:
 			"blocked":
 				other = "BLOCKED"
 				card_name = str(event["text"]).to_upper()
+			"plug":
+				other = "PLUG PULLED"
+				card_name = "%s IS SPARED  ·  DEAD AIR" % who.display_name.to_upper()
 	if hits == 1:
 		var detail := "%s DIED ON AIR" % first.display_name.to_upper() if deaths > 0 else "%s  ·  %d HP LEFT" % [first.display_name.to_upper(), first.hp]
 		return {"text": "-%d" % damage, "detail": detail, "color": BroadcastTheme.DANGER if deaths > 0 or first.hp > 1 else BroadcastTheme.GOLD}
@@ -690,6 +803,10 @@ func _show_event(event: Dictionary) -> void:
 			_offer_line(4, "escaped", [who.display_name])
 		"cutin":
 			_notices.append(str(event["text"]))
+		"plug":
+			_flash(slot, "OFF AIR", BroadcastTheme.MUTED)
+			_notices.append(str(event["text"]))
+			_offer_line(5, "plug", [who.display_name])
 		"unrest":
 			_notices.append(str(event["text"]))
 			_offer_line(1, "unrest")

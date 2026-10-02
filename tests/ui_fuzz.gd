@@ -103,6 +103,13 @@ func _fingerprint() -> String:
 
 ## One thing a player could do next, picked at random.
 func _step() -> void:
+	# A fatal roll waiting on the kill switch holds the screen busy until
+	# it is answered.
+	if _flow.encounter.visible and _flow.encounter.plug:
+		var pull := _rng.randf() < 0.5
+		_note("pulled the plug" if pull else "let it air")
+		_flow.encounter.plug_decided.emit(pull)
+		return
 	if _flow.get("_busy"):
 		_flow.set("_skip", true)
 		return
@@ -111,8 +118,13 @@ func _step() -> void:
 		_note("pause")
 		_flow.call("_pause")
 		_flow.menu.call("_resume")
-	if _flow.story.visible:
+	if _flow.story.visible and _flow.story.transmission:
+		_note("channel 13")
+		_flow.story.put_away()
+	elif _flow.story.visible:
 		_note("story")
+		if (_flow.story.get("_close") as Button).text.begins_with("THE END"):
+			_note("ending")
 		_flow.story.visible = false
 		_flow.story.closed.emit()
 	elif _flow.network.visible:
@@ -142,6 +154,8 @@ func _on_network() -> void:
 			_say("buying %s" % node_id)
 			_flow.network.call("_buy", node_id)
 			_note("bought a node")
+	if Story.channel_open(profile) and _rng.randf() < 0.15 and _flow.open_channel():
+		return
 	if not profile.season_in_progress.is_empty():
 		_note("resume")
 		_flow.network.resume_season.emit()

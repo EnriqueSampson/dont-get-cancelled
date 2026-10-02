@@ -75,7 +75,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_selected = selected
 	_locked = locked
 	_airtime.text = "AIRTIME\n" + ("●".repeat(episode.airtime) if episode.airtime > 0 else "NONE")
-	_notes.text = "\n".join(episode.airtime_notes)
+	_notes.text = "\n".join(episode.desk_notes())
 	_button_label.text = "WRAP\nEPISODE" if episode.is_last_room() else "NEXT ROOM\n▶"
 	for card in _cards:
 		remove_child(card)

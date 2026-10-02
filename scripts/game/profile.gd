@@ -9,6 +9,8 @@ extends RefCounted
 ## slot_path(), slot_summary(), delete_slot() and adopt_legacy().
 
 const SLOTS := 3
+## How many names Channel 13's ledger of the spared keeps.
+const SPARED_KEPT := 40
 
 var path := ""
 var royalties := 0
@@ -30,6 +32,13 @@ var endings: Array[String] = []
 var catalogue: Array[Dictionary] = []
 var seasons_played := 0
 var renewals := 0
+## Plugs pulled on lethal hits, all seasons: the System keeps count.
+var plugs_pulled := 0
+## Channel 13 transmissions already watched (Story.CHANNEL), and the people
+## you sent home alive (written out, or let go when they ran), newest first,
+## up to SPARED_KEPT of them.
+var watched: Array[String] = []
+var spared: Array[String] = []
 ## Today's broadcast: the last date one was finished, the most viewers a
 ## finished one drew that day, and how many days in a row one has been
 ## finished.
@@ -107,6 +116,9 @@ static func load_from(save_path: String) -> Profile:
 	profile.endings.assign(data.get("endings", []))
 	profile.seasons_played = int(data.get("seasons_played", 0))
 	profile.renewals = int(data.get("renewals", 0))
+	profile.plugs_pulled = int(data.get("plugs_pulled", 0))
+	profile.watched.assign(data.get("watched", []))
+	profile.spared.assign(data.get("spared", []))
 	profile.last_seen = int(data.get("last_seen", 0))
 	profile.daily_date = str(data.get("daily_date", ""))
 	profile.daily_best = int(data.get("daily_best", 0))
@@ -133,7 +145,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -197,6 +209,17 @@ func buy(node_id: String) -> bool:
 		bought.append(node_id)
 	save()
 	return true
+
+
+## What the owned nodes have put in the room (Network.PROPS), as {prop id:
+## ranks owned}.
+func props() -> Dictionary:
+	var out := {}
+	for node_id in bought:
+		var node: Dictionary = Network.NODES[node_id]
+		if node.has("prop"):
+			out[str(node["prop"])] = int(out.get(str(node["prop"]), 0)) + rank(node_id)
+	return out
 
 
 ## Every content id (card, sponsor, room, encounter) the owned nodes unlock.
@@ -336,6 +359,11 @@ func add_season(season: Season) -> Dictionary:
 	royalties += lump
 	trust += season.trust
 	trust_total += season.trust
+	plugs_pulled += season.plugs_pulled
+	for name in season.spared:
+		spared.push_front(name)
+	if spared.size() > SPARED_KEPT:
+		spared.resize(SPARED_KEPT)
 	if season.state == Season.State.RENEWED and format.has("no_deaths") and not endings.has("rebel"):
 		endings.append("rebel")
 	catalogue.append(entry)

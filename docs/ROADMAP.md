@@ -7,12 +7,73 @@
 Every phase below has a first version, and none of phases 4 to 7 has been played by the developer yet. The next step is a playtest, not more features. What it should answer, in order:
 
 1. **Is the wall readable now?** A contestant's monitor can carry a perk, defiance, a multiplier, a favourite mark, a cut-in warning and four statuses. Press H for the handbook if something isn't clear, and note what sent you there.
-2. **Does risk tempt you yet?** Phase 1's answer was "mostly no". Since then: gasps pay more, a cut-in forces a roll you didn't choose, the showdown offers a gamble, and the chaos and defiance cards pay for danger.
+2. **Does risk tempt you yet?** Phase 1's answer was "mostly no". Since then: gasps pay more, a cut-in forces a roll you didn't choose, the showdown offers a gamble, the chaos and defiance cards pay for danger, and the kill switch (below) is a safety net you pay for after the roll.
 3. **Is defiance fun or a tax?** Runners, mutinies, sponsor segments and the showdown are all new since the last playtest.
 4. **Do you want another season after a cancellation?** The Network tree, the reruns and today's broadcast are there to make the answer yes.
 5. **Is there too much between episodes?** Ratings, shop, a backstage event (before episodes 2 and 4) and a casting call are four pages.
 
 Not checked by anyone: every sound (they are synthesised placeholders and nobody has listened to them), and the story beats beyond the first two.
+
+## Getting up from the desk (October 1, 2026)
+
+The last item in phase 6: "eventually getting up from the desk". Free walking around the room stays in the parking lot. This is the moment it was written for: the endings.
+
+- **The rebel ending** (finishing The Last Broadcast). When the Network comes up with the ending due, it gives way to the room instead. You stand up from the chair and turn to the hall, and walk down it past Desks 04 to 06. Wendell's chair is already empty, because he's at the doors. The EXIT door swings open on daylight, you step towards it, and the screen fades to white. Then "THE LAST BROADCAST" note comes up. Wendell's chair stays empty for good after that.
+- **The loyal ending** (buying Head of Programming). You stand and walk the other way down the hall, past Wendell, then stop and look back. Someone new is sitting in your chair under a DESK 03 sign, at your wall of sets, with your corner behind them. The screen fades to black, and then "HEAD OF PROGRAMMING" comes up.
+- A click skips to the end of either walk. Putting the note away puts you back in the chair, facing the wall: play carries on after both endings, as before. The help line and the colleagues' speech lines are hidden during the walk, since the lines face your chair and would read backwards from the aisle.
+- **The flat screen** has no room to walk out of, so the note just comes up there.
+- It's data: a beat with a `"walk"` (both ending beats in `Story.BEATS`) is played out by `scripts/room/ending_walk.gd` before its note. That script also owns the exit door now.
+- `tests/ui_shots.gd` shoots the rebel walk at the open door and the loyal walk looking back.
+
+## Channel 13 (October 1, 2026)
+
+Phase 6's "a channel that shouldn't exist". Its question is "do you want to know what the System is hiding?", so this is the first place the game starts answering it.
+
+- **The set in your corner gets one channel too many.** After Wendell has been in touch (his note hands over the resistance tree) and two seasons have aired, a note from the green room says where to look: turn round (S) and click the rerun set. It changes to Channel 13 through a burst of static, keeps a little snow on it, and the footer under the reruns says the channel is there from then on. On the flat screen, which has no corner, the Network shows a CHANNEL 13 button instead.
+- **Transmissions.** The contestants leave eight, one at a time and in order, as you earn them: the first is there at once, and the rest wait on trust, seasons played, an earlier transmission, the Pirate Signal or an ending. Each opens as a note ("TRANSMISSION 3 OF 8") and pays 1 trust the first time it's watched. **The story they tell is a first draft and is yours to rewrite** (it is all data in `Story.CHANNEL`): there are always exactly a hundred contestants, some cast four times and told each time it's their first; nobody applied; Wendell has never met a viewer in thirty-one years; ask the System for one viewer's name and it changes the subject; the door that isn't on the plan goes outside. That points at the System's numbers being made up, and gives the rebel ending's "Viewers: all of them" a second meaning. The loyal and rebel endings each get a transmission of their own afterwards.
+- **Still breathing.** With nothing new to show, the channel lists the people you sent home alive (written out, or let go when they ran), newest first, up to 40. Seasons record them, and they're saved with the profile.
+- The handbook says nothing about the channel, like the rest of the resistance: the green room's note is the only pointer.
+- A fix on the way: a burst of static on a monitor used to clear any static the set was holding, so a contestant's covered camera came back clear whenever the whole wall flickered (the plug being pulled, for one). Static now settles back to what the set is holding.
+- `tests/ui_shots.gd` shoots a transmission over the corner and the set left on Channel 13.
+
+## Your desk grows (October 1, 2026)
+
+The last part of phase 5 that wasn't built: unlocks you can see in the room. The wall view has no space to spare (the monitors and a hand of eight cards fill it), so the growth goes where there is room: the sets themselves, and the corner behind the chair.
+
+- **Worn sets.** A new showrunner's eight sets were bought one at a time from wherever was selling: the casings don't match, three have a corner taped up, some are missing a knob, and most have a faint mains hum crawling up the picture. Every number on them reads as before. Your Desk (the root of that tree, 40 royalties) gets them serviced. Head of Programming replaces them with black-and-gold sets.
+- **Your corner (S).** It used to be a cabinet, the rerun set and the tape shelf. A new showrunner's corner is now still in moving boxes ("DESK 03 MISC.", "FRAGILE"). Your Desk clears them, and 14 more nodes across every tree put something there:
+
+  | Tree | Node | What turns up |
+  |---|---|---|
+  | The Network | Late-Night Slots | a small set per rank, playing reruns |
+  | | Better Lawyers | a filing cabinet marked LEGAL |
+  | | The Vault | a safe |
+  | | Craft Services | a coffee machine and a No.1 mug |
+  | | The Water Cooler | a water cooler |
+  | | Regional Sales | your first sponsor's poster |
+  | | Head of Programming | a brass nameplate on the wall |
+  | The Backlot | The Backlot | a prop crate |
+  | | Human Resources | a pot plant |
+  | The Talent Agency | The Talent Agency | a red phone |
+  | Your Desk | The Money Shot | a neon sign: 1 HP, HANGING BY A THREAD |
+  | | A Friend in Scheduling | a clock on network time (the real time) |
+  | | A Standing Deal | the deal, framed |
+  | The resistance | The Whisper Network | a radio tuned to 13 |
+
+  Every renewal adds a gold cup to a trophy shelf, up to five. The System's camera is still there once it has put one up.
+- **Each node says so.** A node's description on the Network ends with what it puts in the room ("Behind you: a water cooler."). The handbook has a line on it, and the room changes the moment a node is bought. Before this, the tape shelf only grew the next time the Network was opened.
+- **Not built: a better seat.** You sit in the chair, so no view shows it. If it matters, it needs a view of the desk itself (looking down), which the frame section always planned for.
+- `tests/ui_shots.gd` shoots the corner new and full. The frame rate hasn't been measured on the Mac with the corner in place. It only draws while you face it, and it is about 60 boxes with one extra light (the neon).
+
+## The kill switch (October 1, 2026)
+
+Phase 6 still lacked a choice inside an episode that defies the network outright. This is it.
+
+- **A node on the resistance tree,** The Kill Switch (6 trust, after A Mole in Legal): a switch under your desk that cuts the power to the floor. That makes 10 nodes on the resistance tree and 96 in all.
+- **Once an episode, a fatal roll stops and asks.** When a hit from your own card, another desk's cut-in or a corridor is about to kill someone, the reel stops on LETHAL before the death airs, and you choose. *Let it air:* they die and the shock pays, as before. *Pull the plug:* the hit never lands (they keep the HP they had, and it earns nothing), nobody saw anyone die (the group's grief is taken back), the contestants give 1 trust, and the episode loses 15% of its viewers to dead air. Bleeding out on the way into a room can't be stopped. A hit on everyone can only save the first to die.
+- **On screen:** the desk says "Kill switch armed" under the airtime while it is. In the room every monitor drops to static when the plug is pulled. The ratings show the dead air as a line of its own, the handbook has a line on it, and the System writes to you the first time it happens ("TECHNICAL DIFFICULTIES"). Wendell has a new line once you own it.
+- **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
+- `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
 ## Deeper upgrades and a visual tidy-up (October 1, 2026)
 
@@ -265,7 +326,9 @@ Everything on the list below is now built. Events between episodes, a rival show
 
 - **Today's broadcast** (added October 1, 2026). The Network offers one season a day that is the same for every showrunner: the cast, rooms and shop come from the date, everything is unlocked, and none of your Network's perks apply. The first one you finish each day pays 15 royalties on top, plus 5 for each day in a row before it (up to 5 days). You can play it again the same day for a better score, and the Network shows your best. For a new showrunner it is also a look at the cards and rooms they haven't unlocked yet.
 
-Not built: the desk itself growing (more monitors, a better seat). The tree's unlocks are content and numbers, plus the shelf.
+- **Your desk grows** (added later, see above): worn sets that get serviced, and a corner behind the chair that fills up as the trees do.
+
+Not built: a better seat. The tree's unlocks are otherwise content, numbers and the things in the room.
 
 - **A save file.**
 - **Reruns.** Every finished season, renewed or cancelled, joins the back catalogue and earns while you're away, at a rate set by its best moments.
@@ -288,7 +351,12 @@ Not built: the desk itself growing (more monitors, a better seat). The tree's un
 - **Two endings.** Loyal: buy Head of Programming, the node at the foot of the Network tree. Rebel: buy the Pirate Signal, then finish The Last Broadcast, a season that ends the moment anyone dies. Play carries on after either.
 - **The System** greets a season with a line that follows your record, and the shop's receipts carry notes from the contestants as trust grows.
 
-Not built: a channel that shouldn't exist, getting up from the desk, and any choice inside an episode that defies the network outright.
+- **The kill switch** (added later, see above): once an episode, the plug can be pulled on a fatal roll before it airs.
+- **Channel 13** (added later, see above): the set in your corner gets a channel that shouldn't exist, where the contestants tell you what the System is hiding.
+
+- **Getting up from the desk** (added later, see above): each ending walks you out of your chair before its note.
+
+Phase 6 is built. Walking around the room freely is in the parking lot.
 
 - The System becomes a character whose lines follow your record, and stars start talking to you: notes left in the shop, a hijacked lower third.
 - **The room has sides.** One colleague is the network's favourite, another is quietly helping the stars, and the System has a camera on all of you.
@@ -327,6 +395,7 @@ Ideas without a phase yet:
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
 - Trading with colleagues: a card, a contestant, a favour.
+- Standing up and walking around the control room, as in Inscryption. The seat you've upgraded becomes something you can see, and the room can hold game-changing items and puzzles. Phase 6's "getting up from the desk" would start here.
 
 ## Open questions
 

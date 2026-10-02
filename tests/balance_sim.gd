@@ -10,7 +10,10 @@ extends SceneTree
 ## cancelled. None of them heals.
 ##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh]
 ## With "fresh", every season is a new showrunner's: only the starting pool,
-## no Network perks. Without it, everything is unlocked.
+## no Network perks. Without it, everything is unlocked. With "plug", every
+## season has the resistance's kill switch: the cautious bot pulls the plug
+## on every death it can, the gambler only to save someone already known,
+## and the butcher never.
 
 const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
 ## Roughly what a living contestant brings in per later episode, in viewers.
@@ -19,14 +22,16 @@ const FUTURE_WORTH := 40000.0
 
 ## Episodes still to come after the one being played.
 var _episodes_left := 0
-## Whether seasons are played from a new profile.
+## Whether seasons are played from a new profile, and with the kill switch.
 var _fresh := false
+var _plug := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := int(args[0]) if not args.is_empty() else 200
 	_fresh = args.has("fresh")
+	_plug = args.has("plug")
 	for bot in BOTS:
 		_run(bot, seasons)
 	quit()
@@ -43,9 +48,11 @@ func _run(bot: String, seasons: int) -> void:
 		viewers.append([])
 	var renewed := 0
 	var deaths := 0
+	var plugs := 0
 	var episodes := 0
 	for seed_value in range(1, seasons + 1):
 		var season := Season.new(seed_value, Profile.new() if _fresh else null)
+		season.plugs = 1 if _plug else 0
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 50:
 			guard += 1
@@ -63,6 +70,7 @@ func _run(bot: String, seasons: int) -> void:
 			_shop(season)
 			_backstage(season, bot)
 		deaths += season.deaths
+		plugs += season.plugs_pulled
 		if season.state == Season.State.RENEWED:
 			renewed += 1
 	print("== %s ==" % bot)
@@ -71,7 +79,7 @@ func _run(bot: String, seasons: int) -> void:
 		list.sort()
 		var median := int(list[list.size() / 2]) if not list.is_empty() else 0
 		print("episode %d  target %6d  reached %3d  median %6d  passed %3d" % [index + 1, Content.EPISODE_TARGETS[index], reached[index], median, passed[index]])
-	print("renewed %d of %d seasons  ·  %.1f deaths per episode" % [renewed, seasons, deaths / float(maxi(1, episodes))])
+	print("renewed %d of %d seasons  ·  %.1f deaths per episode%s" % [renewed, seasons, deaths / float(maxi(1, episodes)), "  ·  %.2f plugs pulled per episode" % (plugs / float(maxi(1, episodes))) if _plug else ""])
 
 
 func _play_episode(episode: Episode, bot: String) -> void:
@@ -81,9 +89,11 @@ func _play_episode(episode: Episode, bot: String) -> void:
 		while not best.is_empty():
 			# A play that does nothing would be chosen again for ever.
 			plays += 1
-			if episode.play(int(best["hand"]), int(best["target"])).is_empty() or plays > 200:
+			var events := episode.play(int(best["hand"]), int(best["target"]))
+			if events.is_empty() or plays > 200:
 				printerr("%s is stuck on %s (hand %s, airtime %d)" % [bot, best, episode.hand, episode.airtime])
 				break
+			_decide_plug(episode, bot, events)
 			best = _best_play(episode, bot)
 		if episode.is_last_room():
 			return
@@ -92,8 +102,22 @@ func _play_episode(episode: Episode, bot: String) -> void:
 		var options := episode.encounter_options()
 		if not options.is_empty():
 			var bold: bool = bot != "cautious" and options[0]["enabled"] and (bot == "butcher" or (options[0]["risk"] as PackedStringArray).is_empty())
-			episode.resolve_encounter(0 if bold else options.size() - 1)
-		episode.next_room()
+			_decide_plug(episode, bot, episode.resolve_encounter(0 if bold else options.size() - 1))
+		var walked := episode.next_room()
+		_decide_plug(episode, bot, walked)
+
+
+## Whether to pull the plug on a death the bot just dealt: the cautious bot
+## always does, the gambler for someone the audience already knows or
+## favours, the butcher never.
+func _decide_plug(episode: Episode, bot: String, events: Array[Dictionary]) -> void:
+	var victim := episode.plug_victim()
+	if victim == null:
+		return
+	if bot == "cautious" or (bot == "gambler" and (victim.fame > 0 or victim == episode.favourite)):
+		episode.pull_plug(events)
+	else:
+		episode.let_it_air()
 
 
 ## The bot's next play as {hand, target, cost}, or {} to move on. Before a

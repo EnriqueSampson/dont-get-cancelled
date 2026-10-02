@@ -5,9 +5,11 @@ extends Node3D
 ## monitors show the same panels as the flat screen (scripts/ui/panels/) and
 ## ShowFlow runs the game.
 ##
-## You stay seated. A and D (or the arrow keys) look down the hall and back,
-## and S turns to the shelf behind you, where your back catalogue sits; the
-## game is played facing the wall. F3 shows the frame rate.
+## You stay seated, until an ending gets you up from the desk
+## (scripts/room/ending_walk.gd). A and D (or the arrow keys) look down the hall and back,
+## and S turns to your corner behind you (scripts/room/corner.gd), where your
+## back catalogue sits and the trees put what they buy; the game is played
+## facing the wall. F3 shows the frame rate.
 
 const EYE := Vector3(0.0, 1.25, 0.0)
 ## Horizontal field of view at the window shape the room was laid out for.
@@ -37,9 +39,6 @@ const BEHIND := 2
 ## below the middle of their monitors its top sits (in metres on the wall).
 const BUBBLE_WIDTH := 640.0
 const BUBBLE_DROP := 0.275
-## Where the shelf of tapes starts, behind the chair, and the gap between tapes.
-const SHELF_AT := Vector3(0.62, 1.02, 1.62)
-const TAPE_STEP := 0.085
 const FLOOR := Color("15131c")
 const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
@@ -55,22 +54,23 @@ var flow: ShowFlow
 
 var _camera: Camera3D
 ## -1 looking left down the hall, 0 facing the wall, 1 looking right,
-## BEHIND turned to the shelf.
+## BEHIND turned to your corner.
 var _view := 0
-## The set that plays your reruns, and the tapes on the shelf beside it.
-var _reruns: RerunPanel
-var _tapes: Array[Node3D] = []
-## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks,
-## and the camera the System puts over yours.
+## Your corner, behind the chair: the reruns and what the trees put there.
+var _corner: Corner
+## Getting up from the desk when an ending comes, and the exit door.
+var _ending: EndingWalk
+## What Wendell (Desk 02) and Dana (Desk 05) have to say, over their desks.
 var _wendell: Label3D
 var _dana: Label3D
-var _eye: Node3D
 var _monitors: Array[Monitor] = []
 var _vitals_monitors: Array[Monitor] = []
 var _programme: Monitor
 var _desk: Desk3D
 var _board: Label3D
 var _hint: Label
+## The line of keys along the top of the screen.
+var _help: Label
 ## What the hint is to say, before it is wrapped to fit the bubble.
 var _hint_source := ""
 var _bubble: PanelContainer
@@ -105,6 +105,12 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
+	flow.channel_tuned.connect(func(on: bool, title: String) -> void: _corner.tune(on, title))
+	flow.play_ending = _play_ending
+	flow.ending_over.connect(_after_ending)
+	flow.plug_pulled.connect(func() -> void:
+		for monitor in _monitors:
+			monitor.glitch(ShowFlow.PLUG_SECONDS))
 	# The Network and the title screen cover everything: no need to draw the
 	# room under them.
 	var cover := func() -> void:
@@ -142,7 +148,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _built:
+	# While an ending walks you out, the room isn't yours to work.
+	if not _built or _ending.playing:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
@@ -167,13 +174,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var button := event as InputEventMouseButton
 	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
-		_press(button.position)
+		if _view == BEHIND:
+			_press_corner(button.position)
+		else:
+			_press(button.position)
 
 
 # --- The pointer ----------------------------------------------------------------------
 
 func _can_play() -> bool:
-	return _view == 0 and not flow.overlay.visible and not flow.encounter.visible and not flow.network.visible and not flow.handbook.visible and not flow.menu.visible
+	return _view == 0 and not _covered()
+
+
+## Whether anything is up over the room: a page, a question, a note or a menu.
+func _covered() -> bool:
+	return flow.overlay.visible or flow.encounter.visible or flow.network.visible or flow.story.visible or flow.handbook.visible or flow.menu.visible
 
 
 func _point(at: Vector2) -> void:
@@ -252,6 +267,16 @@ func _press(at: Vector2) -> void:
 			stage.picked.emit(slot)
 
 
+## Turned round to your corner: clicking the rerun set changes the channel.
+## Before Channel 13 exists there is nothing between channels but snow.
+func _press_corner(at: Vector2) -> void:
+	if _covered():
+		return
+	var ray := _ray(at)
+	if _corner.set_hit(ray[0], ray[1]) and not flow.open_channel():
+		_corner.tune(false, "")
+
+
 ## The world-space ray under a point on screen, as [origin, direction].
 ## Worked out from the camera's own numbers, so it holds whatever the window
 ## stretch does to pointer coordinates.
@@ -313,8 +338,7 @@ func _speech(x: float, facing: float) -> Label3D:
 	return label
 
 
-## What your colleagues are saying, if they still have a desk, and whether
-## the System's camera has gone up over yours.
+## What your colleagues are saying, if they still have a desk.
 func _update_colleagues() -> void:
 	if flow.profile == null:
 		return
@@ -326,77 +350,64 @@ func _update_colleagues() -> void:
 				if int(rival["desk"]) == int(pair[2]):
 					here = rival["alive"]
 		label.text = Story.colleague_line(str(pair[1]), flow.profile) if here else ""
-	_eye.visible = flow.profile.seen.has("camera")
 
 
-# --- Your corner ----------------------------------------------------------------------
+## Whether Wendell has gone for good: he held the doors on the last
+## broadcast, and his chair has been empty since.
+func _wendell_gone() -> bool:
+	return flow.profile != null and flow.profile.endings.has("rebel")
 
-## Behind the chair: a set playing your reruns and a shelf of tapes, one for
-## each season in the back catalogue. The Network's shelves make it longer.
+
+func _show_wendell(here: bool) -> void:
+	for part: Node3D in _rival_sets[2]["parts"]:
+		part.visible = here
+
+
+# --- Getting up from the desk -------------------------------------------------------------
+
+## Plays an ending out before its note (ShowFlow awaits it). On the way out
+## to the rebel ending Wendell's chair is already empty: he is at the doors.
+func _play_ending(ending: String) -> void:
+	_desk.pointer_left()
+	_bubble.visible = false
+	_view = 0
+	# Their lines face your chair: from the aisle they'd read backwards.
+	for line: Label3D in [_wendell, _dana]:
+		line.visible = false
+	_help.visible = false
+	if ending == "rebel":
+		_show_wendell(false)
+	await _ending.play(ending)
+
+
+## The ending's note is put away: back in your chair, facing the wall.
+func _after_ending() -> void:
+	_ending.reset()
+	_view = 0
+	_set_monitors_live(true)
+	for line: Label3D in [_wendell, _dana]:
+		line.visible = true
+	_help.visible = true
+	_show_wendell(not _wendell_gone())
+	_update_colleagues()
+
+
+# --- Your corner and the state of your sets ---------------------------------------------
+
 func _build_corner() -> void:
-	_box(Vector3(2.8, 2.4, 0.06), Vector3(0.0, 1.2, SHELF_AT.z + 0.22), WALLS)
-	_box(Vector3(2.0, 0.72, 0.42), Vector3(0.0, 0.36, SHELF_AT.z), FURNITURE)
-	_reruns = RerunPanel.new()
-	var monitor := Monitor.new(_reruns, Vector2i(300, 210), "RERUNS", clampi(roundi(DisplayServer.screen_get_scale()), 1, 2))
-	monitor.position = Vector3(-0.5, 0.72 + 0.21, SHELF_AT.z - 0.1)
-	monitor.rotation.y = PI
-	add_child(monitor)
-	var plaque := Label3D.new()
-	plaque.font = BroadcastTheme.HEADLINE_FONT
-	plaque.font_size = 48
-	plaque.pixel_size = 0.001
-	plaque.outline_size = 0
-	plaque.shaded = false
-	plaque.modulate = BroadcastTheme.MUTED
-	plaque.text = "BACK CATALOGUE"
-	plaque.position = Vector3(SHELF_AT.x - 0.28, SHELF_AT.y + 0.36, SHELF_AT.z + 0.18)
-	plaque.rotation.y = PI
-	add_child(plaque)
-	_light(Vector3(0.0, 1.5, 0.9), Color("ffd9a0"), 0.7, 2.2)
-	# The System's camera, once it has put one up: over the shelf, on you.
-	_eye = Node3D.new()
-	_eye.position = Vector3(-1.0, 2.0, SHELF_AT.z + 0.1)
-	_eye.visible = false
-	add_child(_eye)
-	var body := _box(Vector3(0.16, 0.1, 0.22), Vector3.ZERO, Color("0b0a10"))
-	var lens := _box(Vector3(0.03, 0.03, 0.02), Vector3(0.05, -0.02, -0.12), BroadcastTheme.LIVE_RED)
-	(lens.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for part: Node3D in [body, lens]:
-		remove_child(part)
-		_eye.add_child(part)
+	_corner = Corner.new()
+	add_child(_corner)
 
 
-## Lines the shelf up with the catalogue: a tape for each season kept, and
-## an empty space for each shelf still free.
+## Your corner fills up as the trees do, and the wall's sets go from worn
+## (a new showrunner's) to serviced (Your Desk) to black and gold (Head of
+## Programming).
 func _update_corner() -> void:
-	var profile := flow.profile
-	_reruns.show_profile(profile)
-	for tape in _tapes:
-		remove_child(tape)
-		tape.queue_free()
-	_tapes.clear()
-	var slots := profile.rerun_slots()
-	var board := _box(Vector3(slots * TAPE_STEP + 0.06, 0.025, 0.2), Vector3(SHELF_AT.x - (slots - 1) * TAPE_STEP * 0.5, SHELF_AT.y - 0.0125, SHELF_AT.z), FURNITURE.lightened(0.08))
-	_tapes.append(board)
-	for slot in range(slots):
-		var at := Vector3(SHELF_AT.x - slot * TAPE_STEP, SHELF_AT.y + 0.1, SHELF_AT.z)
-		if slot >= profile.catalogue.size():
-			_tapes.append(_box(Vector3(0.05, 0.004, 0.12), at - Vector3(0.0, 0.098, 0.0), Color("09080d")))
-			continue
-		var entry := profile.catalogue[slot]
-		var tape := _box(Vector3(0.05, 0.2, 0.13), at, Color("17141f"))
-		var spine := Label3D.new()
-		spine.font = BroadcastTheme.HEADLINE_FONT
-		spine.font_size = 40
-		spine.pixel_size = 0.0007
-		spine.outline_size = 0
-		spine.shaded = false
-		spine.modulate = BroadcastTheme.GOLD if entry.get("renewed", false) else BroadcastTheme.TEXT
-		spine.text = str(entry["title"]).to_upper()
-		spine.position = Vector3(0.0, 0.0, -0.067)
-		spine.rotation = Vector3(0.0, PI, PI * 0.5)
-		tape.add_child(spine)
-		_tapes.append(tape)
+	_corner.show_profile(flow.profile)
+	var props := flow.profile.props()
+	var condition := "executive" if props.has("office") else ("serviced" if props.has("sets") else "worn")
+	for index in range(_monitors.size()):
+		_monitors[index].set_condition(condition, index)
 
 
 # --- The ranking board ----------------------------------------------------------------
@@ -416,7 +427,7 @@ func _update_hall() -> void:
 		rows.append({"name": "DESK %02d" % int(rival["desk"]), "total": int(rival["total"]), "alive": rival["alive"]})
 		var desk: Dictionary = _rival_sets[int(rival["desk"])]
 		for part: Node3D in desk["parts"]:
-			part.visible = rival["alive"]
+			part.visible = rival["alive"] and not (int(rival["desk"]) == 2 and _wendell_gone())
 		(desk["light"] as OmniLight3D).visible = rival["alive"]
 		(desk["plate"] as Label3D).modulate.a = 1.0 if rival["alive"] else 0.3
 		(desk["glow"] as ShaderMaterial).set_shader_parameter("tint", desk["tint"] if rival["alive"] else Color(0.03, 0.03, 0.04))
@@ -556,7 +567,9 @@ func _build_hall() -> void:
 		add_child(on_air)
 	_wendell = _speech(RIVAL_DESKS[1], PI * 0.5)
 	_dana = _speech(RIVAL_DESKS[3], -PI * 0.5)
-	_box(Vector3(0.06, 2.1, 0.95), Vector3(HALL_RIGHT - 0.09, 1.05, 0.6), Color("120a0d"))
+	# The exit door, which an ending can open.
+	_ending = EndingWalk.new(_camera, flow, HALL_RIGHT, EYE, SHOWRUNNERS["generic"])
+	add_child(_ending)
 	var exit := Label3D.new()
 	exit.font = BroadcastTheme.HEADLINE_FONT
 	exit.font_size = 64
@@ -630,8 +643,9 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	var help := Label.new()
+	_help = help
 	# One quiet line along the top of the wall, clear of the desk.
-	help.text = "H  handbook      Esc  menu      A / D  look around      S  your shelf      right-click  put a card back"
+	help.text = "H  handbook      Esc  menu      A / D  look around      S  your corner      right-click  put a card back"
 	help.add_theme_font_size_override("font_size", 11)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.3))
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)
@@ -657,6 +671,8 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override("font_size", 14)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.add_child(_hint)
+	# An ending fades out under whatever page comes up next.
+	root.add_child(_ending.fade)
 	flow.encounter = EncounterOverlay.new()
 	root.add_child(flow.encounter)
 	flow.overlay = ResultsOverlay.new()

@@ -126,6 +126,7 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "DEATHS", "lines": [
 				"A death pays the contestant's spectacle once, at x%s, and then they are gone, with everything they would have earned in later episodes. Each death in a season pays %d%% of what the one before it paid." % [VitalsPanel.number(Content.SHOCK_MULTIPLIER), percent.call(Content.SHOCK_FATIGUE)],
+				"The kill switch.  If someone has fitted one under your desk, a fatal roll stops before it airs, once an episode, and asks. Pull the plug and the hit never lands, but the episode loses %d%% of its viewers to dead air." % percent.call(Content.PLUG_DEAD_AIR),
 			]},
 			{"heading": "GETTING CANCELLED", "lines": [
 				"Miss an episode's target and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours.",
@@ -200,6 +201,7 @@ static func pages() -> Array[Dictionary]:
 				"The Backlot.  What the show hasn't used yet: more cards, rooms, corridors, backstage events, sponsors and formats.",
 				"The Talent Agency.  Who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers, cheaper contracts.",
 				"Your Desk.  How you play: airtime, what exactly 1 HP and a gasp pay, the shop's prices, the deck you start with, and a stay of execution when you fall just short.",
+				"Your corner.  A lot of what the trees sell turns up in the control room: press S to turn round and see it. A new showrunner's sets are worn and their corner is still in boxes; Your Desk gets the sets serviced.",
 				"Ranks.  A box with pips (●●○) can be bought once for each pip. Every rank adds its effect again and costs %d%% more than the last." % roundi((Network.RANK_GROWTH - 1.0) * 100.0),
 			]},
 			{"heading": "TODAY'S BROADCAST", "lines": [

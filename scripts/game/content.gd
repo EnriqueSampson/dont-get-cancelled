@@ -470,6 +470,12 @@ const BELOVED_GRIEF := 2
 ## With the resistance's decoy, another desk's cut-in passes over anyone at
 ## this HP or less.
 const CUT_IN_MERCY_HP := 3
+## With the resistance's kill switch, once an episode the showrunner can pull
+## the plug on a hit that is about to kill: the hit never lands, the episode
+## loses this share of its viewers to dead air, and the contestants give
+## PLUG_TRUST for it.
+const PLUG_DEAD_AIR := 0.15
+const PLUG_TRUST := 1
 ## A stay of execution (the Desk tree) forgives missing a target by less
 ## than this share of it.
 const STAY_MARGIN := 0.1
