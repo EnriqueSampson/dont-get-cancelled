@@ -1,6 +1,6 @@
 # Roadmap
 
-**Updated:** October 1, 2026
+**Updated:** October 2, 2026
 
 ## State of the build (October 1, 2026)
 
@@ -87,6 +87,42 @@ Asked for by the developer and not built yet, in no fixed order:
 - **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
+
+## The first outside playtest, and what it changed (October 2, 2026)
+
+A tester who had never seen the game played it cold. What they said, in the order they said it:
+
+1. There's little reason to target anyone but whoever pays the most right now. More randomness could mix it up.
+2. They thought a room was one action, not three.
+3. With several people in the group there's no reason to get everyone low: punish and heal one person.
+4. Even after the handbook, it wasn't clear why a high-damage card beats a low-damage one.
+5. "Airtime = energy" made sense after a while but wasn't communicated.
+6. Scoring wasn't understood: does a 1-damage card count the same as an 8-damage one? Maybe a point score on each card.
+7. An idea: weigh the team, not just each person added up.
+
+And from the developer: a guided first episode; maybe fewer contestants at the start; maybe the audience tires of one contestant; and what is the reward for beating the target by a lot?
+
+Most of it is one problem: **the game never said what a hit is worth**. Damage is spectacle and the finish multiplies all of it, so 8 damage is worth eight times 1, but nothing on screen said so. The handbook also told players to "pick one or two and work on them", which is the dull strategy the tester found.
+
+**Built:**
+
+- **What a hit is worth.** Point at a card and every contestant's monitor now has a second line: `WORTH +12K VIEWERS`, or a range when the roll decides (`WORTH -4K TO +70K`, the low end being the roll that kills them). It is the change in that contestant's gold number, with the gasp counted in. This answers 4 and 6 without a number printed on the card, because what a card is worth depends on who it lands on (`Episode.hit_worth`).
+- **The audience tires of one face** (the developer's idea, and the answer to 1 and 3). Each hit on a contestant after their first in a room counts 25% less than the one before, down to 40%. Their monitor says OVEREXPOSED and the WORTH line shows it at once: the second blade on the same person is visibly worth less than the first on someone else. A new room is a fresh start. Numbers are `OVEREXPOSURE_PER_HIT` and `OVEREXPOSURE_FLOOR`.
+- **Airtime says what it is.** The desk's small print now reads "A card costs the ● in its corner. Airtime refills in every room." In the control room, "refills every room" sits under the dots.
+- **Viewers are money, and the screen says so.** The ratings monitor has a line under the bar: `PAYS $43 TO THE SHOP`, and until the target is met, how far there is to go. Budget was always $1 per thousand viewers with no cap, so beating the target by a lot already bought more. Nobody could see it.
+- **The orientation.** A new showrunner's first episode is guided by the System: twelve short notes in the corner over the sponsors' monitor (a new showrunner has no sponsors). Three to read (the target; spectacle; the multiplier), then she names a card and a contestant, and the desk will play nothing else: the card has a PLAY ME sticker and the contestant's monitor a gold rim. Then overexposure, a second card on someone else, airtime, a third card chosen by reading WORTH, NEXT ROOM, the shape of an episode, the shop money, and a last word in the final room. Between the second room and the last the desk is the player's. It can be skipped, it runs once per save, and quitting halfway starts it again with the episode. The first hand is dealt for it (`Content.ORIENTATION_HAND`). The steps are data in `scripts/ui/orientation.gd`.
+- **The handbook** no longer says to work on one or two. It has sections for overexposure and for viewers as money, and says what airtime is.
+
+**Sim, 200 seasons** with overexposure in: everything unlocked, cautious renewed in 94 and gambler in 78 (96 and 74 before); a new profile, 46 and 52 (51 and 61). So it costs a new showrunner a little and nobody much, but the bots already spread their hits more than a person does. The real test is whether a person stops tunnelling on one contestant.
+
+**Open, for the developer to choose.** Each is a real change to the game's shape, so none is built. My recommendation is first in each.
+
+- **How many contestants (the developer: start at 1 or 2, unlock up to 4 or 5).** Recommended: start at **3**, with the fourth and fifth chair as Talent Agency nodes. Not 1 or 2: with one contestant there is no choice of target at all, which is the tester's first complaint made worse, and hit-everyone cards mean nothing. Three keeps the choice and makes the wall much easier to read on day one. It needs the episode targets retuned for each size and a sim run; the screens already hide empty monitors.
+- **Team scoring (the tester).** Recommended: wait one playtest to see what overexposure does, then if the group still doesn't matter add an **ensemble bonus**: the episode pays +10% for every living contestant who finished badly hurt or worse (x3 and up). Five people at x3 would then beat one at x10 and four untouched. The alternative, paying by the least-hurt contestant, punishes too hard when someone dies.
+- **More randomness in who to hit (the tester).** Recommended: **the camera's pick**. On entering each room the cameras settle on one contestant at random, and their hits count +50% there. It is one field and one line on the stage, and it moves the best target every room. The audience favourite does this once an episode already; this is the per-room version.
+- **Beating the target (the developer).** Recommended: **named tiers on the ratings page**. 150% of the target is A HIT (a free reroll in the shop), 200% is A SMASH (the shop holds a rare card, once card rarity exists). A threshold gives the last room something to push for, which is the game's hook, where the linear $1 per thousand does not.
+- **Points on the card (the tester).** The WORTH line is the answer for now. If testers still ask, print the average roll on the card ("≈5").
+- **The casting call isn't coached.** The orientation starts when the episode does, so a new player still picks five strangers with no help. It may want one note of its own.
 
 ## The shop shows cards, and the deck has a wall (October 2, 2026)
 

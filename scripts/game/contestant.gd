@@ -57,6 +57,9 @@ var on_segment := false
 var running := false
 ## Got away. They are out of the show, alive.
 var escaped := false
+## Hits they have taken in this room: the audience tires of seeing the same
+## person hit, so each one counts for less (Episode.exposure).
+var hits_here := 0
 ## The spectacle their last hit earned this episode, for a replay.
 var last_hit := 0.0
 ## A Stubborn contestant has already refused to die this episode.
@@ -136,6 +139,7 @@ func reset_for_episode() -> void:
 	on_segment = false
 	running = false
 	last_hit = 0.0
+	hits_here = 0
 	dug_in = false
 	if has_trait("hothead"):
 		defiance += 1

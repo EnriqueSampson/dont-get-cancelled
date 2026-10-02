@@ -138,6 +138,20 @@ func _run() -> void:
 		# A new showrunner's corner, behind the chair: moving boxes.
 		if tag == "controlroom":
 			await _shoot_corner(screen, flow, "%s/controlroom_corner_new.png" % folder)
+		# The orientation: a new showrunner's first episode. A step to read,
+		# then a card it wants played, picked up and waiting for its target.
+		ShowFlow.force_orientation = true
+		flow.network.start_season.emit("standard")
+		await process_frame
+		flow.call("_start_episode")
+		await _shoot("%s/%s_orientation.png" % [folder, tag])
+		for read in range(3):
+			flow.coach.emit_signal("ok_pressed")
+		flow.call("_on_card_pressed", flow.episode.hand.find("blade"))
+		await _shoot("%s/%s_orientation_play.png" % [folder, tag])
+		flow.call("_on_card_pressed", flow.episode.hand.find("blade"))
+		flow.coach.emit_signal("skip_pressed")
+		ShowFlow.force_orientation = false
 		for node_id: String in Network.NODES:
 			if not flow.profile.bought.has(node_id):
 				flow.profile.bought.append(node_id)

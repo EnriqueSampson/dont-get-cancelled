@@ -118,6 +118,9 @@ var shop_pending := false
 ## watching when it opens, and a share added to (or taken off) its target.
 var head_start := 0
 var target_bonus := 0.0
+## Cards the next episode's first hand must hold, if any (the orientation
+## names them). Used once, by begin_episode().
+var first_hand: Array[String] = []
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
@@ -425,13 +428,20 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate()}
+	first_hand.clear()
 	_recast_used = false
 	shop_pending = false
 	head_start = 0
 	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
 	order_target = float(episode.order_data().get("target", 0.0))
 	return episode
+
+
+## What `viewers` are worth to the shop: the budget an episode that drew
+## that many would earn, before any bonus.
+func budget_from(viewers: int) -> int:
+	return roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS * (1.0 + budget_rate))
 
 
 ## Scores the episode and moves the season on. Returns the episode results
@@ -445,7 +455,7 @@ func end_episode() -> Dictionary:
 	var viewers: int = results["total"]
 	total_viewers += viewers
 	results["demand_met"] = episode.demand_met()
-	var earned := roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS * (1.0 + budget_rate)) + episode.budget_bonus + (episode.demand_pays() if episode.demand_met() else 0)
+	var earned := budget_from(viewers) + episode.budget_bonus + (episode.demand_pays() if episode.demand_met() else 0)
 	budget += earned
 	results["target"] = target()
 	results["passed"] = viewers >= target()

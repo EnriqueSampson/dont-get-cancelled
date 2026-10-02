@@ -81,6 +81,14 @@ const MAX_SPONSOR_SLOTS := 4
 ## Each episode survived makes a contestant's hits count this much more: the
 ## audience knows them now.
 const FAME_BONUS := 0.2
+## The audience tires of watching the same person: each hit a contestant
+## has already taken in a room takes this much off what their next one there
+## counts for, down to OVEREXPOSURE_FLOOR. A new room is a fresh start.
+const OVEREXPOSURE_PER_HIT := 0.25
+const OVEREXPOSURE_FLOOR := 0.4
+## The hand a new showrunner's very first room is dealt, for the System to
+## talk them through (see the orientation in ShowFlow).
+const ORIENTATION_HAND: Array[String] = ["blade", "laser", "pit", "bandage", "frost"]
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
 ## Every episode the audience picks a favourite. Their hits count this much
@@ -224,7 +232,7 @@ const ROOMS_PER_EPISODE := 4
 const FIRST_ROOM := "green"
 const LAST_ROOM := "finale"
 const ROOMS := {
-	"green": {"name": "THE GREEN ROOM", "text": "No rule here. One contestant on the brink out-rates five with bruises.", "tier": 0},
+	"green": {"name": "THE GREEN ROOM", "text": "No rule here. Hurt them all a little: the audience tires of one face.", "tier": 0},
 	"blades": {"name": "BLADE HALL", "text": "Single-target hits can roll 2 higher.", "single_max": 2, "tier": 0},
 	"splash": {"name": "THE SPLASH ZONE", "text": "Everyone enters wet: their next shock hit is doubled.", "enter_wet": true, "tier": 0},
 	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1},

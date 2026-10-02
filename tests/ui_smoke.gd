@@ -26,6 +26,8 @@ func _run_all() -> void:
 		await _run(path)
 	for path in SCENES:
 		await _run_menu(path)
+	for path in SCENES:
+		await _run_orientation(path)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
 
@@ -443,6 +445,100 @@ func _run(path: String) -> void:
 		_check(not _flow.overlay.visible and _flow.episode != episode, "the casting call leads to the next episode")
 	screen.free()
 	await process_frame
+
+
+## The orientation: a new showrunner's first episode, taken a step at a
+## time through the desk the way a player would.
+func _run_orientation(path: String) -> void:
+	_scene = path.get_file().get_basename()
+	ShowFlow.save_dir = ""
+	ShowFlow.GameSettings.path = ""
+	ShowFlow.force_orientation = true
+	ShowFlow.test_seed = 11
+	var scene: PackedScene = load(path)
+	var screen := scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	_flow = screen.get("flow")
+	_flow.call("_new_season", "standard")
+	_flow.call("_start_episode", false)
+	var episode := _flow.episode
+	var coach: Control = _flow.coach
+	var dealt := true
+	for card_id in Content.ORIENTATION_HAND:
+		dealt = dealt and episode.hand.has(card_id)
+	_check(coach.visible and dealt and bool(_flow.desk.get("coach_lock")), "a new showrunner's first episode opens on the orientation, with the hand it talks about")
+	_flow.call("_on_card_pressed", episode.hand.find("blade"))
+	_flow.call("_on_next_pressed")
+	_check(int(_flow.get("_selected_card")) == -1 and episode.room == 0, "a step that is only to be read holds the desk")
+	for read in range(3):
+		coach.emit_signal("ok_pressed")
+	var orientation: RefCounted = _flow.get("_orientation")
+	var who: Array[int] = orientation.call("slots", episode)
+	_check(str(orientation.call("card")) == "blade" and who.size() == 1 and _flow.vitals[who[0]].coached and str(_flow.desk.get("coached_card")) == "blade", "then it names a card and who to play it on")
+	_flow.call("_on_card_pressed", episode.hand.find("laser"))
+	_check(int(_flow.get("_selected_card")) == -1, "no other card can be picked up")
+	_flow.call("_on_card_pressed", episode.hand.find("blade"))
+	_flow.call("_on_contestant_picked", (who[0] + 1) % episode.contestants.size())
+	_check(not _flow.get("_busy") and int(_flow.get("_selected_card")) >= 0, "and it can't be played on anyone else")
+	_flow.call("_on_contestant_picked", who[0])
+	await _settle()
+	_check(int(orientation.get("first_slot")) == who[0] and episode.contestants[who[0]].hits_here == 1 and str(orientation.call("wants")) == "ok" and coach.visible, "playing it moves the orientation on")
+	coach.emit_signal("ok_pressed")
+	var others: Array[int] = orientation.call("slots", episode)
+	_check(str(orientation.call("card")) == "pit" and not others.has(who[0]) and not others.is_empty(), "the second card goes on someone else")
+	_flow.call("_on_card_pressed", episode.hand.find("pit"))
+	_flow.call("_on_contestant_picked", others[0])
+	await _settle()
+	coach.emit_signal("ok_pressed")
+	var anyone: Array[int] = orientation.call("slots", episode)
+	_flow.call("_on_card_pressed", episode.hand.find("laser"))
+	_flow.call("_on_contestant_picked", anyone[0])
+	await _settle()
+	_check(str(orientation.call("wants")) == "next" and bool(_flow.desk.get("coach_next")) and episode.airtime == 0, "with the room's airtime spent, it asks for the next room")
+	_flow.call("_on_next_pressed")
+	if _flow.encounter.visible:
+		_check(not coach.visible, "the coach keeps out of the corridor")
+		_flow.call("_on_encounter_chosen", 0)
+	for frame in range(SETTLE_FRAMES):
+		if episode.room > 0 and not _flow.get("_busy"):
+			break
+		_flow.set("_skip", true)
+		await process_frame
+	_check(episode.room == 1 and coach.visible and str(orientation.call("wants")) == "ok", "and picks up again in the second room")
+	coach.emit_signal("ok_pressed")
+	coach.emit_signal("ok_pressed")
+	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")) and _flow.get("_orientation") != null, "then the desk is the player's, until the last room")
+	while not episode.is_last_room():
+		episode.next_room()
+	_flow.call("_refresh")
+	_check(coach.visible, "where the System has one more thing to say")
+	coach.emit_signal("ok_pressed")
+	_check(not coach.visible and _flow.get("_orientation") == null and _flow.profile.seen.has(ShowFlow.ORIENTATION_SEEN), "and the orientation is over for good")
+	_flow.call("_new_season", "standard")
+	await process_frame
+	_flow.call("_start_episode", false)
+	_check(not coach.visible and _flow.get("_orientation") == null, "it isn't offered twice")
+	_flow.profile.seen.erase(ShowFlow.ORIENTATION_SEEN)
+	_flow.call("_new_season", "standard")
+	await process_frame
+	_flow.call("_start_episode", false)
+	_check(coach.visible, "(a profile that hasn't seen it gets it)")
+	coach.emit_signal("skip_pressed")
+	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")) and _flow.profile.seen.has(ShowFlow.ORIENTATION_SEEN), "and it can be skipped")
+	ShowFlow.force_orientation = false
+	ShowFlow.test_seed = 0
+	screen.free()
+	await process_frame
+
+
+## Skips whatever is playing out and waits for it to finish.
+func _settle() -> void:
+	for frame in range(SETTLE_FRAMES):
+		if not _flow.get("_busy"):
+			return
+		_flow.set("_skip", true)
+		await process_frame
 
 
 ## Puts `card_id` in the hand, plays it through the screen, and skips the

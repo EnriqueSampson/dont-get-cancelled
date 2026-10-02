@@ -44,6 +44,11 @@ var _enabled: Array[bool] = []
 var _airtime: Label3D
 ## What has changed this room's airtime: a stolen mic, a sponsor, an order.
 var _notes: Label3D
+## The orientation: the one card it wants played (an id), whether it wants
+## the next-room button, and whether everything else waits meanwhile.
+var coached_card := ""
+var coach_next := false
+var coach_lock := false
 var _button: Node3D
 var _button_body: StandardMaterial3D
 var _button_label: Label3D
@@ -85,7 +90,9 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_selected = selected
 	_locked = locked
 	_airtime.text = "AIRTIME\n" + ("●".repeat(episode.airtime) if episode.airtime > 0 else "NONE")
-	_notes.text = "\n".join(episode.desk_notes())
+	var notes := episode.desk_notes()
+	notes.insert(0, "refills every room")
+	_notes.text = "\n".join(notes)
 	_button_label.text = "WRAP\nEPISODE" if episode.is_last_room() else "NEXT ROOM\n▶"
 	for card in _cards:
 		remove_child(card)
@@ -100,7 +107,8 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	for hand_index in range(count):
 		var data: Dictionary = Content.card(episode.hand[hand_index])
 		var cost := int(data["cost"])
-		var enabled := not locked and episode.playable(hand_index)
+		var wanted := coach_lock and episode.hand[hand_index] == coached_card
+		var enabled := not locked and episode.playable(hand_index) and (wanted or not coach_lock)
 		var card := Node3D.new()
 		card.position = Vector3(ROW_CENTRE + (hand_index - (count - 1) * 0.5) * step, CARD_SIZE.y * 0.5, 0.0)
 		_face(card)
@@ -137,7 +145,13 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		# A card that can't be played says why on a strip of tape along its
 		# foot, in red.
 		var reason := episode.blocked_reason(hand_index)
-		if not reason.is_empty():
+		if wanted and enabled:
+			# The orientation's card: a yellow sticker says so.
+			card.add_child(_slab(Vector2(CARD_SIZE.x * 0.62, 0.02), 0.003, _flat(Color("fff07a")), -CARD_SIZE.y * 0.5 + 0.014))
+			var sticker := _text("PLAY ME", 21, DeskPanel.RED_INK, CARD_SIZE.x, DeskPanel.MARKER_FONT)
+			sticker.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.014, 0.006)
+			card.add_child(sticker)
+		elif not reason.is_empty():
 			card.add_child(_slab(Vector2(CARD_SIZE.x * 1.04, 0.02), 0.003, _flat(Color("efe2b0")), -CARD_SIZE.y * 0.5 + 0.012))
 			var why := _text(reason, 19, DeskPanel.RED_INK, CARD_SIZE.x, DeskPanel.MARKER_FONT)
 			why.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.012, 0.006)
@@ -187,7 +201,7 @@ func pointer_pressed(origin: Vector3, direction: Vector3) -> bool:
 			card_pressed.emit(index)
 		return true
 	if Monitor.ray_to_rect(_button, BUTTON_SIZE * 0.5, origin, direction) >= 0.0:
-		if not _locked:
+		if not _locked and (coach_next or not coach_lock):
 			next_pressed.emit()
 		return true
 	return false
@@ -210,9 +224,10 @@ func _restyle() -> void:
 		if index == _selected:
 			_rims[index].albedo_color = BroadcastTheme.GOLD
 		else:
-			_rims[index].albedo_color = Color("07060c")
-	_button_body.albedo_color = BroadcastTheme.STUDIO if _locked else (BroadcastTheme.GOLD.darkened(0.45) if _button_hot else BroadcastTheme.STUDIO_LIGHT)
-	_button_label.modulate = BroadcastTheme.MUTED.darkened(0.3) if _locked else BroadcastTheme.TEXT
+			_rims[index].albedo_color = BroadcastTheme.GOLD if coach_lock and _enabled[index] else Color("07060c")
+	var waits := _locked or (coach_lock and not coach_next)
+	_button_body.albedo_color = BroadcastTheme.STUDIO if waits else (BroadcastTheme.GOLD.darkened(0.45) if _button_hot else (BroadcastTheme.GOLD.darkened(0.2) if coach_next else BroadcastTheme.STUDIO_LIGHT))
+	_button_label.modulate = BroadcastTheme.MUTED.darkened(0.3) if waits else BroadcastTheme.TEXT
 
 
 ## Leans `thing` back and turns it in toward the chair, like a held hand of

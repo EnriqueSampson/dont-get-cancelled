@@ -47,6 +47,12 @@ const DRAIN_SECONDS := 0.35
 var _contestant: Contestant
 ## Their camera is covered: the monitor has nothing to show.
 var no_signal := false
+## The orientation is pointing at this monitor: its rim is gold.
+var coached := false:
+	set(value):
+		if coached != value:
+			coached = value
+			add_theme_stylebox_override("panel", _rim(false))
 ## Their face and number, matching their figure on the stage.
 var _chip: Portrait
 var _name: Label
@@ -69,7 +75,7 @@ var _flash_tween: Tween
 func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(12))
+	add_theme_stylebox_override("panel", _rim(false))
 	gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			picked.emit())
@@ -215,8 +221,10 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("TERRIFIED")
 	if contestant.chill > 0:
 		status.append("CHILLED +%d" % contestant.chill)
-	if episode.spectacle_weight(contestant) != 1.0:
-		status.append("HITS COUNT x%s" % number(episode.spectacle_weight(contestant)))
+	if contestant.hits_here > 0:
+		status.append("OVEREXPOSED")
+	if not is_equal_approx(episode.spectacle_weight(contestant), 1.0):
+		status.append("HITS COUNT x%s" % number(snappedf(episode.spectacle_weight(contestant), 0.01)))
 	_status.text = "  ·  ".join(status) if contestant.is_alive() else ""
 	modulate = Color(1, 1, 1, 1) if contestant.is_alive() else Color(0.55, 0.5, 0.6, 0.85)
 
@@ -240,6 +248,8 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 		lines.append("AUDIENCE FAVOURITE.  Their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)])
 	if contestant.defiance > 0:
 		lines.append("DEFIANCE %d.  %s" % [contestant.defiance, "A %d%% chance on entering each room that they act against the show." % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else "At %d they may start acting against the show." % Content.DEFIANCE_TO_ACT])
+	if contestant.hits_here > 0:
+		lines.append("OVEREXPOSED.  Hit %d time%s in this room: the audience has seen it, so their next hit here counts x%s. Hit someone else, or wait for the next room." % [contestant.hits_here, "" if contestant.hits_here == 1 else "s", number(snappedf(episode.exposure(contestant), 0.01))])
 	if contestant.on_segment:
 		lines.append("ON A SPONSOR SEGMENT.  A sponsor has borrowed them: nothing can be aimed at them in this room.")
 	elif episode.segment_chance(contestant) > 0.0 and not episode.is_last_room():
@@ -271,9 +281,7 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		return
 	var data: Dictionary = Content.card(card_id)
 	if selectable:
-		var style := BroadcastTheme.panel_style(12)
-		style.border_color = BroadcastTheme.CYAN
-		add_theme_stylebox_override("panel", style)
+		add_theme_stylebox_override("panel", _rim(true))
 	if str(data["target"]) == "none":
 		return
 	if _contestant.fainted:
@@ -326,22 +334,50 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	if data.has("coin"):
 		takes = "50%%: TAKES %d" % damage.y
 	var risk := episode.kill_chance(card_id, _contestant)
+	# The second line is the answer to "why this card, on them?": what the
+	# hit would add to (or take from) tonight's viewers.
+	var worth := worth_text(episode.hit_worth(card_id, _contestant))
 	if _contestant.shielded:
 		_set_preview("SHIELDED  ·  THIS HIT IS BLOCKED", BroadcastTheme.CYAN)
 	elif risk >= 0.999:
-		_set_preview("%s  ·  WILL DIE" % takes, BroadcastTheme.DANGER)
+		_set_preview("%s  ·  WILL DIE\n%s" % [takes, worth], BroadcastTheme.DANGER)
 	elif risk > 0.0:
-		var gasp := "SURVIVE FOR GASP +%d%%" % roundi(episode.gasp_chance(card_id, _contestant) * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS THIS EPISODE"
-		_set_preview("%s  ·  %d%% KILL CHANCE\n%s" % [takes, roundi(risk * 100.0), gasp], BroadcastTheme.DANGER.lightened(0.2))
+		var gasp := "GASP +%d%%" % roundi(episode.gasp_chance(card_id, _contestant) * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS"
+		_set_preview("%s  ·  %d%% KILL CHANCE\n%s  ·  %s" % [takes, roundi(risk * 100.0), worth, gasp], BroadcastTheme.DANGER.lightened(0.2))
 	elif damage.y >= _contestant.hp:
-		_set_preview("%s  ·  INSURED, LEFT AT 1 OR MORE" % takes, BroadcastTheme.GOLD)
+		_set_preview("%s  ·  INSURED, LEFT AT 1 OR MORE\n%s" % [takes, worth], BroadcastTheme.GOLD)
 	else:
-		_set_preview("%s  ·  LEFT AT %d-%d" % [takes, _contestant.hp - damage.y, _contestant.hp - damage.x], BroadcastTheme.SAFE)
+		var left := "LEFT AT %d-%d" % [_contestant.hp - damage.y, _contestant.hp - damage.x] if damage.x != damage.y else "LEFT AT %d" % (_contestant.hp - damage.x)
+		_set_preview("%s  ·  %s\n%s" % [takes, left, worth], BroadcastTheme.SAFE)
+
+
+## What a hit is worth in viewers, for the preview: "WORTH +12K", or a range
+## when the roll decides ("WORTH -4K TO +70K").
+static func worth_text(worth: Vector2i) -> String:
+	if worth.x == worth.y:
+		return "WORTH %s VIEWERS" % _signed(worth.x)
+	return "WORTH %s TO %s" % [_signed(worth.x), _signed(worth.y)]
+
+
+static func _signed(viewers: int) -> String:
+	return ("+" if viewers >= 0 else "-") + LiveBadge.short_count(absi(viewers))
+
+
+## The monitor's frame: cyan while a card is waiting for a target, gold
+## while the orientation points at it.
+func _rim(selectable: bool) -> StyleBoxFlat:
+	var style := BroadcastTheme.panel_style(12)
+	if coached:
+		style.border_color = BroadcastTheme.GOLD
+		style.set_border_width_all(4)
+	elif selectable:
+		style.border_color = BroadcastTheme.CYAN
+	return style
 
 
 func clear_preview() -> void:
 	_preview.text = ""
-	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(12))
+	add_theme_stylebox_override("panel", _rim(false))
 
 
 ## Pops `text` over the monitor and fades it out.

@@ -26,6 +26,10 @@ signal ending_over
 const SLOT_COUNT := 5
 const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
+const Tutor := preload("res://scripts/ui/orientation.gd")
+const CoachOverlay := preload("res://scripts/ui/panels/coach_overlay.gd")
+## What a profile's `seen` holds once the orientation has been run or skipped.
+const ORIENTATION_SEEN := "orientation"
 
 ## The folder the save slots are in (Profile.slot_path). Empty keeps the
 ## profile in memory only and skips the title screen (the tests).
@@ -35,6 +39,9 @@ static var legacy_save := "user://profile.json"
 ## Tests set this to make a run repeatable: every season's seed and every
 ## line the System picks then follow from it. 0 leaves both to chance.
 static var test_seed := 0
+## The orientation runs for a new showrunner with a save to keep it in.
+## Tests have no save, so they set this to see it.
+static var force_orientation := false
 ## How long the reel spins, the extra when the roll could kill, the silent
 ## beat before that roll lands, the gap between contestants hit by one card,
 ## and the pause before a gasp. A click skips whatever is left.
@@ -69,6 +76,9 @@ var story: StoryOverlay
 var handbook: HandbookOverlay
 ## The title screen and the pause menu.
 var menu: MenuOverlay
+## The System's note during the orientation. A screen without one has no
+## orientation.
+var coach: CoachOverlay
 var sound: SoundBoard
 ## How the screen plays an ending out before its note, called with the
 ## beat's "walk" and awaited: the control room gets you up from the desk.
@@ -93,6 +103,8 @@ var _beat := {}
 ## How the stage draws the hits of the card being played (StageView.style_of).
 var _style := "slash"
 var _rng := RandomNumberGenerator.new()
+## The orientation being run on this episode, or null.
+var _orientation: Tutor
 
 
 ## Wires the panels up and starts a season. Call once, after this node and
@@ -128,6 +140,9 @@ func start() -> void:
 	menu.title_requested.connect(_open_title)
 	menu.handbook_requested.connect(func() -> void: handbook.toggle())
 	menu.quit_requested.connect(_quit)
+	if coach != null:
+		coach.ok_pressed.connect(_on_coach_ok)
+		coach.skip_pressed.connect(_end_orientation)
 	GameSettings.load_settings()
 	GameSettings.apply()
 	if save_dir.is_empty():
@@ -152,6 +167,9 @@ func _open_title() -> void:
 		story.put_away()
 	_skip = true
 	_selected_card = -1
+	# An orientation left halfway starts again with the episode.
+	_orientation = null
+	_coach()
 	for panel: Control in [overlay, encounter, network, story, handbook]:
 		panel.visible = false
 	menu.show_title(save_dir, GameSettings.last_slot)
@@ -330,12 +348,20 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	sound.music("music_show")
 	profile.season_in_progress = season.to_dict()
 	profile.save()
+	# A new showrunner's first episode is the orientation: the System talks
+	# them through it, on a hand dealt for the purpose.
+	_orientation = null
+	if _wants_orientation():
+		_orientation = Tutor.new()
+		season.first_hand.assign(Content.ORIENTATION_HAND)
 	episode = season.begin_episode(picks)
 	_selected_card = -1
 	_hovered_card = -1
 	overlay.visible = false
 	encounter.visible = false
-	if not episode.order.is_empty():
+	if _orientation != null:
+		system.say("Orientation. Do as I say and nobody important gets hurt.")
+	elif not episode.order.is_empty():
 		var order := episode.order_data()
 		system.say("Executive order: %s. %s" % [str(order["name"]).capitalize(), order["text"]])
 	elif announce:
@@ -351,6 +377,8 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 
 func _on_card_pressed(hand_index: int) -> void:
 	if _busy or episode == null:
+		return
+	if _coach_holds() and episode.hand[hand_index] != _orientation.card():
 		return
 	if _selected_card == hand_index:
 		_selected_card = -1
@@ -375,6 +403,8 @@ func _on_card_hovered(hand_index: int) -> void:
 
 
 func _on_contestant_picked(slot: int) -> void:
+	if _coach_holds() and not _orientation.slots(episode).has(slot):
+		return
 	if not _busy and episode != null and _selected_card >= 0 and episode.can_play(_selected_card, slot):
 		_play(_selected_card, slot)
 
@@ -385,6 +415,10 @@ func _on_contestant_picked(slot: int) -> void:
 func _on_next_pressed() -> void:
 	if _busy or episode == null or encounter.visible:
 		return
+	if _coach_holds():
+		if _orientation.wants() != "next":
+			return
+		_orientation.advance()
 	_selected_card = -1
 	if episode.is_last_room():
 		_wrap_episode()
@@ -484,6 +518,9 @@ func _cut_in() -> void:
 
 
 func _wrap_episode() -> void:
+	if _orientation != null:
+		_finish_orientation()
+		_coach()
 	var results := season.end_episode()
 	var total := int(results["total"])
 	match season.state:
@@ -576,6 +613,9 @@ func _play(hand_index: int, target: int) -> void:
 			if not values.has(int(outcome["damage"])):
 				values.append(int(outcome["damage"]))
 	var events := episode.play(hand_index, target)
+	# The orientation asked for this card: it moves on while the roll plays.
+	if _coach_holds() and _orientation.wants() == "play" and _orientation.card() == card_id:
+		_orientation.advance(target)
 	sound.play("card_play")
 	_selected_card = -1
 	_hovered_card = -1
@@ -861,7 +901,85 @@ func _refresh() -> void:
 
 
 func _refresh_desk() -> void:
+	_coach()
 	desk.call("show_hand", episode, _selected_card, _busy)
+
+
+# --- The orientation ----------------------------------------------------------------
+
+## Whether the episode about to start is a new showrunner's first: nothing
+## played, the note not yet seen, and not today's broadcast.
+func _wants_orientation() -> bool:
+	if coach == null or (save_dir.is_empty() and not force_orientation):
+		return false
+	return profile.seasons_played == 0 and season.episode_index == 0 and season.daily.is_empty() and not profile.seen.has(ORIENTATION_SEEN)
+
+
+## Whether the orientation is holding the desk to its step right now.
+func _coach_holds() -> bool:
+	return _orientation != null and episode != null and _orientation.holds(episode)
+
+
+## Puts the orientation's step on the coach panel, marks what it is about
+## and holds the desk to it. With no orientation, clears all of that. The
+## desk is redrawn by whoever called.
+func _coach() -> void:
+	if coach == null:
+		return
+	if _orientation != null and episode != null:
+		_orientation.settle(episode)
+		if _orientation.done():
+			_finish_orientation()
+	var holds := _coach_holds()
+	var showing := holds and not _busy and not encounter.visible and not overlay.visible and not network.visible
+	var wants := _orientation.wants() if holds else ""
+	var slots: Array[int] = []
+	if holds:
+		slots = _orientation.slots(episode)
+	desk.set("coach_lock", holds)
+	desk.set("coached_card", _orientation.card() if holds else "")
+	desk.set("coach_next", holds and wants == "next")
+	var point := _orientation.point() if showing else ""
+	ratings.coach(point == "ratings")
+	for slot in range(vitals.size()):
+		vitals[slot].coached = showing and (slots.has(slot) if wants == "play" else point == "vitals")
+	coach.visible = showing
+	if not showing:
+		return
+	var doing := ""
+	if wants == "play":
+		doing = "▶ PLAY %s" % str(Content.card(_orientation.card())["name"]).to_upper()
+	elif wants == "next":
+		doing = "▶ PRESS NEXT ROOM"
+	coach.show_step(_orientation.text(episode, season.target()), "%d / %d" % [_orientation.index + 1, Tutor.STEPS.size()], _orientation.button(), doing)
+
+
+## The button on the coach panel: the step was something to read.
+func _on_coach_ok() -> void:
+	if not _coach_holds() or _orientation.wants() != "ok":
+		return
+	_orientation.advance()
+	_refresh()
+
+
+## The orientation is over, by finishing it or by skipping it: the profile
+## remembers, so it isn't offered again.
+func _finish_orientation() -> void:
+	_orientation = null
+	if not profile.seen.has(ORIENTATION_SEEN):
+		profile.seen.append(ORIENTATION_SEEN)
+		profile.save()
+
+
+func _end_orientation() -> void:
+	if _orientation == null:
+		return
+	_finish_orientation()
+	if episode != null and _mid_episode():
+		system.say("As you like. The desk is yours. Don't get cancelled.")
+		_refresh()
+	else:
+		_coach()
 
 
 ## Shows what the selected card (or else the hovered one) would do to each
@@ -872,7 +990,7 @@ func _refresh_previews() -> void:
 	var targets: Array[int] = []
 	if _selected_card >= 0:
 		for slot in range(episode.contestants.size()):
-			if episode.can_play(_selected_card, slot):
+			if episode.can_play(_selected_card, slot) and (not _coach_holds() or _orientation.slots(episode).has(slot)):
 				targets.append(slot)
 	programme.stage.set_targets(targets)
 	for panel in vitals:

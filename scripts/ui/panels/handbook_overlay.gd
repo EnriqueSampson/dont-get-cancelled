@@ -119,7 +119,14 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "HURT THEM FOR RATINGS. KEEP THEM ALIVE FOR NEXT WEEK.", "lines": [
 				"Every point of damage a contestant takes is spectacle. When the episode ends, each contestant brings in their spectacle x %s viewers x how close to death they finished:" % LiveBadge.format_count(Content.VIEWERS_PER_SPECTACLE),
 				"        exactly 1 HP   x10   HANGING BY A THREAD\n        15% of their health or less   x5\n        30% or less   x3\n        50% or less   x1.5\n        healthier than that   x1",
-				"So one contestant on the brink out-rates five with bruises. Pick one or two and work on them. Each monitor shows how far down that contestant's next multiplier is.",
+				"A contestant's multiplier is on everything they have taken, so a big hit early and a close finish late pay together: 8 damage is eight times the spectacle of 1. The gold number on a monitor is what that contestant would bring in if the episode ended now, and under it is how far down their next multiplier is.",
+				"Point at a card and each monitor says what the hit is WORTH: how much it would add to (or take from) that gold number, as a range when the roll decides.",
+			]},
+			{"heading": "THE AUDIENCE TIRES OF ONE FACE", "lines": [
+				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
+			]},
+			{"heading": "VIEWERS ARE MONEY", "lines": [
+				"The target is what keeps the show on air. Every viewer, under it or over it, is also budget for the shop between episodes: $%s for every thousand. The ratings monitor shows what tonight pays as it goes." % VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS),
 			]},
 			{"heading": "THE GASP", "lines": [
 				"A hit that could have killed and didn't is a gasp. It adds %d%% to that contestant's payout for every 1%% chance they had of dying, as long as they finish the episode alive. Hover a card to see the chance before you play it." % roundi(Content.GASP_PER_KILL_CHANCE),
@@ -136,7 +143,9 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "AIRTIME AND CARDS", "lines": [
 				"An episode is %d rooms. Each room gives you %d airtime, and cards cost airtime. You open with %d cards and draw %d in each new room, up to %d in hand." % [Content.ROOMS_PER_EPISODE, Content.AIRTIME_PER_ROOM, Content.OPENING_HAND, Content.DRAW_PER_ROOM, Content.MAX_HAND],
 				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
-				"Hover a card to see what it would do to each contestant: the damage it could deal, and the chance it kills them.",
+				"Airtime is what you spend in a room: the dots beside AIRTIME. A card costs the dots in its corner, so a room is usually three cards, or fewer dear ones. It comes back in full in the next room.",
+				"Hover a card to see what it would do to each contestant: the damage it could deal, the chance it kills them, and what it is worth in viewers.",
+				"A new showrunner's first episode is an orientation: the System names the cards to play and says why. It can be skipped, and it isn't offered again.",
 			]},
 			{"heading": "ROOMS", "lines": [
 				"Every room has a rule, and the next room's rule is on the programme monitor before you send them in. NEXT ROOM moves the group on; airtime you haven't spent is lost.",

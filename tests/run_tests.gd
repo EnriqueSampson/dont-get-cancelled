@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1968,6 +1968,46 @@ func _test_sounds() -> void:
 		var chosen := SoundBoard.pick(cue)
 		_check(chosen == "none" or board.call("_stream_for", chosen) is AudioStream, "the board can play \"%s\"" % cue)
 	board.free()
+	_finished = true
+
+
+func _test_overexposure_and_worth() -> void:
+	var victim := _contestant("", 30)
+	var other := _contestant("", 30)
+	var episode := _episode([victim, other], ["laser", "laser", "laser", "laser", "laser", "laser"], [], [])
+	_check(is_equal_approx(episode.exposure(victim), 1.0) and is_equal_approx(episode.spectacle_weight(victim), 1.0), "the first hit on someone in a room counts in full")
+	episode.play(0, 0)
+	_check(victim.hits_here == 1 and is_equal_approx(victim.spectacle, 2.0) and is_equal_approx(episode.exposure(victim), 1.0 - Content.OVEREXPOSURE_PER_HIT), "the audience tires: the next hit on them there counts for less")
+	episode.play(0, 0)
+	_check(is_equal_approx(victim.spectacle, 2.0 + 2.0 * (1.0 - Content.OVEREXPOSURE_PER_HIT)), "and is paid at that rate")
+	_check(is_equal_approx(episode.exposure(other), 1.0), "someone else is still fresh")
+	for again in range(4):
+		victim.hits_here += 1
+	_check(is_equal_approx(episode.exposure(victim), Content.OVEREXPOSURE_FLOOR), "it never falls below a floor")
+	episode.next_room()
+	_check(victim.hits_here == 0 and is_equal_approx(episode.exposure(victim), 1.0), "a new room is a fresh start")
+	# What a hit is worth: the change in what they would pay.
+	var near := _contestant("", 20)
+	near.hp = 3
+	var pricing := _episode([near], ["laser", "blade"], [], [])
+	near.spectacle = 10.0
+	var before := pricing.payout(near)
+	var worth := pricing.hit_worth("laser", near)
+	_check(worth.x == worth.y and worth.x == Content.payout(1, 20, 12.0, 0.0, []) - before, "an exact hit is worth one number: what landing on 1 HP adds (%d)" % worth.x)
+	near.hp = 4
+	var wide := pricing.hit_worth("blade", near)
+	_check(wide.x < wide.y and wide.x < 0 and wide.y > 0, "a hit that might kill is worth a range, and its low end can be a loss (%d to %d)" % [wide.x, wide.y])
+	near.hp = 3
+	pricing.play(pricing.hand.find("laser"), 0)
+	_check(pricing.payout(near) - before == worth.x, "and the price was right")
+	# A hand named in advance.
+	var dealt := Episode.new([_contestant("", 20)] as Array[Contestant], Content.STARTING_DECK, [], RandomNumberGenerator.new(), [], {"first_hand": Content.ORIENTATION_HAND})
+	var holds := true
+	for card_id in Content.ORIENTATION_HAND:
+		holds = holds and dealt.hand.has(card_id)
+	_check(holds and dealt.hand.size() == Content.OPENING_HAND and dealt.hand.size() + dealt.draw_pile.size() == Content.STARTING_DECK.size(), "an episode can be dealt a hand named in advance")
+	var season := Season.new(3)
+	_check(season.budget_from(40000) == roundi(40.0 * Content.BUDGET_PER_K_VIEWERS), "every thousand viewers is budget for the shop")
 	_finished = true
 
 

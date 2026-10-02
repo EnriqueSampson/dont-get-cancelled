@@ -36,6 +36,11 @@ var _airtime: Label
 var _notes: Label
 var _hand: HBoxContainer
 var _next: Button
+## The orientation: the one card it wants played (an id), whether it wants
+## the next-room button, and whether everything else waits meanwhile.
+var coached_card := ""
+var coach_next := false
+var coach_lock := false
 
 
 ## A card's mark, as {glyph, color, stock, kind}: a glyph and a colour for
@@ -236,7 +241,7 @@ func _init() -> void:
 	_notes.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25))
 	left.add_child(_notes)
 	var hint := Label.new()
-	hint.text = "Hover a card for the odds. Right-click to put it back."
+	hint.text = "A card costs the ● in its corner. Airtime refills in every room. Hover a card to see what it's worth on each contestant."
 	hint.custom_minimum_size.x = 150
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
@@ -261,14 +266,16 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_notes.text = "\n".join(episode.desk_notes())
 	_notes.visible = not _notes.text.is_empty()
 	_next.text = "WRAP\nEPISODE" if episode.is_last_room() else "NEXT ROOM\n▶"
-	_next.disabled = locked
+	_next.disabled = locked or (coach_lock and not coach_next)
+	_next.add_theme_color_override("font_color", BroadcastTheme.GOLD if coach_next else BroadcastTheme.TEXT)
 	for child in _hand.get_children():
 		_hand.remove_child(child)
 		child.queue_free()
 	for hand_index in range(episode.hand.size()):
 		var data: Dictionary = Content.card(episode.hand[hand_index])
 		var reason := episode.blocked_reason(hand_index)
-		var button := card(data, {"reason": reason, "usable": not locked and reason.is_empty()})
+		var wanted := coach_lock and episode.hand[hand_index] == coached_card
+		var button := card(data, {"reason": reason, "usable": not locked and reason.is_empty() and (wanted or not coach_lock), "tag": "PLAY ME" if wanted and not locked else ""})
 		button.toggle_mode = true
 		button.button_pressed = hand_index == selected
 		button.tooltip_text = str(data["text"])

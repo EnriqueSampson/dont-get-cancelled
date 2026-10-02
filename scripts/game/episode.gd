@@ -165,7 +165,12 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		favourite = contestants[_rng.randi_range(0, contestants.size() - 1)]
 	draw_pile = deck.duplicate()
 	_shuffle(draw_pile)
-	_draw(int(setup.get("hand", Content.OPENING_HAND)))
+	# A hand named in advance is dealt first, card by card, from the pile.
+	for card_id: String in setup.get("first_hand", []):
+		if draw_pile.has(card_id):
+			draw_pile.erase(card_id)
+			hand.append(card_id)
+	_draw(maxi(0, int(setup.get("hand", Content.OPENING_HAND)) - hand.size()))
 	for card_id: String in setup.get("bonus_cards", []):
 		hand.append(card_id)
 	_enter_room()
@@ -407,9 +412,45 @@ func gasp_chance(card_id: String, target: Contestant) -> float:
 	return chance / (1.0 - Content.LUCKY_DODGE_CHANCE) if target.has_trait("lucky") else chance
 
 
+## What the audience's patience does to `target`'s next hit: 1 for someone
+## not yet hit in this room, less for each hit they have taken here.
+func exposure(target: Contestant) -> float:
+	return maxf(Content.OVEREXPOSURE_FLOOR, 1.0 - Content.OVEREXPOSURE_PER_HIT * target.hits_here)
+
+
+## What playing `card_id` on `target` now would add to the episode's
+## viewers, as (least, most) over everything the roll could do: the change
+## in what they would pay if the episode ended there. A roll that kills is
+## in there too, and can make the least a loss.
+func hit_worth(card_id: String, target: Contestant) -> Vector2i:
+	var now := payout(target)
+	var weight := spectacle_weight(target)
+	var least := 0
+	var most := 0
+	var first := true
+	# What their death would pay, were this hit to be it.
+	var shock := (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if target.has_trait("beloved") else 1.0)
+	# Surviving a roll that could have killed pays a gasp on top.
+	var gasp := target.gasp
+	if kill_chance(card_id, target) > 0.0:
+		gasp += gasp_chance(card_id, target) * gasp_rate() * (Content.HAM_GASP if target.has_trait("ham") else 1.0)
+	for outcome in hit_outcomes(card_id, target):
+		var damage := int(outcome["damage"])
+		var hp := maxi(0, target.hp - damage)
+		if damage >= target.hp and target.refuses_death():
+			hp = 1
+		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, gasp if damage > 0 else target.gasp, sponsors) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
+		if hp == 1:
+			after = roundi(after * (1.0 + _brink_pay))
+		least = after - now if first else mini(least, after - now)
+		most = after - now if first else maxi(most, after - now)
+		first = false
+	return Vector2i(least, most)
+
+
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
-	var weight := (target.spotlight + room_bonus) * (1.0 + Content.FAME_BONUS * target.fame)
+	var weight := (target.spotlight + room_bonus) * (1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
 	if target.has_trait("dramatic"):
 		weight *= 1.5
 	if target.has_trait("pleader") and target.hp <= Content.NERVE_HP:
@@ -611,6 +652,7 @@ func pull_plug(events: Array[Dictionary]) -> Array[Dictionary]:
 	target.hp += int(undo["damage"])
 	target.spectacle = maxf(0.0, target.spectacle - float(undo["earned"]))
 	target.last_hit = float(undo["last_hit"])
+	target.hits_here = int(undo["hits_here"])
 	target.shock_scale = 1.0
 	if not undo["hurt"]:
 		_hurt.erase(target)
@@ -821,6 +863,7 @@ func _enter_room() -> Array[Dictionary]:
 	_airtime_shift = 0
 	for contestant in contestants:
 		contestant.spotlight = 1.0
+		contestant.hits_here = 0
 		contestant.fear = false
 		contestant.fainted = false
 		contestant.hidden = false
@@ -968,9 +1011,11 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	var undo := {"target": target, "damage": damage, "last_hit": target.last_hit, "hurt": _hurt.has(target), "biggest": _biggest_hit, "witnesses": [], "events": []}
 	var earned := damage * spectacle_weight(target) * weight
 	undo["earned"] = earned
+	undo["hits_here"] = target.hits_here
 	target.spectacle += earned
 	if kind == "hit":
 		target.last_hit = earned
+		target.hits_here += 1
 	target.hp -= damage
 	_hurt[target] = true
 	if kind == "hit":

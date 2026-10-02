@@ -88,6 +88,8 @@ func _build() -> void:
 	flow.system.custom_minimum_size.y = 44
 	column.add_child(flow.system)
 
+	flow.coach = ShowFlow.CoachOverlay.new()
+	add_child(flow.coach)
 	flow.encounter = EncounterOverlay.new()
 	add_child(flow.encounter)
 	flow.overlay = ResultsOverlay.new()

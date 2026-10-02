@@ -13,6 +13,11 @@ var _order: Label
 var _viewers: Label
 var _target: Label
 var _bar: ProgressBar
+## What tonight's viewers are worth in the shop after the show.
+var _budget: Label
+## Budget for every thousand viewers, from the season being shown.
+var _budget_rate := 0.0
+var _padding := 10
 var _fill := StyleBoxFlat.new()
 var _shown := 0.0
 var _goal := 1
@@ -23,7 +28,8 @@ var _tween: Tween
 ## one wide strip.
 func _init(stacked := false) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(6 if stacked else 10))
+	_padding = 6 if stacked else 10
+	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(_padding))
 	var row: BoxContainer = VBoxContainer.new() if stacked else HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6 if stacked else 22)
 	add_child(row)
@@ -67,11 +73,26 @@ func _init(stacked := false) -> void:
 	_fill.set_corner_radius_all(3)
 	_bar.add_theme_stylebox_override("fill", _fill)
 	right.add_child(_bar)
+	_budget = Label.new()
+	_budget.add_theme_font_size_override("font_size", 12)
+	_budget.tooltip_text = "Every viewer is money for the shop between episodes. The target keeps you on air; everything past it buys more."
+	_budget.mouse_filter = Control.MOUSE_FILTER_STOP
+	right.add_child(_budget)
+
+
+## The orientation is pointing at this monitor: its rim is gold.
+func coach(on: bool) -> void:
+	var style := BroadcastTheme.panel_style(_padding)
+	if on:
+		style.border_color = BroadcastTheme.GOLD
+		style.set_border_width_all(4)
+	add_theme_stylebox_override("panel", style)
 
 
 func show_season(season: Season) -> void:
 	_episode.text = "EPISODE %d / %d%s" % [season.episode_index + 1, season.episode_count(), "  ·  FINALE" if season.is_finale() else ""]
 	_cast.text = "%d contestants left  ·  desk %d of %d" % [season.remaining(), season.my_rank(), season.desks_running()]
+	_budget_rate = season.budget_from(1000000) / 1000.0
 	var order: Dictionary = season.episode.order_data() if season.episode != null else {}
 	_order.visible = not order.is_empty()
 	if not order.is_empty():
@@ -100,4 +121,6 @@ func _set_shown(value: float) -> void:
 	_viewers.text = "%s VIEWERS" % LiveBadge.format_count(roundi(value))
 	_viewers.add_theme_color_override("font_color", BroadcastTheme.SAFE if reached else BroadcastTheme.TEXT)
 	_bar.value = minf(value, _goal)
+	_budget.text = "PAYS $%d TO THE SHOP%s" % [roundi(value / 1000.0 * _budget_rate), "" if reached else "  ·  %s TO GO" % LiveBadge.short_count(maxi(1, roundi(_goal - value)))]
+	_budget.add_theme_color_override("font_color", BroadcastTheme.SAFE.darkened(0.1) if reached else BroadcastTheme.GOLD.darkened(0.15))
 	_fill.bg_color = BroadcastTheme.SAFE if reached else BroadcastTheme.GOLD
