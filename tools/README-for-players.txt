@@ -22,13 +22,14 @@ PLAYING
   H         the handbook: every rule, on six pages
   Esc       the menu: sound, full screen, save and quit
   A / D     look around the control room
-  S         the shelf behind you
+  S         your corner, behind the chair
 
 The game saves by itself. There are three save slots on the title screen.
 
 KNOWN ROUGH EDGES
   The sounds are placeholders and there is no music.
-  The art is drawn from boxes.
+  The contestants are drawn from boxes, on purpose. The rooms are new:
+  if one looks wrong, ROOMS in the menu switches them to the old drawings.
   Balance is a first pass: a first season is meant to be hard.
 
 WHAT WOULD HELP MOST

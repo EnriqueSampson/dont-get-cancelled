@@ -39,9 +39,9 @@ What comes out:
 Later uploads are quicker with itch's `butler` tool (not installed here):
 
 ```sh
-butler push builds/dont-get-cancelled-0.1.0-windows.zip <user>/dont-get-cancelled:windows --userversion 0.1.0
-butler push builds/dont-get-cancelled-0.1.0-macos.zip   <user>/dont-get-cancelled:mac     --userversion 0.1.0
-butler push builds/dont-get-cancelled-0.1.0-linux.zip   <user>/dont-get-cancelled:linux   --userversion 0.1.0
+butler push builds/dont-get-cancelled-0.2.0-windows.zip <user>/dont-get-cancelled:windows --userversion 0.2.0
+butler push builds/dont-get-cancelled-0.2.0-macos.zip   <user>/dont-get-cancelled:mac     --userversion 0.2.0
+butler push builds/dont-get-cancelled-0.2.0-linux.zip   <user>/dont-get-cancelled:linux   --userversion 0.2.0
 ```
 
 ## What friends will run into
