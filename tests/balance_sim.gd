@@ -7,7 +7,8 @@ extends SceneTree
 ##             counting what a contestant would be worth in later episodes;
 ##   butcher   hits the weakest contestant as hard as it can.
 ## The gambler should out-earn the cautious bot, and the butcher should get
-## cancelled. None of them heals.
+## cancelled. None of them heals. Between episodes they buy the sponsor
+## and any card that hurts, and then bribe (see _bribes).
 ##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh] [chairs4|chairs5]
 ## With "fresh", every season is a new showrunner's: only the starting pool,
 ## no Network perks, and a group of three ("chairs4" and "chairs5" give that
@@ -99,6 +100,7 @@ func _run(bot: String, seasons: int) -> void:
 					smashes[index] += 1
 			_shop(season)
 			_backstage(season, bot)
+			_bribes(season, bot)
 		deaths += season.deaths
 		plugs += season.plugs_pulled
 		left_over += season.budget
@@ -251,6 +253,18 @@ func _shop(season: Season) -> void:
 	for card_id in offers["cards"]:
 		if _hurts(Content.CARDS[card_id]):
 			season.buy_card(card_id)
+
+
+## Before the next casting call the bots pay off grudges with what the shop
+## left them: the cautious bot every point it can, the gambler only what
+## would have someone Defiant or worse, the butcher nothing.
+func _bribes(season: Season, bot: String) -> void:
+	if season.state != Season.State.PLAYING or bot == "butcher":
+		return
+	var keep := 0 if bot == "cautious" else int(Content.DEFIANCE_TIERS[1]["from"]) - 1
+	for contestant in season.group:
+		while contestant.is_alive() and contestant.defiance > keep and season.bribe(contestant):
+			pass
 
 
 ## Backstage, the cautious bot takes the last option that keeps everyone

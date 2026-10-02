@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
-## "mutiny", "cutin", "plug", "closeup".
+## "mutiny", "cutin", "plug", "closeup", "sulk", "incite".
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -1229,13 +1229,15 @@ func _defiant_acts() -> Array[Dictionary]:
 		# Someone away on a sponsor's segment isn't here to make trouble.
 		if rebel.on_segment or _rng.randf() >= act_chance(rebel):
 			continue
-		var act := Content.DEFIANT_ACTS[_rng.randi_range(0, Content.DEFIANT_ACTS.size() - 1)]
-		# Nobody runs without the nerve for it, or from the last room: they
-		# stand in front of somebody instead.
-		if act == "run" and (rebel.defiance < Content.ESCAPE_DEFIANCE or is_last_room()):
-			act = "shield"
+		# What they do depends on how far it has gone: a sulk, a stolen mic, a
+		# run for the door.
+		var acts: Array = Content.defiance_tier(rebel.defiance)["acts"]
+		var act := str(acts[_rng.randi_range(0, acts.size() - 1)])
+		# Nobody runs from the last room: they turn on the others instead.
+		if act == "run" and is_last_room():
+			act = "incite"
 		# With friends in the green room, nobody goes after the showrunner.
-		if _friendly_acts and ["sabotage", "mic", "camera"].has(act):
+		if _friendly_acts and ["sulk", "sabotage", "mic", "camera", "wreck"].has(act):
 			act = "rally"
 		match act:
 			"sabotage":
@@ -1261,6 +1263,22 @@ func _defiant_acts() -> Array[Dictionary]:
 				var unseen: Contestant = living[_rng.randi_range(0, living.size() - 1)]
 				unseen.hidden = true
 				events.append({"kind": "camera", "who": unseen, "amount": 0, "text": "%s covered the camera on %s" % [rebel.display_name, unseen.display_name]})
+			"sulk":
+				rebel.spotlight = maxf(0.0, rebel.spotlight - Content.SULK_PENALTY)
+				events.append({"kind": "sulk", "who": rebel, "amount": 0, "text": "%s is sulking: their hits count %d%% less in this room" % [rebel.display_name, roundi(Content.SULK_PENALTY * 100.0)]})
+			"incite":
+				for other in alive():
+					if other != rebel:
+						other.defiance += 1
+				events.append({"kind": "incite", "who": rebel, "amount": 1, "text": "%s is stirring up the others: everyone else's defiance rises by 1" % rebel.display_name})
+			"wreck":
+				var wrecked := PackedStringArray()
+				for lost in range(mini(2, hand.size())):
+					var card_id: String = hand.pop_at(_rng.randi_range(0, hand.size() - 1))
+					discard_pile.append(card_id)
+					wrecked.append(str(Content.card(card_id)["name"]))
+				if not wrecked.is_empty():
+					events.append({"kind": "sabotage", "who": rebel, "amount": 0, "text": "%s wrecked the hazard bay: %s lost" % [rebel.display_name, " and ".join(wrecked)]})
 			"run":
 				rebel.running = true
 				events.append({"kind": "run", "who": rebel, "amount": 0, "text": "%s is making a run for it: land a hit on them in this room, or they're gone" % rebel.display_name})
@@ -1285,7 +1303,7 @@ func pending_encounter() -> String:
 func showdown_star() -> Contestant:
 	var star: Contestant = null
 	for contestant in alive():
-		if contestant.is_star() and contestant.defiance >= Content.DEFIANCE_TO_ACT and (star == null or contestant.defiance > star.defiance):
+		if contestant.is_star() and contestant.defiance >= Content.SHOWDOWN_DEFIANCE and (star == null or contestant.defiance > star.defiance):
 			star = contestant
 	return star
 

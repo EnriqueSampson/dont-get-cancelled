@@ -154,7 +154,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	_name.add_theme_font_size_override("font_size", 17 if contestant.display_name.length() > 15 else 22)
 	# A defiant contestant's grudge matters more than what they do for a living.
 	var restless := contestant.defiance > 0 and contestant.is_alive()
-	_quirk.text = "DEFIANCE %s%s" % ["●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk
+	# How defiant, by name and in dots: the name says what kind of trouble.
+	_quirk.text = "%s %s%s" % [str(Content.defiance_tier(contestant.defiance).get("name", "DEFIANCE")), "●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk
 	_quirk.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25) if restless else BroadcastTheme.MUTED)
 	var prop := str(Content.GEAR[contestant.gear]["name"]) if not contestant.gear.is_empty() else ""
 	_perk.text = "  ·  ".join(PackedStringArray([contestant.perk_name(), prop]).duplicate() if contestant.perk != "plain" and not prop.is_empty() else PackedStringArray([contestant.perk_name() if contestant.perk != "plain" else prop]))
@@ -251,7 +252,8 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 	if contestant == episode.favourite:
 		lines.append("AUDIENCE FAVOURITE.  Their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)])
 	if contestant.defiance > 0:
-		lines.append("DEFIANCE %d.  %s" % [contestant.defiance, "A %d%% chance on entering each room that they act against the show." % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else "At %d they may start acting against the show." % Content.DEFIANCE_TO_ACT])
+		var tier := Content.defiance_tier(contestant.defiance)
+		lines.append("%s (DEFIANCE %d).  A %d%% chance on entering each room that they %s." % [tier["name"], contestant.defiance, roundi(episode.act_chance(contestant) * 100.0), tier["text"]])
 	if contestant.hits_here > 0:
 		lines.append("OVEREXPOSED.  Hit %d time%s in this room: the audience has seen it, so their next hit here counts x%s. Hit someone else, or wait for the next room." % [contestant.hits_here, "" if contestant.hits_here == 1 else "s", number(snappedf(episode.exposure(contestant), 0.01))])
 	if contestant.on_segment:

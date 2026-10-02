@@ -76,7 +76,7 @@ func _run() -> void:
 	var profile := Profile.new()
 	profile.royalties = 135
 	profile.seasons_played = 2
-	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", Network.RESISTANCE_ROOT, "whisper"]:
+	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", Network.RESISTANCE_ROOT, "solidarity"]:
 		profile.bought.append(node_id)
 	profile.ranks = {"budget1": 2, "moneyshot": 3}
 	for tab: String in Network.TREES:

@@ -88,6 +88,29 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## Defiance has a ladder, bribes have a price list, and logos go everywhere (October 2, 2026)
+
+From the developer.
+
+- **Defiance in three tiers.** A contestant used to do nothing below 2 defiance and then pick from one list of six acts. Now what they do depends on how far it has gone (`Content.DEFIANCE_TIERS`), and their monitor names the tier:
+  - **Sullen (from 1):** they sulk (their own hits count 25% less for the room) or rally the group (everyone heals 2). A nuisance.
+  - **Defiant (from 2):** they sabotage a card, shield someone from their next hit, steal the mic or cover a camera. The old list, without the run.
+  - **Mutinous (from 4):** they make a run for it, stir up the others (everyone else's defiance rises by 1) or wreck two of your cards. New and nasty: a mutinous contestant feeds the group's unrest by themselves.
+  The chance is still 20% a room for each point, up to 80%. The showdown still needs a star at 2.
+- **A bribe takes one point off, and costs more each time.** It used to wipe a contestant's defiance for a flat $30. Now their first bribe is $10, their second $20, their third $30, for the rest of the season (`BRIBE_PRICE`, `BRIBE_STEP`). So keeping a small grudge small is cheap, and buying a mutinous star back down is not.
+- **The Talent Agency's contracts make it easier:** Retainers is now 25% off bribes for each of two ranks (it was $10 off), and two new nodes follow Signing Bonuses: A Quiet Word (70 royalties: the first bribe at every casting call is free) and Golden Handcuffs (100: a bribe takes 2 off, not 1). 113 nodes in all.
+- **The resistance tree is turned round.** The two nodes that switch defiance trouble off were the cheapest and came first: The Whisper Network (3 trust) and A Word in the Green Room (4). They are now the last nodes on their branches, at 14 and 10. The help comes first: Solidarity, Smuggled Bandages and A Mole in Legal from Wendell, then The Decoy, The Staff Exit and The Kill Switch. The Pirate Signal needs Solidarity, The Staff Exit and A Mole in Legal, so the road to the rebel ending is no longer through them. The whole tree costs 55 trust, from 45. The Whisper Network also stops the new sulking and wrecking. A save that already owns either node keeps it. The "this line is ours" beat now comes with Solidarity.
+- **Sponsor logos** are on the sponsors' monitor beside each name, and on the ratings page beside every row a sponsor is behind (and what one asked for).
+
+**Sim, 200 seasons.** The bots now bribe between episodes with what the shop leaves them (the cautious one every point it can, the gambler only to keep people out of Defiant):
+
+| | cautious | gambler |
+|---|---|---|
+| A new showrunner | 55 | 39 |
+| Everything unlocked | 98 | 66 |
+
+Without bribing, the same bots are renewed in 26 and 43, and 90 and 51: so paying grudges off is worth about what a sponsor is, which it never was at $30 a wipe. They spend about $65 a season on it.
+
 ## A storyboard, a green room, logos, and dangerous nights with teeth (October 2, 2026)
 
 From the developer, after a few seasons with the slower money ("money felt tight enough").
@@ -100,7 +123,7 @@ From the developer, after a few seasons with the slower money ("money felt tight
   - Trade Discount (10% off cards and sponsors, two ranks) was already on the tree, under The Books.
 - **Tonight's episode is a storyboard.** Three sheets of paper taped to a cork board, written by hand: the idea's themes in marker, what they do in pen, the night's four rooms sketched as numbered frames in the rooms' colours, a yellow sticky note for the viewers already watching, and a red tick on the one being shot. "By way of" is gone: the frames show the route, and the two rooms that differ have their rules written under them.
 - **The casting call is two places.** The green room, in green, with a sofa for every chair the desk has: the people coming back stand in it with their name, health, perk and the buttons that act on them (write out, bribe) underneath. An empty chair says so. Below it, the stage door, where the newcomers queue as before. Pick one and they appear in the green room with a NEW tag, so the group for the night can be read in one place.
-- **Sponsors have logos.** Each of the 27 has a plate in its own colours with an emblem drawn from simple shapes (`scripts/ui/sponsor_art.gd`): a coffin, a tape measure, two dice, a megaphone. In the shop a sponsor is now a tile the size of a card with its logo across the top, and it no longer stretches to fill the row. Nothing else uses the logos yet: the sponsors' monitor and the ratings page could. `tests/ui_shots.gd` renders them all to `sponsors.png`.
+- **Sponsors have logos.** Each of the 27 has a plate in its own colours with an emblem drawn from simple shapes (`scripts/ui/sponsor_art.gd`): a coffin, a tape measure, two dice, a megaphone. In the shop a sponsor is now a tile the size of a card with its logo across the top, and it no longer stretches to fill the row. `tests/ui_shots.gd` renders them all to `sponsors.png`.
 - **The trees' column headings** sit on dark plates drawn over the links and the nodes' glow.
 - **Looking round.** Left twice now turns you all the way round to your corner, as right twice already did, and each goes round its own way.
 - The note about Channel 13 says "Turn around and click it."

@@ -864,6 +864,15 @@ func _show_event(event: Dictionary) -> void:
 			sound.play("miss")
 			_notices.append(str(event["text"]))
 			_offer_line(2, "sabotage", [event["text"]])
+		"sulk":
+			_flash(slot, "SULKING", BroadcastTheme.MAGENTA.lightened(0.25))
+			sound.play("click")
+			_notices.append(str(event["text"]))
+		"incite":
+			_flash(slot, "STIRRING", BroadcastTheme.MAGENTA)
+			sound.play("miss")
+			_notices.append(str(event["text"]))
+			_offer_line(2, "sabotage", [event["text"]])
 		"shield":
 			_flash(slot, "SHIELDED", BroadcastTheme.CYAN)
 			_notices.append(str(event["text"]))

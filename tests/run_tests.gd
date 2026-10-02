@@ -356,30 +356,57 @@ func _test_orders() -> void:
 
 
 func _test_star_acts() -> void:
+	# What a contestant does about a grudge depends on how big it is.
 	var seen := {}
-	for seed_value in range(1, 300):
-		var rebel := _contestant("plain", 20)
-		var other := _contestant("plain", 20)
-		var episode := _episode([rebel, other], ["laser", "laser", "laser"], [], [], seed_value)
-		rebel.defiance = Content.ESCAPE_DEFIANCE
-		other.hp = 10
-		for event in episode.next_room():
-			var text := str(event["text"])
-			if text.contains("sabotaged your"):
-				seen["sabotage"] = episode.hand.size() < 5
-			elif text.contains("stole the mic"):
-				seen["mic"] = episode.airtime == Content.AIRTIME_PER_ROOM - 1 and episode.airtime_notes == PackedStringArray(["-1 mic stolen"])
-			elif event["kind"] == "shield":
-				seen["shield"] = other.shielded
-			elif event["kind"] == "rally":
-				seen["rally"] = other.hp == 12
-			elif event["kind"] == "run":
-				seen["run"] = rebel.running
-			elif event["kind"] == "camera":
-				var unseen: Contestant = event["who"]
-				episode.next_room()
-				seen["camera"] = not unseen.hidden
-	_check(seen.size() == Content.DEFIANT_ACTS.size() and seen.values().all(func(worked: bool) -> bool: return worked), "a defiant contestant can sabotage a card, steal the mic, shield or rally the group, cover a camera or run")
+	for level: int in [1, 3, Content.ESCAPE_DEFIANCE]:
+		for seed_value in range(1, 200):
+			var rebel := _contestant("plain", 20)
+			var other := _contestant("plain", 20)
+			var episode := _episode([rebel, other], ["laser", "laser", "laser"], [], [], seed_value)
+			rebel.defiance = level
+			other.hp = 10
+			for event in episode.next_room():
+				var text := str(event["text"])
+				var act := ""
+				if text.contains("sabotaged your"):
+					act = "sabotage"
+					seen[act] = episode.hand.size() < 5
+				elif text.contains("stole the mic"):
+					act = "mic"
+					seen[act] = episode.airtime == Content.AIRTIME_PER_ROOM - 1 and episode.airtime_notes == PackedStringArray(["-1 mic stolen"])
+				elif text.contains("wrecked the hazard bay"):
+					act = "wreck"
+					seen[act] = episode.discard_pile.size() == 2
+				elif event["kind"] == "shield":
+					act = "shield"
+					seen[act] = other.shielded
+				elif event["kind"] == "rally":
+					act = "rally"
+					seen[act] = other.hp == 12
+				elif event["kind"] == "sulk":
+					act = "sulk"
+					seen[act] = is_equal_approx(episode.spectacle_weight(rebel), 1.0 - Content.SULK_PENALTY) and is_equal_approx(episode.spectacle_weight(other), 1.0)
+				elif event["kind"] == "incite":
+					act = "incite"
+					seen[act] = other.defiance == 1 and rebel.defiance == level
+				elif event["kind"] == "run":
+					act = "run"
+					seen[act] = rebel.running
+				elif event["kind"] == "camera":
+					act = "camera"
+					var unseen: Contestant = event["who"]
+					episode.next_room()
+					seen[act] = not unseen.hidden
+				if not act.is_empty() and not (Content.defiance_tier(level)["acts"] as Array).has(act):
+					seen["out of turn: %s at %d" % [act, level]] = false
+				# The rebel goes first; someone they have stirred up may follow.
+				if not act.is_empty():
+					break
+	var every := 0
+	for tier in Content.DEFIANCE_TIERS:
+		every += (tier["acts"] as Array).size()
+	_check(seen.size() == every and seen.values().all(func(worked: bool) -> bool: return worked), "a sullen contestant sulks or rallies; a defiant one sabotages, shields, steals the mic or covers a camera; a mutinous one runs, stirs up the others or wrecks two cards (%s)" % str(seen))
+	_check(str(Content.defiance_tier(1)["name"]) == "SULLEN" and str(Content.defiance_tier(3)["name"]) == "DEFIANT" and str(Content.defiance_tier(9)["name"]) == "MUTINOUS" and Content.defiance_tier(0).is_empty(), "and each tier has a name")
 	_finished = true
 
 
@@ -388,6 +415,9 @@ func _test_defiance() -> void:
 	var angry := _contestant("plain", 20)
 	var episode := _episode([calm, angry], ["bandage"], [], [])
 	angry.defiance = 3
+	calm.defiance = 1
+	_check(is_equal_approx(episode.act_chance(calm), Content.DEFIANCE_ACT_CHANCE), "even a small grudge may show")
+	calm.defiance = 0
 	_check(episode.act_chance(calm) == 0.0 and is_equal_approx(episode.act_chance(angry), 0.6) and episode.unrest() == 3 and episode.unrest_level() == 1, "defiance sets a contestant's chance to act, and adds up to the group's unrest")
 	angry.defiance = 9
 	_check(is_equal_approx(episode.act_chance(angry), Content.MAX_ACT_CHANCE) and episode.unrest_level() == 2, "the chance to act is capped")
@@ -506,7 +536,12 @@ func _test_casting_and_desks() -> void:
 	var star := season.group[0]
 	star.defiance = 3
 	season.budget = 100
-	_check(season.bribe(star) and star.defiance == 0 and season.budget == 100 - Content.BRIBE_PRICE, "a bribe settles a contestant's defiance")
+	if star.perk == "loyal":
+		star.perk = "plain"
+		star.defiance = 3
+	_check(season.bribe_price(star) == Content.BRIBE_PRICE and season.bribe(star) and star.defiance == 2 and season.budget == 100 - Content.BRIBE_PRICE and star.bribes == 1, "a bribe takes a point off a contestant's defiance")
+	_check(season.bribe_price(star) == Content.BRIBE_PRICE + Content.BRIBE_STEP and season.bribe(star) and season.bribe(star) and star.defiance == 0 and season.budget == 100 - Content.BRIBE_PRICE * 3 - Content.BRIBE_STEP * 3 and not season.bribe(star), "and each one costs them more than the last, until there is nothing left to buy off")
+	_check(Contestant.from_dict(star.to_dict()).bribes == 3, "which a save remembers")
 	_check(season.write_out(star) and season.open_slots() == 1 and season.casting_call().size() == 1 + Content.CASTING_EXTRA, "writing a survivor out opens a place and widens the casting call")
 	season.episode_index = Content.ORDER_EPISODES[0]
 	season.begin_episode()
@@ -783,17 +818,21 @@ func _test_trust_and_resistance() -> void:
 	season.state = Season.State.CANCELLED
 	var filed := profile.add_season(season)
 	_check(profile.trust == 4 and profile.trust_total == 4 and int(filed["trust"]) == 4, "a season's trust goes to the profile")
-	_check(not profile.can_buy("whisper") and not profile.can_buy(Network.RESISTANCE_ROOT), "the resistance can't be bought into without its contact")
+	_check(not profile.can_buy("solidarity") and not profile.can_buy(Network.RESISTANCE_ROOT), "the resistance can't be bought into without its contact")
 	var beat := Story.next_beat(profile)
 	_check(str(beat.get("id", "")) == "receipt", "the first season brings a note from the green room")
 	Story.settle(beat, profile)
 	beat = Story.next_beat(profile)
 	Story.settle(beat, profile)
 	_check(str(beat["id"]) == "wendell" and profile.owns(Network.RESISTANCE_ROOT) and Story.next_beat(profile).is_empty(), "enough trust brings Wendell, and the resistance's root with him")
-	_check(profile.buy("whisper") and profile.trust == 1 and profile.royalties == int(filed["royalties"]) and not profile.buy("bandages"), "resistance nodes are paid for in trust, not royalties")
-	profile.trust = 40
-	for node_id: String in ["bandages", "calm", "solidarity", "exit"]:
-		profile.buy(node_id)
+	_check(profile.buy("solidarity") and profile.trust == 1 and profile.royalties == int(filed["royalties"]) and not profile.buy("bandages"), "resistance nodes are paid for in trust, not royalties")
+	_check(not profile.revealed("whisper") and int(Network.NODES["whisper"]["cost"]) >= 12 and int(Network.NODES["calm"]["cost"]) >= 9 and Network.NODES["whisper"]["requires"] == ["decoy"] and Network.NODES["calm"]["requires"] == ["killswitch"], "what takes the trouble out of defiance is at the far end of the tree, and dear")
+	var old_save := Profile.new()
+	old_save.bought.append_array([Network.RESISTANCE_ROOT, "whisper"])
+	_check(old_save.revealed("whisper") and old_save.perk("friendly_acts") > 0.0, "a save that bought it where it used to be still has it, and can see it")
+	profile.trust = 80
+	for node_id: String in ["bandages", "mole", "exit", "decoy", "killswitch", "calm", "whisper"]:
+		_check(profile.buy(node_id), "buying %s" % node_id)
 	var backed := Season.new(62, profile)
 	for contestant in backed.cast:
 		contestant.defiance = 3
@@ -803,9 +842,9 @@ func _test_trust_and_resistance() -> void:
 	for seed_value in range(1, 120):
 		var rebel := _contestant("plain", 20)
 		var friendly := _episode([rebel, _contestant("plain", 20)], ["laser", "laser", "laser"], [], [], seed_value, {"friendly_acts": true})
-		rebel.defiance = 3
+		rebel.defiance = 1 + seed_value % 5
 		for event in friendly.next_room():
-			hostile = hostile or event["kind"] == "sabotage" or event["kind"] == "camera"
+			hostile = hostile or event["kind"] == "sabotage" or event["kind"] == "camera" or event["kind"] == "sulk"
 	_check(not hostile, "with the whisper network, defiant contestants never go after the showrunner")
 	_check(profile.buy("signal") and profile.formats().has("lastbroadcast"), "the pirate signal opens The Last Broadcast")
 	var last := Season.new(63, profile, "lastbroadcast")
@@ -1378,7 +1417,7 @@ func _test_backlot_sponsors_and_rooms() -> void:
 	_check(int(club.results()["fan_club"]) == Content.FAN_CLUB_VIEWERS and int(club.results()["total"]) == Content.FAN_CLUB_VIEWERS, "Official Fan Club Ltd pays for every star still standing")
 	var guest := _contestant("plain", 20)
 	guest.defiance = 2
-	var tour := _episode([guest], ["flame", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser"], [], ["green", "gallery", "armoury", "ballpit"])
+	var tour := _episode([guest], ["flame", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser"], [], ["green", "gallery", "armoury", "ballpit"], 9, {"friendly_acts": true})
 	tour.next_room()
 	_check(is_equal_approx(tour.gasp_bonus, 0.5) and is_equal_approx(tour.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 1.5), "gasps pay half as much again in The Viewing Gallery")
 	var held := tour.hand.size()
@@ -1482,7 +1521,18 @@ func _test_trees() -> void:
 		season.group[0].perk = "plain"
 		season.group[0].defiance = 3
 	var budget := season.budget
-	_check(season.bribe_price() == Content.BRIBE_PRICE - 10 and season.bribe(season.group[0]) and season.budget == budget - season.bribe_price(), "a bribe is cheaper with retainers")
+	var retained := roundi(Content.BRIBE_PRICE * (1.0 - season.bribe_discount))
+	_check(season.bribe_discount > 0.0 and season.bribe_price(season.group[0]) == retained and season.bribe(season.group[0]) and season.budget == budget - retained and season.group[0].defiance == 2, "a bribe is cheaper with retainers")
+	profile.bought.append_array(["quietword", "handcuffs"])
+	var smooth := Season.new(72, profile)
+	smooth.begin_episode()
+	var grumbler := smooth.group[0]
+	grumbler.perk = "plain"
+	grumbler.defiance = 5
+	smooth.budget = 100
+	_check(smooth.bribe_price(grumbler) == 0 and smooth.bribe(grumbler) and grumbler.defiance == 3 and smooth.budget == 100 and smooth.bribe_price(grumbler) == roundi((Content.BRIBE_PRICE + Content.BRIBE_STEP) * (1.0 - smooth.bribe_discount)), "A Quiet Word makes the first bribe at a casting call free, and Golden Handcuffs take 2 off")
+	smooth.begin_episode()
+	_check(smooth.bribe_price(grumbler) == 0, "and the next casting call has a free one again")
 	budget = season.budget
 	_check(season.write_out(season.group[1]) and season.budget == budget + 15, "and writing someone out pays severance")
 	var live := Season.new(72, null, "liveaudience")

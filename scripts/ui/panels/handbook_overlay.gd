@@ -165,7 +165,7 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "SURVIVORS AND STARS", "lines": [
 				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
 				"A new showrunner's group is %d contestants. The Talent Agency adds a fourth chair and a fifth, and the network raises its targets a little for each." % Content.STARTING_GROUP,
-				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed out of their defiance for $%d." % Content.BRIBE_PRICE,
+				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed to let some of their defiance go.",
 			]},
 			{"heading": "WHO TURNS UP", "lines": [
 				"Everyone arrives in their own clothes, and a casting call shows you each candidate as they will look on the stage. Now and then somebody odd walks in.",
@@ -186,8 +186,10 @@ static func pages() -> Array[Dictionary]:
 		{"title": "DEFIANCE", "sections": [
 			{"heading": "THE GRUDGE", "lines": [
 				"Defiance is a contestant's grudge against the show. Stars gain 1 for every episode they survive. Everyone gains 1 when they watch someone die. A heal card takes 1 off, and some choices in the corridors move it either way.",
-				"From %d defiance, each point is a %d%% chance per room (%d%% at most) that the contestant does something about it:" % [Content.DEFIANCE_TO_ACT, percent.call(Content.DEFIANCE_ACT_CHANCE), percent.call(Content.MAX_ACT_CHANCE)],
-				"        sabotage one of your cards   ·   steal the mic (1 less airtime)   ·   cover a camera (no vitals for someone)\n        shield another contestant from the next hit   ·   rally the group (everyone heals 2)\n        from %d defiance, make a run for it: land a hit on them in that room, or they leave the show alive" % Content.ESCAPE_DEFIANCE,
+				"From %d defiance, each point is a %d%% chance per room (%d%% at most) that the contestant does something about it. What they do depends on how far it has gone, and their monitor names it:" % [Content.DEFIANCE_TO_ACT, percent.call(Content.DEFIANCE_ACT_CHANCE), percent.call(Content.MAX_ACT_CHANCE)],
+				"\n".join(Content.DEFIANCE_TIERS.map(func(tier: Dictionary) -> String: return "        %s, from %d: they %s." % [tier["name"], int(tier["from"]), tier["text"]])),
+				"Someone who makes a run for it is gone unless a hit lands on them in that room. Nobody runs from the last room.",
+				"Bribes.  At a casting call, a bribe takes 1 off a survivor's defiance. Their first costs $%d and each one after it $%d more, for the rest of the season. The Talent Agency's contracts make it cheaper." % [Content.BRIBE_PRICE, Content.BRIBE_STEP],
 			]},
 			{"heading": "UNREST AND MUTINY", "lines": [
 				"Unrest is the group's defiance added up: the meter in the corner of the programme monitor. At %d the group mutinies, once an episode: a strike (2 less airtime), a blackout (every camera covered) or a barricade (2 cards lost). It lets off steam: everyone's defiance drops by %d." % [mutiny_at, Content.MUTINY_RELIEF],

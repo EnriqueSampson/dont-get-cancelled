@@ -143,8 +143,10 @@ const NODES := {
 	"physio": {"tree": "talent", "name": "THE PHYSIO", "text": "Survivors heal 10% more between episodes.", "ranks": 2, "cost": 70, "requires": ["physicals"], "at": Vector2i(2, 2), "perks": {"heal": 0.1}},
 	"physicals2": {"tree": "talent", "name": "VITAMINS", "text": "Every contestant arrives with another 2 health.", "cost": 100, "requires": ["physio"], "at": Vector2i(2, 3), "perks": {"newcomer_hp": 2}},
 	"severance": {"tree": "talent", "name": "SEVERANCE", "text": "Writing a contestant out pays $15: the agency buys the contract back.", "ranks": 2, "cost": 35, "requires": ["agency"], "at": Vector2i(3, 1), "perks": {"write_out_pay": 15}},
-	"retainers": {"tree": "talent", "name": "RETAINERS", "text": "A bribe costs $10 less.", "ranks": 2, "cost": 50, "requires": ["severance"], "at": Vector2i(3, 2), "perks": {"bribe_discount": 10}},
+	"retainers": {"tree": "talent", "name": "RETAINERS", "text": "Bribes cost 25% less.", "ranks": 2, "cost": 50, "requires": ["severance"], "at": Vector2i(3, 2), "perks": {"bribe_discount": 0.25}},
 	"signing": {"tree": "talent", "name": "SIGNING BONUSES", "text": "Every season starts with $20 more.", "ranks": 2, "cost": 60, "requires": ["retainers"], "at": Vector2i(3, 3), "perks": {"budget": 20}},
+	"quietword": {"tree": "talent", "name": "A QUIET WORD", "text": "The first bribe at every casting call is free.", "cost": 70, "requires": ["signing"], "at": Vector2i(3, 4), "perks": {"free_bribes": 1}},
+	"handcuffs": {"tree": "talent", "name": "GOLDEN HANDCUFFS", "text": "A bribe takes 2 off a contestant's defiance, not 1.", "cost": 100, "requires": ["quietword"], "at": Vector2i(3, 5), "perks": {"bribe_power": 1}},
 	"alumni": {"tree": "talent", "name": "WHERE ARE THEY NOW", "text": "People who got out of an earlier season alive (finalists of a renewed season, anyone written out, anyone who escaped) turn up at later casting calls, one a call, already known to the audience.", "cost": 60, "requires": ["headhunters"], "at": Vector2i(1, 4), "perks": {"alumni": 1}},
 	"call_students": {"tree": "talent", "name": "FRESHERS' WEEK", "text": "Hoodies, beanies, backpacks and lab coats. More often Lucky or a Fainter.", "cost": 30, "requires": ["agency"], "at": Vector2i(4, 1), "unlocks": ["students"]},
 	"call_office": {"tree": "talent", "name": "THE TEMP AGENCY", "text": "Shirts, ties, blazers and lanyards. More often Loyal, Jumpy or a Pleader.", "cost": 40, "requires": ["call_students"], "at": Vector2i(4, 2), "unlocks": ["office"]},
@@ -180,15 +182,17 @@ const NODES := {
 	"stay": {"tree": "desk", "name": "A STAY OF EXECUTION", "text": "Once a season, missing a target by less than 10% isn't a cancellation.", "ranks": 2, "cost": 150, "requires": ["scheduling"], "at": Vector2i(4, 3), "perks": {"stays": 1}},
 	# The resistance: bought with trust.
 	"contact": {"tree": "resistance", "name": "DESK 02", "text": "Wendell has been here longer than the System. He knows which doors stick.", "cost": 0, "requires": [], "at": Vector2i(1, 0)},
-	"whisper": {"tree": "resistance", "name": "THE WHISPER NETWORK", "text": "Defiant contestants stop going after you: no more sabotaged cards, stolen mics or covered cameras. They rally each other instead.", "cost": 3, "requires": ["contact"], "at": Vector2i(0, 1), "perks": {"friendly_acts": 1}, "prop": "radio"},
+	# Help first. The two nodes that take the trouble out of defiance come
+	# last, and cost the most: they switch off a part of the game.
+	"solidarity": {"tree": "resistance", "name": "SOLIDARITY", "text": "Survivors heal 20% more between episodes.", "cost": 3, "requires": ["contact"], "at": Vector2i(0, 1), "perks": {"heal": 0.2}},
 	"bandages": {"tree": "resistance", "name": "SMUGGLED BANDAGES", "text": "Every episode opens with an extra Bandage Drone in hand.", "cost": 3, "requires": ["contact"], "at": Vector2i(1, 1), "perks": {"bonus_bandage": 1}},
-	"calm": {"tree": "resistance", "name": "A WORD IN THE GREEN ROOM", "text": "Everyone's defiance drops by 1 at the start of every episode.", "cost": 4, "requires": ["contact"], "at": Vector2i(2, 1), "perks": {"calm": 1}},
-	"solidarity": {"tree": "resistance", "name": "SOLIDARITY", "text": "Survivors heal 20% more between episodes.", "cost": 5, "requires": ["whisper"], "at": Vector2i(0, 2), "perks": {"heal": 0.2}},
+	"mole": {"tree": "resistance", "name": "A MOLE IN LEGAL", "text": "Breaking an executive order costs half as much.", "cost": 4, "requires": ["contact"], "at": Vector2i(2, 1), "perks": {"order_mercy": 0.5}},
+	"decoy": {"tree": "resistance", "name": "THE DECOY", "text": "When another desk cuts in, the group closes ranks: the hazard never lands on anyone at 3 HP or less.", "cost": 5, "requires": ["solidarity"], "at": Vector2i(0, 2), "perks": {"cut_in_mercy": 1}},
 	"exit": {"tree": "resistance", "name": "THE STAFF EXIT", "text": "A contestant who escapes pays three times their spectacle: the audience loves a getaway.", "cost": 5, "requires": ["bandages"], "at": Vector2i(1, 2), "perks": {"escape_pay": 2.0}},
-	"mole": {"tree": "resistance", "name": "A MOLE IN LEGAL", "text": "Breaking an executive order costs half as much.", "cost": 5, "requires": ["calm"], "at": Vector2i(2, 2), "perks": {"order_mercy": 0.5}},
-	"decoy": {"tree": "resistance", "name": "THE DECOY", "text": "When another desk cuts in, the group closes ranks: the hazard never lands on anyone at 3 HP or less.", "cost": 6, "requires": ["solidarity"], "at": Vector2i(0, 3), "perks": {"cut_in_mercy": 1}},
-	"killswitch": {"tree": "resistance", "name": "THE KILL SWITCH", "text": "A switch under your desk that cuts the power to the floor. Once an episode, when a hit is about to kill someone, you can pull the plug: the hit never lands, and the episode loses 15% of its viewers to dead air.", "cost": 6, "requires": ["mole"], "at": Vector2i(2, 3), "perks": {"plugs": 1}},
-	"signal": {"tree": "resistance", "name": "THE PIRATE SIGNAL", "text": "A new format.", "cost": 8, "requires": ["solidarity", "exit", "calm"], "at": Vector2i(1, 3), "format": "lastbroadcast"},
+	"killswitch": {"tree": "resistance", "name": "THE KILL SWITCH", "text": "A switch under your desk that cuts the power to the floor. Once an episode, when a hit is about to kill someone, you can pull the plug: the hit never lands, and the episode loses 15% of its viewers to dead air.", "cost": 6, "requires": ["mole"], "at": Vector2i(2, 2), "perks": {"plugs": 1}},
+	"whisper": {"tree": "resistance", "name": "THE WHISPER NETWORK", "text": "Defiant contestants stop going after you: no more sulking, sabotaged or wrecked cards, stolen mics or covered cameras. They rally each other instead.", "cost": 14, "requires": ["decoy"], "at": Vector2i(0, 3), "perks": {"friendly_acts": 1}, "prop": "radio"},
+	"signal": {"tree": "resistance", "name": "THE PIRATE SIGNAL", "text": "A new format.", "cost": 8, "requires": ["solidarity", "exit", "mole"], "at": Vector2i(1, 3), "format": "lastbroadcast"},
+	"calm": {"tree": "resistance", "name": "A WORD IN THE GREEN ROOM", "text": "Everyone's defiance drops by 1 at the start of every episode.", "cost": 10, "requires": ["killswitch"], "at": Vector2i(2, 3), "perks": {"calm": 1}},
 }
 
 ## What a node with "prop" puts in the room, as the end of a sentence for

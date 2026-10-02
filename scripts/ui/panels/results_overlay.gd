@@ -130,15 +130,15 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 			how += " x %s money shot" % VitalsPanel.number(float(row["brink"]))
 		_row(contestant.display_name, how, LiveBadge.format_count(int(row["viewers"])), BroadcastTheme.DANGER if not contestant.is_alive() else (BroadcastTheme.GOLD if float(row["multiplier"]) >= 3.0 else BroadcastTheme.TEXT))
 	if int(results["bonus"]) > 0:
-		_row("Packed House Seating Co.", "nobody died", "+%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE)
+		_row("Packed House Seating Co.", "nobody died", "+%s" % LiveBadge.format_count(int(results["bonus"])), BroadcastTheme.SAFE, "packed")
 	if int(results.get("head_start", 0)) > 0:
 		_row("Already watching", "before it opened", "+%s" % LiveBadge.format_count(int(results["head_start"])), BroadcastTheme.SAFE)
 	if int(results.get("unrest_bonus", 0)) > 0:
-		_row("Riot Gear Rentals", "%d unrest" % season.episode.unrest(), "+%s" % LiveBadge.format_count(int(results["unrest_bonus"])), BroadcastTheme.SAFE)
+		_row("Riot Gear Rentals", "%d unrest" % season.episode.unrest(), "+%s" % LiveBadge.format_count(int(results["unrest_bonus"])), BroadcastTheme.SAFE, "riot")
 	if int(results.get("fan_club", 0)) > 0:
-		_row("Official Fan Club Ltd", "the stars still standing", "+%s" % LiveBadge.format_count(int(results["fan_club"])), BroadcastTheme.SAFE)
+		_row("Official Fan Club Ltd", "the stars still standing", "+%s" % LiveBadge.format_count(int(results["fan_club"])), BroadcastTheme.SAFE, "fanclub")
 	if int(results.get("mutiny", 0)) > 0:
-		_row("Pay-Per-View Uprisings", "the mutiny", "+%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE)
+		_row("Pay-Per-View Uprisings", "the mutiny", "+%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE, "ppv")
 	if int(results["encounters"]) > 0:
 		_row("In the corridors", "", "+%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
@@ -149,7 +149,7 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_row("Executive order broken", "", "x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
 	if not season.episode.demand.is_empty():
 		var met: bool = results.get("demand_met", false)
-		_row("%s wanted" % season.episode.demand_sponsor, str(Content.DEMANDS[season.episode.demand]["text"]), "+$%d" % season.episode.demand_pays() if met else "not this time", BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
+		_row("%s wanted" % season.episode.demand_sponsor, str(Content.DEMANDS[season.episode.demand]["text"]), "+$%d" % season.episode.demand_pays() if met else "not this time", BroadcastTheme.SAFE if met else BroadcastTheme.MUTED, _sponsor_named(season.episode.demand_sponsor))
 	var target := int(results["target"])
 	var tier: Dictionary = results.get("tier", {})
 	_heading("%s VIEWERS  ·  TARGET %s%s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target), "  ·  %s!" % tier["name"] if not tier.is_empty() else ""], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
@@ -812,9 +812,10 @@ func _show_casting() -> void:
 			row.add_theme_constant_override("separation", 6)
 			column.add_child(row)
 			if contestant.defiance > 0:
-				var bribe := _chip(row, "BRIBE  $%d" % _season.bribe_price())
-				bribe.tooltip_text = "Their defiance goes back to 0."
-				bribe.disabled = _season.budget < _season.bribe_price()
+				var price := _season.bribe_price(contestant)
+				var bribe := _chip(row, "BRIBE  %s" % ("FREE" if price == 0 else "$%d" % price))
+				bribe.tooltip_text = "Takes %d off their defiance. Each bribe costs them $%d more than their last, all season." % [_season.bribe_power, roundi(Content.BRIBE_STEP * (1.0 - _season.bribe_discount))]
+				bribe.disabled = _season.budget < price
 				bribe.pressed.connect(func() -> void:
 					if _season.bribe(contestant):
 						_show_casting())
@@ -1180,11 +1181,35 @@ func _heading(text: String, font_size: int, color: Color) -> void:
 	_box.add_child(heading)
 
 
-## One row of the ratings: who or what, how, and what it came to.
-func _row(first: String, second: String, third: String, color: Color) -> void:
+## The id of the sponsor called `sponsor_name`, or "".
+static func _sponsor_named(sponsor_name: String) -> String:
+	for id: String in Content.SPONSORS:
+		if str(Content.SPONSORS[id]["name"]) == sponsor_name:
+			return id
+	return ""
+
+
+## One row of the ratings: who or what, how, and what it came to. A row
+## about a sponsor (`sponsor_id`) opens with its logo.
+func _row(first: String, second: String, third: String, color: Color, sponsor_id := "") -> void:
 	var cells: Array[String] = [first, second, third]
 	for index in range(cells.size()):
 		var cell := Label.new()
+		# A sponsor's row opens with its logo.
+		if index == 0 and Content.SPONSORS.has(sponsor_id):
+			var named := HBoxContainer.new()
+			named.add_theme_constant_override("separation", 6)
+			var logo := Control.new()
+			logo.custom_minimum_size = Vector2(30, 18)
+			logo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			logo.draw.connect(func() -> void: SponsorArt.paint(logo, sponsor_id, Rect2(Vector2.ZERO, logo.size)))
+			named.add_child(logo)
+			cell.text = first
+			cell.add_theme_font_size_override("font_size", 15)
+			cell.add_theme_color_override("font_color", color)
+			named.add_child(cell)
+			_ledger.add_child(named)
+			continue
 		cell.text = cells[index]
 		cell.add_theme_font_size_override("font_size", 15)
 		cell.add_theme_color_override("font_color", color if index != 1 else color.darkened(0.25))

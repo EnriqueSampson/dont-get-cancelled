@@ -442,7 +442,8 @@ func _anim(slot: int) -> Dictionary:
 	var anim := {"blink": fmod(_time + actor.phase * 1.7, 2.8 + fmod(actor.phase, 1.0) * 2.0) < 0.13, "glance": glance}
 	if _bubbles.any(func(bubble: Dictionary) -> bool: return int(bubble["slot"]) == slot):
 		anim["talk"] = 0.5 + 0.5 * sin(_time * 16.0)
-	if actor.defiance >= Content.DEFIANCE_TO_ACT:
+	# Sullen is a look they keep to themselves; from Defiant on it shows.
+	if actor.defiance >= int(Content.DEFIANCE_TIERS[1]["from"]):
 		anim["brows"] = "angry"
 	elif actor.hp > 1 and float(actor.hp) / actor.max_hp <= 0.3:
 		anim["brows"] = "worried"

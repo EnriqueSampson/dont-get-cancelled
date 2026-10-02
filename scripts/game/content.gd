@@ -32,13 +32,33 @@ const STAR_FAME := 2
 ## corridor choices push it either way; a heal card or a bribe eases it.
 ## From DEFIANCE_TO_ACT, a contestant may act against the show on entering a
 ## room, with DEFIANCE_ACT_CHANCE per point of defiance (never more than
-## MAX_ACT_CHANCE). At ESCAPE_DEFIANCE they may make a run for it.
-const DEFIANCE_TO_ACT := 2
+## MAX_ACT_CHANCE). What they do depends on how defiant they are: see
+## DEFIANCE_TIERS. At ESCAPE_DEFIANCE they may make a run for it, and a
+## star with SHOWDOWN_DEFIANCE may call the season's showdown.
+const DEFIANCE_TO_ACT := 1
 const DEFIANCE_ACT_CHANCE := 0.2
 const MAX_ACT_CHANCE := 0.8
 const ESCAPE_DEFIANCE := 4
-## What a defiant contestant may do (see Episode._defiant_acts).
-const DEFIANT_ACTS: Array[String] = ["sabotage", "shield", "rally", "mic", "camera", "run"]
+const SHOWDOWN_DEFIANCE := 2
+## The ladder: a contestant acts from the highest tier their defiance has
+## reached ("from"), so a small grudge is a small nuisance and a big one is
+## real trouble. "text" is what that tier does, for the screen. The acts
+## (see Episode._defiant_acts):
+##   sulk      their own hits count SULK_PENALTY less for the room;
+##   rally     everyone heals 2;
+##   sabotage  a card from your hand is discarded;
+##   shield    another contestant's next hit is blocked;
+##   mic       1 less airtime in the room;
+##   camera    someone's camera is covered: no vitals for the room;
+##   run       land a hit on them in the room or they leave the show alive;
+##   incite    everyone else's defiance rises by 1;
+##   wreck     two cards from your hand are discarded.
+const DEFIANCE_TIERS: Array[Dictionary] = [
+	{"from": 1, "name": "SULLEN", "acts": ["sulk", "rally"], "text": "sulk (their hits count 25% less for the room) or rally the group (everyone heals 2)"},
+	{"from": 2, "name": "DEFIANT", "acts": ["sabotage", "shield", "mic", "camera"], "text": "sabotage one of your cards, shield another contestant from their next hit, steal the mic (1 less airtime) or cover a camera"},
+	{"from": 4, "name": "MUTINOUS", "acts": ["run", "incite", "wreck"], "text": "make a run for it, stir up the others (everyone else's defiance rises by 1) or wreck two of your cards"},
+]
+const SULK_PENALTY := 0.25
 ## A sponsor may borrow a popular contestant for a segment: on the way into
 ## a room (never the last), one contestant at most is taken off the floor
 ## and can't be targeted there, and the sponsor pays SEGMENT_PAY for the
@@ -143,7 +163,11 @@ const CUT_IN_CARDS: Array[String] = ["", "", "pit", "blade", "mimic"]
 const CUT_PRICE := 20
 const STITCH_PRICE := 40
 const REROLL_PRICE := 10
-const BRIBE_PRICE := 30
+## A bribe takes 1 off a contestant's defiance. Their first costs
+## BRIBE_PRICE, and each one after that costs them BRIBE_STEP more, for the
+## rest of the season: they learn what they are worth.
+const BRIBE_PRICE := 10
+const BRIBE_STEP := 10
 const MIN_DECK := 8
 
 ## What the defiance sponsors pay: Riot Gear Rentals adds this share of the
@@ -785,6 +809,16 @@ static func draw_rooms(rng: RandomNumberGenerator, room_ids: Array[String]) -> A
 		rooms.append(middle.pop_at(rng.randi_range(0, middle.size() - 1)))
 	rooms.append(LAST_ROOM)
 	return rooms
+
+
+## The tier of DEFIANCE_TIERS a contestant with `defiance` acts from, or {}
+## below the first.
+static func defiance_tier(defiance: int) -> Dictionary:
+	var reached := {}
+	for tier in DEFIANCE_TIERS:
+		if defiance >= int(tier["from"]):
+			reached = tier
+	return reached
 
 
 ## What `viewers` are worth to the shop, before any bonus (see BUDGET_RATE).

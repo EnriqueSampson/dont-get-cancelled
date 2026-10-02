@@ -20,6 +20,8 @@ var hp := 20
 var fame := 0
 ## Stars grow defiant; past Content.DEFIANCE_TO_ACT they work against you.
 ## A Loyal contestant's never rises.
+## How many times they have been bribed this season: each costs more.
+var bribes := 0
 var defiance := 0:
 	set(value):
 		defiance = mini(value, defiance) if has_trait("loyal") else value
@@ -102,7 +104,7 @@ func perk_name() -> String:
 
 ## What lasts between episodes, for the save file.
 func to_dict() -> Dictionary:
-	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance, "gear": gear, "look": look, "seasons": seasons}
+	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance, "bribes": bribes, "gear": gear, "look": look, "seasons": seasons}
 
 
 static func from_dict(data: Dictionary) -> Contestant:
@@ -117,6 +119,7 @@ static func from_dict(data: Dictionary) -> Contestant:
 	if not Content.GEAR.has(contestant.gear):
 		contestant.gear = ""
 	contestant.defiance = int(data["defiance"])
+	contestant.bribes = int(data.get("bribes", 0))
 	contestant.look = data.get("look", {})
 	contestant.seasons = int(data.get("seasons", 0))
 	return contestant

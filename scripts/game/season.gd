@@ -82,7 +82,12 @@ var spared: Array[String] = []
 ## a bribe costs less, whether each casting call's first candidate arrives
 ## already known, and whether a casting call can be sent back once.
 var write_out_pay := 0
-var bribe_discount := 0
+var bribe_discount := 0.0
+## How much defiance a bribe takes off, and how many bribes at each casting
+## call are free.
+var bribe_power := 1
+var free_bribes := 0
+var _bribes_this_call := 0
 var headhunters := false
 var can_recast := false
 var _recast_used := false
@@ -179,7 +184,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		plugs = int(profile.perk("plugs"))
 		newcomer_hp = int(profile.perk("newcomer_hp"))
 		write_out_pay = int(profile.perk("write_out_pay"))
-		bribe_discount = int(profile.perk("bribe_discount"))
+		bribe_discount = minf(0.9, profile.perk("bribe_discount"))
+		bribe_power = 1 + int(profile.perk("bribe_power"))
+		free_bribes = int(profile.perk("free_bribes"))
 		headhunters = profile.perk("headhunters") > 0.0
 		can_recast = profile.perk("recast") > 0.0
 		if profile.perk("alumni") > 0.0:
@@ -432,6 +439,7 @@ func _back_again(saved: Dictionary) -> Contestant:
 	contestant.hp = contestant.max_hp
 	contestant.fame = mini(Content.ALUMNI_FAME, contestant.seasons)
 	contestant.defiance = 0
+	contestant.bribes = 0
 	return contestant
 
 
@@ -479,17 +487,23 @@ func write_out(contestant: Contestant) -> bool:
 	return true
 
 
-## What a bribe costs this season.
-func bribe_price() -> int:
-	return maxi(0, Content.BRIBE_PRICE - bribe_discount)
+## What the next bribe costs `contestant`: more for each one they have had
+## this season. The first at each casting call may be free.
+func bribe_price(contestant: Contestant) -> int:
+	if _bribes_this_call < free_bribes:
+		return 0
+	return roundi((Content.BRIBE_PRICE + Content.BRIBE_STEP * contestant.bribes) * (1.0 - bribe_discount))
 
 
-## Pays a contestant to forget their grievances: their defiance goes to 0.
+## Pays a contestant to let some of it go: a point of defiance (two with
+## Golden Handcuffs). The next one will cost them more.
 func bribe(contestant: Contestant) -> bool:
-	if budget < bribe_price() or contestant.defiance <= 0 or not group.has(contestant):
+	if budget < bribe_price(contestant) or contestant.defiance <= 0 or not group.has(contestant):
 		return false
-	budget -= bribe_price()
-	contestant.defiance = 0
+	budget -= bribe_price(contestant)
+	_bribes_this_call += 1
+	contestant.bribes += 1
+	contestant.defiance = maxi(0, contestant.defiance - bribe_power)
 	return true
 
 
@@ -539,6 +553,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	if first_day and episode_index == 0:
 		setup.merge({"order": "", "encounters": Content.FIRST_DAY_ENCOUNTERS.duplicate(), "cut_in": {}, "favourite": false, "showdown": false, "first_hand": Content.ORIENTATION_HAND.duplicate(), "closeup_from": 1, "rigged_dodge": true}, true)
 	_recast_used = false
+	_bribes_this_call = 0
 	shop_pending = false
 	head_start = 0
 	tier = ""

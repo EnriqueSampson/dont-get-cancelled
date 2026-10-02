@@ -4,8 +4,14 @@ extends PanelContainer
 ## The sponsor monitor: the season's ad slots and the budget. A sponsor's
 ## name lights up when its effect fires.
 
+const SponsorArt := preload("res://scripts/ui/sponsor_art.gd")
+
 var _header: Label
 var _slots: Array[Label] = []
+## Each slot's logo, beside its name, and whose it is ("" for an open slot).
+var _logos: Array[Control] = []
+var _logo_ids: Array[String] = []
+var _dimmed := false
 ## What each sponsor does, under its name (only when built `detailed`).
 var _texts: Array[Label] = []
 var _ids: Array = []
@@ -28,11 +34,23 @@ func _init(detailed := false) -> void:
 	column.add_child(_header)
 	# As many as a season can ever hold: the Network adds slots.
 	for slot in range(Content.MAX_SPONSOR_SLOTS):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		column.add_child(row)
+		var logo := Control.new()
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		logo.custom_minimum_size = Vector2(34, 20)
+		logo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		logo.draw.connect(_draw_logo.bind(slot))
+		row.add_child(logo)
+		_logos.append(logo)
+		_logo_ids.append("")
 		var label := Label.new()
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
 		label.clip_text = true
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 13)
-		column.add_child(label)
+		row.add_child(label)
 		_slots.append(label)
 		if detailed:
 			var text := Label.new()
@@ -54,6 +72,11 @@ func _init(detailed := false) -> void:
 	_demand.add_theme_font_size_override("font_size", 11)
 	_demand.visible = false
 	column.add_child(_demand)
+
+func _draw_logo(slot: int) -> void:
+	if not _logo_ids[slot].is_empty():
+		SponsorArt.paint(_logos[slot], _logo_ids[slot], Rect2(Vector2.ZERO, _logos[slot].size), _dimmed)
+
 
 func show_season(season: Season) -> void:
 	_ids = season.sponsors
@@ -77,6 +100,10 @@ func show_season(season: Season) -> void:
 		var label := _slots[slot]
 		var signed := slot < season.sponsors.size()
 		label.visible = slot < season.sponsor_slots
+		_dimmed = walked
+		_logo_ids[slot] = str(season.sponsors[slot]) if signed else ""
+		_logos[slot].visible = label.visible and signed
+		_logos[slot].queue_redraw()
 		var data: Dictionary = Content.SPONSORS[season.sponsors[slot]] if signed else {}
 		label.text = str(data["name"]) if signed else "open slot"
 		label.tooltip_text = str(data["text"]) if signed else ""

@@ -161,6 +161,9 @@ func owns(node_id: String) -> bool:
 
 ## Whether the tree shows what a node is: once everything it requires is owned.
 func revealed(node_id: String) -> bool:
+	# A node bought before the tree was rearranged is still there to see.
+	if owns(node_id):
+		return true
 	for required: String in Network.NODES[node_id]["requires"]:
 		if not owns(required):
 			return false
