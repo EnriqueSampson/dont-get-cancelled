@@ -37,6 +37,9 @@ const SLIDE_SECONDS := 0.8
 const FLASH_SECONDS := 0.18
 const FLOAT_SECONDS := 1.2
 const FX_SECONDS := 0.4
+## How long the stage stays quiet before somebody says something: between
+## this many seconds and this many.
+const CHATTER_SECONDS := Vector2(7.0, 13.0)
 
 ## One contestant's figure: who they are, how they look, and the state the
 ## picture is showing (which trails the rules while a roll plays out).
@@ -92,12 +95,15 @@ var _stare := 0.0
 ## A hit's flourish on a figure: {style, slot, age}.
 var _effects: Array[Dictionary] = []
 ## The room as a 3D set, made the first time a room that has one comes up
-## (see StageSet.SETS). Where there is one, it is drawn in place of the
-## room and the figures; everything else is still drawn here, over it.
+## (see StageSet.SETS). Where there is one, its picture is drawn in place
+## of the drawn room; the figures and everything else are drawn over it.
 var _set: StageSet
-## The set's figures no longer match the group.
-var _set_stale := true
-var _set_frame := 0
+## What the contestants are saying: {slot, text, age, life}. See say().
+var _bubbles: Array[Dictionary] = []
+## Seconds until somebody says something to fill the silence.
+var _chatter_in := 4.0
+## What the next thing said to fill a silence is about (a Story.BARKS key).
+var _next_line := "idle"
 var _rng := RandomNumberGenerator.new()
 
 
@@ -147,7 +153,8 @@ func show_episode(episode: Episode) -> void:
 	_targets.clear()
 	for contestant in episode.contestants:
 		_actors.append(_cast(contestant))
-	_set_stale = true
+	_bubbles.clear()
+	_chatter_in = 2.5
 	_encounter = ""
 	_room = episode.rooms[episode.room]
 	_previous_room = _room
@@ -161,7 +168,6 @@ func recast(episode: Episode) -> void:
 	for slot in range(mini(_actors.size(), episode.contestants.size())):
 		if _actors[slot].contestant != episode.contestants[slot]:
 			_actors[slot] = _cast(episode.contestants[slot])
-			_set_stale = true
 			sync(slot)
 
 
@@ -184,6 +190,10 @@ func enter_room(episode: Episode) -> void:
 	_previous_room = _room
 	_room = episode.rooms[episode.room]
 	_slide = 0.0
+	_bubbles.clear()
+	# Somebody will have something to say about the new room.
+	_chatter_in = SLIDE_SECONDS + 0.4
+	_next_line = "enter"
 
 
 ## Catches one figure up with the rules.
@@ -244,43 +254,79 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			actor.knock = clampf(0.4 + amount * 0.08, 0.4, 1.4)
 			_effects.append({"style": style, "slot": slot, "age": 0.0})
 			_float(slot, "-%d" % amount, BroadcastTheme.DANGER)
-			_act(slot, "hit", StageSet.HIT_SECONDS)
+			_remark(slot, "brink" if actor.contestant.hp == 1 else "hit", 0.8 if actor.contestant.hp == 1 else 0.3)
 		"bleed":
 			actor.flash = FLASH_SECONDS
 			actor.knock = 0.4
 			_float(slot, "-%d" % amount, BroadcastTheme.DANGER)
-			_act(slot, "hit", StageSet.HIT_SECONDS)
 		"heal":
 			_effects.append({"style": "heal", "slot": slot, "age": 0.0})
 			_float(slot, "+%d" % amount, BroadcastTheme.SAFE)
+			_remark(slot, "heal", 0.3)
 		"dodge":
 			_float(slot, "MISS", BroadcastTheme.MUTED)
+			_remark(slot, "dodge", 0.5)
 		"blocked":
 			_float(slot, "BLOCKED", BroadcastTheme.CYAN)
 		"saved":
 			_float(slot, "SAVED!", BroadcastTheme.GOLD)
-			_act(slot, "cheer", 1.0)
+			_remark(slot, "gasp", 0.6)
 		"gasp":
 			_float(slot, "GASP!", BroadcastTheme.GOLD)
-			_act(slot, "cheer", 1.0)
+			_remark(slot, "gasp", 0.6)
 		"faint":
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
 		"status":
 			_float(slot, text, BroadcastTheme.CYAN)
 		"death":
 			actor.knock = 1.4
+			# Somebody else saw that.
+			var witnesses: Array[int] = []
+			for other in range(_actors.size()):
+				if other != slot and _can_speak(other):
+					witnesses.append(other)
+			if not witnesses.is_empty():
+				_remark(witnesses[_rng.randi_range(0, witnesses.size() - 1)], "witness", 0.7)
 		"shield":
 			_float(slot, "SHIELDED", BroadcastTheme.CYAN)
 		"segment":
 			_float(slot, "AD BREAK", BroadcastTheme.GOLD)
 		"run":
 			_float(slot, "RUNNING!", BroadcastTheme.MAGENTA)
+			_remark(slot, "defiant", 0.7)
 		"escaped":
 			_float(slot, "ESCAPED", BroadcastTheme.MAGENTA)
 		"plug":
 			_float(slot, "SPARED", BroadcastTheme.CYAN)
 		"sabotage", "rally", "camera":
 			_float(slot, "DEFIANCE!", BroadcastTheme.MAGENTA)
+			_remark(slot, "defiant", 0.7)
+
+
+## Puts a speech bubble by a contestant's mouth for a few seconds. One
+## bubble a contestant, and no more than two on the stage at once.
+func say(slot: int, text: String) -> void:
+	if text.is_empty() or not _can_speak(slot):
+		return
+	_bubbles = _bubbles.filter(func(bubble: Dictionary) -> bool: return int(bubble["slot"]) != slot)
+	if _bubbles.size() >= 2:
+		_bubbles.pop_front()
+	_bubbles.append({"slot": slot, "text": text, "age": 0.0, "life": 1.5 + text.length() * 0.05})
+
+
+## Whether the figure in `slot` is there, upright and in a state to talk.
+func _can_speak(slot: int) -> bool:
+	if slot < 0 or slot >= _actors.size():
+		return false
+	var actor := _actors[slot]
+	return actor.dead_for < 0.0 and not actor.fainted and not actor.escaped and not actor.away and actor.contestant.is_alive()
+
+
+## Has a contestant say something about what just happened to them
+## (Story.bark), `chance` of the time.
+func _remark(slot: int, situation: String, chance: float) -> void:
+	if _episode != null and _stare <= 0.0 and _can_speak(slot) and _rng.randf() < chance:
+		say(slot, Story.bark(situation, _actors[slot].contestant, _rng))
 
 
 ## Everyone alive stops and looks straight into the camera for a few seconds.
@@ -329,6 +375,20 @@ func _process(delta: float) -> void:
 		_shout_age += delta
 		if _shout_age > 2.2:
 			_shout_age = -1.0
+	for bubble in _bubbles:
+		bubble["age"] = float(bubble["age"]) + delta
+	_bubbles = _bubbles.filter(func(bubble: Dictionary) -> bool: return float(bubble["age"]) < float(bubble["life"]) and _can_speak(int(bubble["slot"])))
+	# When nothing has been said for a while, somebody fills the silence.
+	_chatter_in -= delta
+	if _chatter_in <= 0.0 and _slide >= 1.0:
+		var talkers: Array[int] = []
+		for slot in range(_actors.size()):
+			if _can_speak(slot) and not _actors[slot].braced:
+				talkers.append(slot)
+		if not talkers.is_empty() and _encounter.is_empty():
+			_remark(talkers[_rng.randi_range(0, talkers.size() - 1)], _next_line, 1.0)
+		_next_line = "idle"
+		_chatter_in = _rng.randf_range(CHATTER_SECONDS.x, CHATTER_SECONDS.y)
 	_floaters = _floaters.filter(func(item: Dictionary) -> bool: return float(item["age"]) < FLOAT_SECONDS)
 	_effects = _effects.filter(func(item: Dictionary) -> bool: return float(item["age"]) < FX_SECONDS)
 	_update_set()
@@ -337,77 +397,37 @@ func _process(delta: float) -> void:
 
 # --- The 3D set -------------------------------------------------------------------
 
-## Whether the figures are the set's models just now, not drawn ones. They
-## are drawn while the group walks between rooms and in corridors.
-func _figures_on_set() -> bool:
-	return _set != null and GameSettings.stage_3d and _encounter.is_empty() and _slide >= 1.0 and StageSet.has_set(_room)
-
-
-## Keeps the set, where the room has one, showing what the rules say.
+## Keeps the set, where the room has one, showing that room at this size.
 func _update_set() -> void:
 	var leaving := _slide < 1.0 and StageSet.has_set(_previous_room)
-	if not GameSettings.stage_3d or not _encounter.is_empty() or size.x < 20.0 or not (StageSet.has_set(_room) or leaving):
-		if _set != null:
-			_set.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if not GameSettings.stage_3d or size.x < 20.0 or not (StageSet.has_set(_room) or leaving):
 		return
 	if _set == null:
 		_set = StageSet.new()
 		add_child(_set)
-		_set_stale = true
-	# A feed doesn't need every frame: the set is drawn on every other one.
-	_set_frame += 1
-	_set.render_target_update_mode = SubViewport.UPDATE_ONCE if _set_frame % 2 == 0 else SubViewport.UPDATE_DISABLED
 	var shown := _room if StageSet.has_set(_room) else _previous_room
 	var colours: Array = PALETTES.get(shown, PALETTES["green"])
 	_set.show_room(shown, colours[0], colours[1])
-	if _set_stale:
-		_set_stale = false
-		var looks: Array[Dictionary] = []
-		for actor in _actors:
-			looks.append(actor.look)
-		_set.cast(looks)
-	var slot_xs := PackedFloat32Array()
-	for slot in range(_actors.size()):
-		slot_xs.append(_slot_x(slot))
-	_set.frame(size, slot_xs, _ground(), _tall())
-	var on_set := _figures_on_set()
-	for slot in range(_actors.size()):
-		var actor := _actors[slot]
-		_set.show_figure(slot, on_set and not actor.escaped)
-		var alive := actor.dead_for < 0.0
-		var brink := alive and actor.hp == 1
-		var low := alive and float(actor.hp) / actor.max_hp <= 0.3
-		var state := "idle"
-		if not alive or actor.fainted:
-			state = "death"
-		elif _stare > 0.0:
-			state = "still"
-		elif actor.running:
-			state = "run"
-		elif actor.braced:
-			state = "brace"
-		elif brink:
-			state = "brink"
-		elif low:
-			state = "low"
-		var grey := 0.0 if alive else 0.65
-		if alive and actor.away:
-			grey = 0.45
-		var tint := Color.WHITE
-		var amount := 0.0
-		if actor.chilled:
-			tint = Color("bfe9ff")
-			amount = 0.3
-		elif actor.wet:
-			tint = Color("4fa8e8")
-			amount = 0.22
-		_set.pose(slot, state, _face(actor), grey, tint, amount, actor.flash / FLASH_SECONDS)
+	_set.frame(size, _ground(), _tall())
 
 
-## A one-off on a figure's model, if the models are what is showing.
-func _act(slot: int, animation: String, seconds: float) -> void:
-	if _figures_on_set():
-		_set.act(slot, animation, seconds)
+## What a figure's face is doing beyond its expression (WardrobeArt's
+## `anim`): blinking, glancing about or at whoever is in trouble, talking,
+## and how the brows sit.
+func _anim(slot: int) -> Dictionary:
+	var actor := _actors[slot]
+	var glance := [0.0, 0.0, -1.3, 0.0, 0.0, 1.3, 0.0][int(_time * 0.5 + actor.phase * 3.0) % 7] as float
+	for other in range(_actors.size()):
+		if other != slot and (_actors[other].braced or _actors[other].knock > 0.2):
+			glance = 1.4 * signf(other - slot)
+	var anim := {"blink": fmod(_time + actor.phase * 1.7, 2.8 + fmod(actor.phase, 1.0) * 2.0) < 0.13, "glance": glance}
+	if _bubbles.any(func(bubble: Dictionary) -> bool: return int(bubble["slot"]) == slot):
+		anim["talk"] = 0.5 + 0.5 * sin(_time * 16.0)
+	if actor.defiance >= Content.DEFIANCE_TO_ACT:
+		anim["brows"] = "angry"
+	elif actor.hp > 1 and float(actor.hp) / actor.max_hp <= 0.3:
+		anim["brows"] = "worried"
+	return anim
 
 
 ## The expression a figure wears (see draw_head).
@@ -471,6 +491,8 @@ func _draw() -> void:
 		_draw_effect(effect)
 	for floater in _floaters:
 		_draw_floater(floater)
+	for bubble in _bubbles:
+		_draw_bubble(bubble)
 	_draw_unrest()
 	if _shout_age >= 0.0:
 		var fade := clampf((2.2 - _shout_age) / 0.5, 0.0, 1.0)
@@ -709,41 +731,34 @@ func _draw_actor(slot: int) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(at.x - 6.0, 0.0), Vector2(at.x + 6.0, 0.0), Vector2(at.x + 34.0 * scale_by, ground), Vector2(at.x - 34.0 * scale_by, ground)]), Color(1.0, 0.95, 0.7, 0.16))
 	# On their knees at 1 HP.
 	var legs := 16.0 if brink else 30.0
-	var on_set := _figures_on_set()
-	if on_set:
-		# The set's model is the figure; only what goes over it is drawn here.
-		if actor.shielded and alive:
-			draw_set_transform(Vector2.ZERO)
-			draw_arc(Vector2(at.x, ground - (legs + 30.0) * scale_by), 44.0 * scale_by, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
-	else:
-		# Shadow, then the figure in its own space: feet at the origin, y up is negative.
-		draw_set_transform(at, 0.0, Vector2(scale_by, scale_by * 0.3))
-		draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
-		var turn := 0.0
-		var lift := 0.0
-		if lying:
-			# Falls over the moment they die or faint.
-			turn = PI * 0.5 * minf(1.0, (actor.dead_for if not alive else 1.0) * 5.0)
-			lift = -8.0 * scale_by
-		elif actor.running:
-			turn = 0.3
-		elif low:
-			turn = 0.16
-		if walking:
-			lift -= absf(sin(_time * 11.0 + actor.phase)) * 5.0 * scale_by
-		elif alive and not lying and _stare <= 0.0:
-			lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
-		draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
-		# The dead are greyed out, and so, less, is anyone away on a segment.
-		var grey := 0.0 if alive else 0.65
-		if alive and actor.away:
-			grey = 0.45
-		var shade := func(base: Color) -> Color: return _tint(actor, base, grey)
-		var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
-		WardrobeArt.paint_figure(self, actor.look, _face(actor), str(slot + 1), BroadcastTheme.HEADLINE_FONT, legs, stride, actor.braced or actor.knock > 0.2, shade)
-		var waist := -legs
-		if actor.shielded and alive:
-			draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
+	# Shadow, then the figure in its own space: feet at the origin, y up is negative.
+	draw_set_transform(at, 0.0, Vector2(scale_by, scale_by * 0.3))
+	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
+	var turn := 0.0
+	var lift := 0.0
+	if lying:
+		# Falls over the moment they die or faint.
+		turn = PI * 0.5 * minf(1.0, (actor.dead_for if not alive else 1.0) * 5.0)
+		lift = -8.0 * scale_by
+	elif actor.running:
+		turn = 0.3
+	elif low:
+		turn = 0.16
+	if walking:
+		lift -= absf(sin(_time * 11.0 + actor.phase)) * 5.0 * scale_by
+	elif alive and not lying and _stare <= 0.0:
+		lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
+	draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
+	# The dead are greyed out, and so, less, is anyone away on a segment.
+	var grey := 0.0 if alive else 0.65
+	if alive and actor.away:
+		grey = 0.45
+	var shade := func(base: Color) -> Color: return _tint(actor, base, grey)
+	var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
+	WardrobeArt.paint_figure(self, actor.look, _face(actor), str(slot + 1), BroadcastTheme.HEADLINE_FONT, legs, stride, actor.braced or actor.knock > 0.2, shade, _anim(slot))
+	var waist := -legs
+	if actor.shielded and alive:
+		draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
 	# Everything from here is drawn upright, in stage space.
 	draw_set_transform(Vector2.ZERO)
 	var top := ground - (legs + 70.0) * scale_by
@@ -790,6 +805,33 @@ func _draw_actor(slot: int) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), BroadcastTheme.SAFE.lerp(BroadcastTheme.DANGER, 1.0 - ratio))
 	var caption := "%d/%d" % [actor.hp, actor.max_hp] if alive else "DEAD"
 	draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x - 40.0, ground + 23.0), caption, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11, BroadcastTheme.TEXT if alive else BroadcastTheme.DANGER)
+
+
+## A speech bubble beside a figure's head, with its tail at their mouth.
+func _draw_bubble(bubble: Dictionary) -> void:
+	var slot := int(bubble["slot"])
+	var actor := _actors[slot]
+	var scale_by := _tall() / 100.0
+	var legs := 16.0 if actor.hp == 1 else 30.0
+	var head := Vector2(_slot_x(slot), _ground() - (legs + 53.0) * scale_by)
+	var font := BroadcastTheme.HEADLINE_FONT
+	var font_size := clampi(roundi(size.y * 0.05), 8, 13)
+	var words := font.get_multiline_string_size(str(bubble["text"]), HORIZONTAL_ALIGNMENT_LEFT, minf(170.0, size.x * 0.24), font_size)
+	var box := Rect2(Vector2.ZERO, words + Vector2(12.0, 7.0))
+	# To the right of the head and above it, or to the left if there's no room.
+	var left := head.x + 15.0 * scale_by + box.size.x > size.x - 4.0
+	box.position = Vector2(head.x - 15.0 * scale_by - box.size.x if left else head.x + 15.0 * scale_by, maxf(20.0, head.y - 14.0 * scale_by - box.size.y))
+	var age := float(bubble["age"])
+	var fade := clampf(minf(age / 0.12, (float(bubble["life"]) - age) / 0.3), 0.0, 1.0)
+	var paper := Color(BroadcastTheme.TEXT, fade)
+	var mouth := head + Vector2((-9.0 if left else 9.0) * scale_by, 5.0 * scale_by)
+	var corner := Vector2(box.end.x - 6.0 if left else box.position.x + 6.0, box.end.y - 1.0)
+	draw_colored_polygon(PackedVector2Array([corner + Vector2(-5.0, 0.0), corner + Vector2(5.0, 0.0), mouth]), paper)
+	var style := StyleBoxFlat.new()
+	style.bg_color = paper
+	style.set_corner_radius_all(5)
+	draw_style_box(style, box)
+	draw_multiline_string(font, box.position + Vector2(6.0, 3.0 + font.get_ascent(font_size)), str(bubble["text"]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 12.0, font_size, -1, Color(BroadcastTheme.STUDIO, fade))
 
 
 ## A figure's colour as the picture shows it: greyed when dead, washed blue

@@ -75,6 +75,18 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 - **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
 - `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
+## Flat contestants in rooms with depth (October 1, 2026)
+
+The developer, on seeing the wardrobe drawn: "I like this art style more, I think I prefer it over the 3D contestants." So the contestants are 2D for good, with more life in their faces, and the rooms behind them can be 3D.
+
+- **The contestants are drawn, everywhere.** The 3D Green Room is now a backdrop only: the furniture has depth, and the flat figures stand in front of it, like cut-outs on a set. The contestant model is no longer on the stage (it is still built and still in the screenshot test, in case the hall wants it).
+- **Faces move.** Everyone blinks, on their own beat. Eyes glance about, and turn to whoever the reel is spinning on. Someone with enough defiance to act has angry brows; someone badly hurt has worried ones. A mouth opens and closes while its owner is talking.
+- **They talk.** A speech bubble comes up by a contestant's mouth for a couple of seconds: walking into a room, taking a hit ("Not the face!"), being left at 1 HP ("Tell my cat I love her."), surviving a gasp, watching someone die, dodging, acting against the show, or just to fill a silence every 7 to 13 seconds. A type has its own small talk (office temps: "Per my last email..."), so do the rare arrivals (the ghost: "Boo.") and some perks (a Loyal contestant, hit: "Thank you, Network."). Never more than two bubbles at once, and none while the stage is hijacked. About 120 lines, in `Story.BARKS` and its neighbours.
+- **The 3D room costs nothing now.** Nothing in it moves, so it is rendered when the room or its size changes and then left alone.
+- The menu's switch is now ROOMS: 3D / DRAWN.
+
+Only the Green Room has a 3D set. The other fourteen are drawn, and are the next thing to build if the developer likes the mix.
+
 ## Who turns up (October 1, 2026)
 
 The developer, after seeing the contestant as a model: the contestants need work. Make them vary wildly (hats, glasses, trousers, shirts, jackets, with easter eggs), let a skill tree unlock types of contestant who dress a certain way, let someone who makes it out come back in a later season, and let contestants be equipped with things that boost them, behind some progression. First versions of all four are in.
@@ -395,7 +407,7 @@ Still to do: everything that needs ears, and most of the art. The sounds are sti
 **The studio, second slice (October 1, 2026):** the developer went looking for free assets. The rule that came out of it: free outside assets are welcome, and we build our own where none fits or the look is wrong. `docs/ASSETS.md` has the list (models, sound, music), what is in so far, and the order to bring the rest in.
 
 - **The contestant is a model** (`tools/blender/contestant.py`, `scripts/models/contestant_figure.gd`): the drawn figure in 3D, with its suit, bib, haircuts and faces, and ten animations (idle, walk, run, brace, hit, low, brink, death, cheer, still). One 210 KB file serves every contestant. A free mannequin was tried first and turned down.
-- **The Green Room is a 3D set,** on the programme monitor and the flat screen: the feel test this phase's open question asked for. The furniture is Kenney's Furniture Kit (CC0), recoloured. Only that room has a set; the others are drawn, and so are the figures while they walk between rooms. Health, marks and floating numbers are drawn over the picture as before. STAGE: 3D / DRAWN in the menu switches it off.
+- **The Green Room is a 3D set,** on the programme monitor and the flat screen: the feel test this phase's open question asked for. The furniture is Kenney's Furniture Kit (CC0), recoloured. Only that room has a set; the others are drawn, and so are the figures while they walk between rooms. Health, marks and floating numbers are drawn over the picture as before. STAGE: 3D / DRAWN in the menu switches it off. (Since changed: the figures are drawn, and the set is the room behind them. See "Flat contestants in rooms with depth".)
 - **Frame rate:** with vsync off, both screens stayed above 110 frames a second with the set showing. The set is redrawn every other frame at a low resolution.
 - **Next:** the developer plays it. If a 3D feed is worth it, the other fourteen rooms get sets one at a time, then sound.
 

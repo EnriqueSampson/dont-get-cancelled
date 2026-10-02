@@ -1,16 +1,16 @@
 extends SubViewport
 
-## The stage as a small 3D room: a floor, a back wall, furniture, and a
-## model for each contestant, seen from one fixed camera. StageView draws
-## this picture where it would have drawn the room and the figures, and
-## keeps drawing everything else (health, marks, numbers) over it.
+## A room as a small 3D set: a floor, a back wall and furniture, seen from
+## one fixed camera. StageView draws this picture where it would have drawn
+## the room, and draws the contestants over it as it always has: flat
+## figures standing in a room with depth.
 ##
-## The camera is placed so the figures stand exactly where StageView would
-## have drawn them, at the height it would have drawn them (see frame()).
+## The camera is placed so the floor meets the figures' feet and a person
+## in the room would be as tall as the figures are drawn (see frame()).
+## Nothing in the room moves, so it is rendered again only when the room or
+## its size changes.
 ##
 ## Loaded with `const StageSet := preload(...)`: it has no class_name.
-
-const ContestantFigure := preload("res://scripts/models/contestant_figure.gd")
 
 const FURNITURE := "res://assets/third_party/kenney_furniture_kit/%s.glb"
 ## Kenney's furniture is about half life size.
@@ -51,7 +51,7 @@ const FURNITURE_COLOURS := {
 }
 ## The notice on each set's back wall.
 const NOTICES := {"green": "REMEMBER: YOU SIGNED THE WAIVER"}
-## How tall the drawn figure's 100 units are as a model, in metres.
+## How tall the drawn figure's 100 units are in the room, in metres.
 const FIGURE_HEIGHT := 1.8
 const FIELD_OF_VIEW := 26.0
 const TILT_DEGREES := 6.0
@@ -60,21 +60,17 @@ const WALL_DISTANCE := 3.3
 const MAX_DETAIL := 2.5
 ## The picture is at least this many pixels high, however small the control.
 const DETAIL_HEIGHT := 260.0
-const HIT_SECONDS := 0.45
-const FALLEN_TURN := 0.75
+## How many frames to render after something changes: the first can come
+## before the furniture has loaded.
+const SETTLE_FRAMES := 3
 
 var room_id := ""
 var _camera: Camera3D
 var _props: Node3D
 var _wall_material := StandardMaterial3D.new()
 var _floor_material := StandardMaterial3D.new()
-var _figures: Array[Node3D] = []
-## The animation each figure is in, and how long a one-off (a hit, a cheer)
-## still has to run before the figure goes back to it.
-var _states: Array[String] = []
-var _busy: Array[float] = []
-## How far round each figure should be turned (radians).
-var _turns: Array[float] = []
+## Frames still to render before the picture is left alone.
+var _unsettled := SETTLE_FRAMES
 ## How wide the room is at the contestants, in metres.
 var _width := 12.0
 var _framed := Vector2.ZERO
@@ -89,7 +85,6 @@ static func has_set(id: String) -> bool:
 func _init() -> void:
 	own_world_3d = true
 	msaa_3d = Viewport.MSAA_2X
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var surroundings := WorldEnvironment.new()
 	surroundings.environment = Environment.new()
 	surroundings.environment.background_mode = Environment.BG_COLOR
@@ -133,15 +128,16 @@ func _init() -> void:
 ## uses.
 func show_room(id: String, wall: Color, floor_colour: Color) -> void:
 	# The drawn rooms are flat colour; lit, the same colours come out darker.
-	_wall_material.albedo_color = wall.lightened(0.12)
-	_floor_material.albedo_color = floor_colour.lightened(0.2)
 	if id == room_id:
 		return
+	_wall_material.albedo_color = wall.lightened(0.12)
+	_floor_material.albedo_color = floor_colour.lightened(0.2)
 	room_id = id
 	_dress()
 
 
 func _dress() -> void:
+	_unsettled = SETTLE_FRAMES
 	for child in _props.get_children():
 		_props.remove_child(child)
 		child.queue_free()
@@ -187,30 +183,10 @@ func _recolour(prop: Node3D) -> void:
 			mesh_instance.set_surface_override_material(surface, _furniture_materials[role])
 
 
-## Puts a figure on the set for each look (StageView.look_of), numbered from 1.
-func cast(looks: Array[Dictionary]) -> void:
-	for figure in _figures:
-		remove_child(figure)
-		figure.queue_free()
-	_figures.clear()
-	_states.clear()
-	_busy.clear()
-	_turns.clear()
-	for slot in range(looks.size()):
-		var figure: Node3D = ContestantFigure.new()
-		add_child(figure)
-		figure.call("dress", looks[slot], slot + 1)
-		_figures.append(figure)
-		_states.append("idle")
-		_busy.append(0.0)
-		_turns.append(0.0)
-	_framed = Vector2.ZERO
-
-
-## Sets the camera for a picture `extent` pixels across, so a figure for
-## each of `slot_xs` stands with its feet at (that x, `ground`) and is `tall`
-## pixels high: where and how big StageView draws its own.
-func frame(extent: Vector2, slot_xs: PackedFloat32Array, ground: float, tall: float) -> void:
+## Sets the camera for a picture `extent` pixels across in which the
+## figures stand with their feet `ground` pixels down and are `tall` pixels
+## high: the floor meets their feet, and the furniture is to their scale.
+func frame(extent: Vector2, ground: float, tall: float) -> void:
 	if extent == _framed or extent.x < 20.0 or extent.y < 20.0:
 		return
 	_framed = extent
@@ -218,59 +194,13 @@ func frame(extent: Vector2, slot_xs: PackedFloat32Array, ground: float, tall: fl
 	var half := tan(deg_to_rad(FIELD_OF_VIEW * 0.5))
 	var tilt := deg_to_rad(TILT_DEGREES)
 	var distance := FIGURE_HEIGHT * extent.y / (2.0 * half * tall)
-	var height := distance * tan(tilt + atan((ground / extent.y - 0.5) * 2.0 * half))
-	_camera.position = Vector3(0.0, height, distance)
+	_camera.position = Vector3(0.0, distance * tan(tilt + atan((ground / extent.y - 0.5) * 2.0 * half)), distance)
 	_camera.rotation = Vector3(-tilt, 0.0, 0.0)
-	var aspect := extent.x / extent.y
-	var basis := Basis(Vector3.RIGHT, -tilt)
-	for slot in range(mini(slot_xs.size(), _figures.size())):
-		var across := (slot_xs[slot] / extent.x - 0.5) * 2.0
-		var down := (ground / extent.y - 0.5) * 2.0
-		var ray := basis * Vector3(across * half * aspect, -down * half, -1.0)
-		_figures[slot].position = _camera.position + ray * (-height / ray.y)
-	var wide := 2.0 * distance * half * aspect
-	if not is_equal_approx(wide, _width):
-		_width = wide
-		_dress()
+	_width = 2.0 * distance * half * extent.x / extent.y
+	_dress()
 
 
-## Shows one figure as StageView would have drawn it. `state` is the
-## animation it should be in, `face` its expression; the rest is
-## ContestantFigure.wash().
-func pose(slot: int, state: String, expression: String, grey: float, tint: Color, amount: float, flash: float) -> void:
-	if slot >= _figures.size():
-		return
-	var figure := _figures[slot]
-	figure.call("face", expression)
-	figure.call("wash", grey, tint, amount, flash)
-	if state == "death":
-		_busy[slot] = 0.0
-	# The fallen lie angled away from the camera, clear of whoever is next
-	# to them.
-	_turns[slot] = FALLEN_TURN if state == "death" else 0.0
-	if _busy[slot] <= 0.0 and state != _states[slot]:
-		_states[slot] = state
-		figure.call("play", state)
-
-
-## Plays a one-off on a figure (a "hit", a "cheer"), after which it goes
-## back to whatever pose() last asked for.
-func act(slot: int, animation: String, seconds: float) -> void:
-	if slot >= _figures.size() or _states[slot] == "death":
-		return
-	_busy[slot] = seconds
-	_states[slot] = ""
-	_figures[slot].call("play", animation)
-
-
-## Whether the figure in `slot` is on the set at all, and whether any are:
-## StageView takes them off while it slides the room away.
-func show_figure(slot: int, shown: bool) -> void:
-	if slot < _figures.size():
-		_figures[slot].visible = shown
-
-
-func _process(delta: float) -> void:
-	for slot in range(_busy.size()):
-		_busy[slot] = maxf(0.0, _busy[slot] - delta)
-		_figures[slot].rotation.y = lerp_angle(_figures[slot].rotation.y, _turns[slot], minf(1.0, delta * 8.0))
+## Renders the room for a few frames after it changes, and then not at all.
+func _process(_delta: float) -> void:
+	render_target_update_mode = SubViewport.UPDATE_ONCE if _unsettled > 0 else SubViewport.UPDATE_DISABLED
+	_unsettled = maxi(0, _unsettled - 1)

@@ -13,7 +13,8 @@ static var path := "user://settings.json"
 static var volume := 1.0
 static var fullscreen := false
 static var last_slot := 0
-## Whether a room that has a 3D set shows it, or the drawn room.
+## Whether a room that has a 3D set shows it behind the contestants, or
+## the drawn room.
 static var stage_3d := true
 
 
@@ -74,7 +75,7 @@ static func toggle_stage() -> void:
 
 
 static func stage_label() -> String:
-	return "STAGE: %s" % ("3D" if stage_3d else "DRAWN")
+	return "ROOMS: %s" % ("3D" if stage_3d else "DRAWN")
 
 
 static func volume_label() -> String:

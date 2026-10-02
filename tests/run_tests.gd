@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1907,6 +1907,35 @@ func _test_props() -> void:
 	# Leaving the show, the prop goes back in the cupboard.
 	season.write_out(padded)
 	_check(str(season.got_out[0]["gear"]).is_empty() and int(season.got_out[0]["max_hp"]) == top, "and stays behind when its carrier leaves")
+	_finished = true
+
+
+func _test_barks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var someone := Contestant.new()
+	someone.look = {"type": "anyone", "egg": ""}
+	for situation: String in Story.BARKS:
+		_check(not Story.bark(situation, someone, rng).is_empty(), "a contestant has something to say about \"%s\"" % situation)
+	_check(Story.bark("nothing", someone, rng).is_empty(), "and nothing to say about what isn't a situation")
+	var temp := Contestant.new()
+	temp.look = {"type": "office", "egg": ""}
+	var ghost := Contestant.new()
+	ghost.look = {"type": "anyone", "egg": "ghost"}
+	var pleader := Contestant.new()
+	pleader.perk = "pleader"
+	var heard := {"type": false, "egg": false, "perk": false}
+	for attempt in range(60):
+		heard["type"] = heard["type"] or Story.TYPE_BARKS["office"].has(Story.bark("idle", temp, rng))
+		heard["egg"] = heard["egg"] or Story.bark("idle", ghost, rng) == Story.EGG_BARKS["ghost"]
+		heard["perk"] = heard["perk"] or Story.PERK_BARKS["pleader"]["brink"].has(Story.bark("brink", pleader, rng))
+	_check(heard["type"] and heard["egg"] and heard["perk"], "a type, a rare arrival and a perk each have lines of their own")
+	for type_id: String in Story.TYPE_BARKS:
+		_check(Content.TYPES.has(type_id), "the lines for \"%s\" belong to a type that exists" % type_id)
+	for egg: String in CastGenerator.Wardrobe.EGGS:
+		_check(Story.EGG_BARKS.has(egg), "the rare arrival \"%s\" has a line" % egg)
+	for perk_id: String in Story.PERK_BARKS:
+		_check(Content.PERKS.has(perk_id), "the lines for \"%s\" belong to a perk that exists" % perk_id)
 	_finished = true
 
 

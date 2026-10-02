@@ -90,6 +90,71 @@ static func watch(transmission: Dictionary, profile: Profile) -> void:
 	profile.save()
 
 
+## What contestants say out loud on the stage, by what has just happened
+## to them: walking into a room ("enter"), nothing in particular ("idle"),
+## taking a hit ("hit"), being left at 1 HP ("brink"), surviving a hit that
+## could have killed them ("gasp"), watching someone die ("witness"), being
+## healed ("heal"), a hit missing ("dodge"), acting against the show
+## ("defiant"). Short: they go in a speech bubble.
+const BARKS := {
+	"enter": ["Is that thing switched on?", "Nobody mentioned this room.", "Where's the exit, out of interest?", "Hello, Mum.", "I was told there'd be snacks.", "Ooh. Cameras.", "Smells like a lawsuit.", "Do we get a break?"],
+	"idle": ["My agent said this was a quiz.", "Do we get paid in vouchers?", "Is it always this quiet before?", "I should have read the waiver.", "I think I left the oven on.", "Does my hair look all right?", "I'm sure it's fine.", "Who's winning?", "Can I phone a friend?", "Is there a toilet?"],
+	"hit": ["Ow.", "OW.", "That's going in my review.", "I felt that.", "Not the face!", "Was that necessary?", "I'm fine. I'm fine.", "Who signed off on that?", "Mind the bib!"],
+	"brink": ["I'd like to go home now.", "Tell my cat I love her.", "Is there a medic? Any medic?", "I can see the lights.", "Still here. Just.", "Help. Politely.", "One more and I'm writing in."],
+	"gasp": ["Still here!", "Did you SEE that?", "I felt the wind off it.", "Put that in the highlights.", "Never in doubt.", "Ha! Missed. Mostly."],
+	"witness": ["Oh no.", "Was that... allowed?", "They owed me a fiver.", "Somebody call somebody.", "I'm next, aren't I.", "We were just talking.", "Right. Okay. Right."],
+	"heal": ["Oh, that's better.", "Is that free?", "Thanks. I think.", "What's in this?"],
+	"dodge": ["Missed!", "Too slow.", "Whoa!", "Not today."],
+	"defiant": ["I'm calling my agent.", "We want a union rep.", "I didn't sign up for this.", "Turn the cameras off.", "No. No more.", "Read clause nine. I have."],
+}
+## What each type of contestant (Content.TYPES) says to fill a silence.
+const TYPE_BARKS := {
+	"office": ["Per my last email...", "Can we take this offline?", "I have a four o'clock.", "Is this billable?"],
+	"gym": ["Feel the burn.", "This counts as cardio.", "Hydrate, people.", "Form is everything."],
+	"bingo": ["In my day this was a quiz.", "Speak up, dear.", "Is there tea?", "I've had worse at the dentist."],
+	"showbiz": ["Is this my light?", "From the top?", "My good side, please.", "I'm available for panto."],
+	"trades": ["That's not load-bearing.", "Who wired this?", "That'll want a permit.", "I'd have used bigger bolts."],
+	"students": ["Is this on the exam?", "I've got a nine o'clock.", "Free pizza after, right?", "This is going in my dissertation."],
+}
+## What the rare arrivals (Wardrobe.EGGS) say to fill a silence.
+const EGG_BARKS := {
+	"cone": "It's a hat.", "crown": "One is not amused.", "tinfoil": "They're listening.", "propeller": "Where's my grown-up?",
+	"bag": "You can't see me.", "crew": "I'm not meant to be in shot.", "mascot": "Stay fresh! Stay Splat!", "cinema": "When does the film start?",
+	"ghost": "Boo.", "desk": "I used to push that button.", "tux": "Where is the gala?", "pirate": "Arr. Contractually.",
+}
+## What someone with a perk says instead, some of the time: {perk:
+## {situation: [lines]}}.
+const PERK_BARKS := {
+	"pleader": {"brink": ["Please. Please. Please.", "I'll do anything. Adverts, even."]},
+	"ham": {"gasp": ["And the crowd goes WILD.", "Thank you! I'm here all week!"], "hit": ["Did the camera get that?"]},
+	"hothead": {"hit": ["RIGHT. That's IT.", "Who did that? WHO?"], "idle": ["What are you looking at?"]},
+	"loyal": {"hit": ["Thank you, Network.", "Great note. Great note."], "idle": ["I love this show."]},
+	"veteran": {"enter": ["Different floor plan last time.", "They've repainted."]},
+	"stubborn": {"brink": ["Is that all you've got?", "I've had worse."]},
+	"lucky": {"dodge": ["Every time.", "I don't know how I do it."]},
+	"fainter": {"brink": ["I feel a bit..."]},
+	"jumpy": {"idle": ["What was that?", "Did you hear that?"]},
+	"dramatic": {"hit": ["I am SLAIN.", "Avenge me!"]},
+}
+
+
+## What a contestant says about `situation` (a key of BARKS): now and then
+## a line of their perk's, their type's or, for a rare arrival, their own.
+static func bark(situation: String, contestant: Contestant, rng: RandomNumberGenerator) -> String:
+	var mine: Array = PERK_BARKS.get(contestant.perk, {}).get(situation, [])
+	if not mine.is_empty() and rng.randf() < 0.45:
+		return str(mine[rng.randi_range(0, mine.size() - 1)])
+	if situation == "idle" or situation == "enter":
+		var egg := str(contestant.look.get("egg", ""))
+		if EGG_BARKS.has(egg) and rng.randf() < 0.6:
+			return str(EGG_BARKS[egg])
+		var typed: Array = TYPE_BARKS.get(str(contestant.look.get("type", "")), [])
+		if situation == "idle" and not typed.is_empty() and rng.randf() < 0.5:
+			return str(typed[rng.randi_range(0, typed.size() - 1)])
+	var lines: Array = BARKS.get(situation, [])
+	return str(lines[rng.randi_range(0, lines.size() - 1)]) if not lines.is_empty() else ""
+
+
 ## What's written on the shop's receipts, by how much they trust you.
 const SHOP_NOTES := {
 	1: ["Someone has written on the back of the receipt: \"thank you for the bandage\".", "There's a doodle on the invoice. It's you, with a halo. The halo is crossed out, then drawn back in."],

@@ -433,11 +433,16 @@ static func _plain(colour: Color) -> Color:
 ## Draws a head, 24 units across, centred on `head`: the hair, the hat and
 ## the glasses of `look`, and a face ("calm", "low", "scared", "stare",
 ## "out" or "dead"). `shade` (Color to Color) tints every colour used.
-static func paint_head(canvas: CanvasItem, head: Vector2, look: Dictionary, face: String, shade := Callable()) -> void:
-	_paint_head(canvas, head, pieces(look), body(look), face, shade if shade.is_valid() else _plain)
+##
+## `anim` is what the face is doing beyond its expression, all optional:
+## {"blink": eyes shut, "glance": how far the eyes look to the side,
+## "talk": how far open the mouth is (0 to 1), "brows": "angry" or
+## "worried"}.
+static func paint_head(canvas: CanvasItem, head: Vector2, look: Dictionary, face: String, shade := Callable(), anim := {}) -> void:
+	_paint_head(canvas, head, pieces(look), body(look), face, shade if shade.is_valid() else _plain, anim)
 
 
-static func _paint_head(canvas: CanvasItem, head: Vector2, all: Array[Dictionary], colours: Dictionary, face: String, shade: Callable) -> void:
+static func _paint_head(canvas: CanvasItem, head: Vector2, all: Array[Dictionary], colours: Dictionary, face: String, shade: Callable, anim: Dictionary) -> void:
 	var mine := all.filter(func(piece: Dictionary) -> bool: return piece["part"] == "head")
 	for piece: Dictionary in mine:
 		if piece.has("back"):
@@ -449,13 +454,13 @@ static func _paint_head(canvas: CanvasItem, head: Vector2, all: Array[Dictionary
 		if not piece.has("back") and not piece.has("over"):
 			_paint(canvas, piece, head, shade)
 	if not hidden:
-		_paint_face(canvas, head, face)
+		_paint_face(canvas, head, face, anim)
 	for piece: Dictionary in mine:
 		if piece.has("over"):
 			_paint(canvas, piece, head, shade)
 
 
-static func _paint_face(canvas: CanvasItem, head: Vector2, face: String) -> void:
+static func _paint_face(canvas: CanvasItem, head: Vector2, face: String, anim: Dictionary) -> void:
 	match face:
 		"dead":
 			for eye: float in [-5.0, 5.0]:
@@ -467,14 +472,27 @@ static func _paint_face(canvas: CanvasItem, head: Vector2, face: String) -> void
 			canvas.draw_line(head + Vector2(3.0, -2.0), head + Vector2(7.0, -2.0), INK, 1.5)
 			return
 	var wide := 2.8 if face == "scared" else 1.8
+	var glance := Vector2(float(anim.get("glance", 0.0)), 0.0)
 	if face == "stare":
 		# Looking at you: wide white eyes, small pupils dead centre.
 		canvas.draw_circle(head + Vector2(-5.0, -2.0), 3.6, Color.WHITE)
 		canvas.draw_circle(head + Vector2(5.0, -2.0), 3.6, Color.WHITE)
 		wide = 1.4
-	canvas.draw_circle(head + Vector2(-5.0, -2.0), wide, INK)
-	canvas.draw_circle(head + Vector2(5.0, -2.0), wide, INK)
-	if face == "scared":
+		glance = Vector2.ZERO
+	for eye: float in [-5.0, 5.0]:
+		if anim.get("blink", false) and face != "stare":
+			canvas.draw_line(head + Vector2(eye - 2.2, -2.0), head + Vector2(eye + 2.2, -2.0), INK, 1.5)
+		else:
+			canvas.draw_circle(head + Vector2(eye, -2.0) + glance, wide, INK)
+		# Brows: the inner end low for angry, high for worried.
+		var slope := {"angry": 1.4, "worried": -1.4}.get(str(anim.get("brows", "")), 0.0) as float
+		if slope != 0.0 and face != "stare":
+			var inner := signf(-eye)
+			canvas.draw_line(head + Vector2(eye - inner * 3.2, -6.4 - slope), head + Vector2(eye + inner * 2.6, -6.4 + slope), INK, 1.4)
+	var talk := float(anim.get("talk", 0.0))
+	if talk > 0.0 and face != "stare":
+		canvas.draw_circle(head + Vector2(0.0, 6.0), 1.2 + 1.8 * talk, INK)
+	elif face == "scared":
 		canvas.draw_circle(head + Vector2(0.0, 6.0), 2.6, INK)
 	elif face == "low":
 		canvas.draw_line(head + Vector2(-4.0, 7.0), head + Vector2(4.0, 5.0), INK, 1.5)
@@ -485,8 +503,9 @@ static func _paint_face(canvas: CanvasItem, head: Vector2, face: String) -> void
 ## Draws a whole figure standing with its feet at the canvas origin, about
 ## 100 units tall (y up is negative). `legs` is how long the legs are (30
 ## standing, less kneeling), `stride` how far apart mid-step, `arms_up`
-## whether the arms are raised, `number` what the bib says.
-static func paint_figure(canvas: CanvasItem, look: Dictionary, face: String, number: String, font: Font, legs := 30.0, stride := 0.0, arms_up := false, shade := Callable()) -> void:
+## whether the arms are raised, `number` what the bib says, `anim` what the
+## face is doing (see paint_head).
+static func paint_figure(canvas: CanvasItem, look: Dictionary, face: String, number: String, font: Font, legs := 30.0, stride := 0.0, arms_up := false, shade := Callable(), anim := {}) -> void:
 	if not shade.is_valid():
 		shade = _plain
 	var colours := body(look)
@@ -522,7 +541,7 @@ static func paint_figure(canvas: CanvasItem, look: Dictionary, face: String, num
 			canvas.draw_rect(Rect2(-7.0, waist - 32.0, 14.0, 13.0), shade.call(colours["suit"]))
 			if not number.is_empty():
 				canvas.draw_string(font, Vector2(-7.0, waist - 21.0), number, HORIZONTAL_ALIGNMENT_CENTER, 14.0, 12, INK)
-	_paint_head(canvas, Vector2(0.0, waist - 53.0), all, colours, face, shade)
+	_paint_head(canvas, Vector2(0.0, waist - 53.0), all, colours, face, shade, anim)
 
 
 # --- Models -----------------------------------------------------------------------

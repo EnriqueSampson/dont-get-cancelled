@@ -12,24 +12,24 @@ Everything below was confirmed to download from this Mac without a browser or an
 
 ## In the game now
 
-![The Green Room on the programme monitor as a 3D set: contestants standing, kneeling and fallen among a sofa, a television and a bookcase](images/green-room-3d.png)
+![Six rooms on the stage. The Green Room, top left, is a 3D set with furniture; the others are drawn. In every one the contestants are flat figures, one of them with a speech bubble](images/stage-rooms.png)
 
-*The Green Room on the programme monitor. The figures are our model; the furniture is Kenney's, recoloured. Health, marks and the AD BREAK board are still drawn over the picture.*
+*Six rooms. The Green Room (top left) is a 3D set; the rest are drawn. The contestants are drawn in all of them.*
 
-- **The Green Room is a 3D set,** on both screens. It is the one room that is, as a feel test: every other room is still drawn, and so are the figures while they walk between rooms.
-- **STAGE: 3D / DRAWN** in the menu (title screen and pause) switches it off, to compare.
-- **It costs frames but not many.** With vsync off on this Mac, both screens stayed above 110 frames a second with the set showing. The set is redrawn on every other frame, at a low resolution: it is a camera feed.
-- **How it is built:** `scripts/ui/panels/stage_set.gd` is a small 3D room with a fixed camera, placed so each model stands exactly where the stage would have drawn that figure. `stage_view.gd` draws its picture in place of the room and the figures and keeps drawing the rest over it. A room gets a set by adding it to `StageSet.SETS`.
+- **The contestants are 2D,** and stay that way: the developer saw them beside a 3D model and preferred them. They blink, glance about, frown and talk in speech bubbles.
+- **A room can be a 3D set behind them.** So far only the Green Room is: furniture from Kenney's Furniture Kit, recoloured, with the flat figures standing in front of it. ROOMS: 3D / DRAWN in the menu switches it off, to compare.
+- **It is free to draw:** nothing in the room moves, so it is rendered once and kept.
+- **How it is built:** `scripts/ui/panels/stage_set.gd` is a small 3D room with a fixed camera, placed so the floor meets the figures' feet and the furniture is to their scale. `stage_view.gd` draws its picture in place of the drawn room. A room gets a set by adding it to `StageSet.SETS`.
 
 ## The contestants
 
 ![Sixty contestants, drawn: every one in different clothes, hats, glasses and hair](images/wardrobe-drawn.png)
 
-*Sixty of a cast, as the stage draws them. The same sixty as models: [wardrobe-models.png](images/wardrobe-models.png). The twelve rare arrivals and the seven props: [wardrobe-eggs-and-props.png](images/wardrobe-eggs-and-props.png). The model in every pose the stage shows: [contestant-figures.png](images/contestant-figures.png).*
+*Sixty of a cast. The twelve rare arrivals and the seven props: [wardrobe-eggs-and-props.png](images/wardrobe-eggs-and-props.png).*
 
-- **The body is one model,** `assets/models/contestants/contestant.glb` (about 2,000 triangles), built by `tools/blender/contestant.py`: a torso with a number bib, arms and legs in two halves, a head, six faces and ten animations (`still`, `idle`, `walk`, `run`, `brace`, `hit`, `low`, `brink`, `death`, `cheer`).
-- **Everything they wear is data,** not modelling: `scripts/game/wardrobe.gd` decides what someone has on and `scripts/ui/wardrobe_art.gd` builds it from simple shapes, the same shapes for the drawn figure, the monitor portrait and the model. A T-shirt is a forearm in skin colour; a top hat is three cylinders.
-- **To add a hat,** add a branch to `_hat()` in `wardrobe_art.gd` and an entry in `Wardrobe.HATS`. It then turns up on the stage, on the monitors, on the casting call and on the 3D set.
+- **Everything they wear is data,** not art files: `scripts/game/wardrobe.gd` decides what someone has on and `scripts/ui/wardrobe_art.gd` draws it from simple shapes. A T-shirt is a forearm in skin colour; a top hat is three rectangles.
+- **To add a hat,** add a branch to `_hat()` in `wardrobe_art.gd` and an entry in `Wardrobe.HATS`. It then turns up on the stage, on the monitors and on the casting call.
+- **There is also a 3D model of the contestant** (`tools/blender/contestant.py`, `assets/models/contestants/contestant.glb`), wearing the same wardrobe: [wardrobe-models.png](images/wardrobe-models.png). It was tried on the stage and the developer preferred the drawn figures, so the game doesn't use it. It is kept, and still rendered by the screenshot test, in case the hall or the audience wants it.
 
 ## Models to bring in
 
@@ -106,7 +106,7 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 ## What needs the developer
 
-- **A verdict on the 3D Green Room and on the contestants.** Play an episode's first room, then switch STAGE to DRAWN and play it again.
+- **A verdict on flat contestants in a 3D room.** Play an episode's first room, then switch ROOMS to DRAWN in the menu and play it again. If the mix works, the other fourteen rooms get sets.
 - **Ears.** Claude can't hear. The plan for sound is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP), and you pick.
 - **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 
@@ -118,7 +118,7 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 ## Order of work
 
-1. **The developer plays the Green Room** and says whether a 3D feed is worth it.
+1. **The developer plays the Green Room** and says whether 3D rooms behind the drawn contestants are worth it.
 2. **If yes, the rooms,** one at a time: a set in `StageSet.SETS`, with props from the packs above and a hazard or two.
 3. **Sound:** the Kenney packs, the crowd, and the listening page.
 4. **Card art,** if the cue cards want pictures.

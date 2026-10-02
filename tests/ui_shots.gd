@@ -97,6 +97,9 @@ func _run() -> void:
 			stage.size = ROOM_SIZE
 			board.add_child(stage)
 			stage.show_episode(episode)
+			stage.say(index % 5, Story.bark("idle", episode.contestants[index % 5], rng))
+			episode.contestants[(index + 2) % 5].defiance = 3
+			stage.sync_all()
 		await _save(viewport, "%s/rooms_%d.png" % [folder, sheet + 1])
 	# Both game screens, a few rooms into a seeded episode, and the pages
 	# that come up over them. These are drawn in the window itself.
