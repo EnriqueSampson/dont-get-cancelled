@@ -155,6 +155,15 @@ static func pages() -> Array[Dictionary]:
 				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
 				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed out of their defiance for $%d." % Content.BRIBE_PRICE,
 			]},
+			{"heading": "WHO TURNS UP", "lines": [
+				"Everyone arrives in their own clothes, and a casting call shows you each candidate as they will look on the stage. Now and then somebody odd walks in.",
+				"The Talent Agency's open calls add types of contestant: students, office temps, gym regulars, the loading dock, the bingo hall, drama school. A type dresses a certain way and runs to certain perks, so what someone is wearing tells you something. A candidate's type is on their tile.",
+				"With Where Are They Now, people who got out of an earlier season alive come back: the finalists of a renewed season, anyone you wrote out, anyone who escaped. One answers each casting call, up to %d a season, rested and already known to the audience. If they die this time, they don't come back again." % Content.ALUMNI_PER_SEASON,
+			]},
+			{"heading": "PROPS", "lines": [
+				"Once the Talent Agency has a prop cupboard, the shop offers one prop a visit. Buy it and hand it to a survivor: they carry it until they leave the show, and you can see it on them. One prop each.",
+				"Most props make their carrier count as having a perk on top of their own: a crash helmet makes them Tough, a foam sword Dramatic, a prop shield Stubborn. A padded vest adds %d health." % int(Content.GEAR["padding"]["max_hp"]),
+			]},
 			{"heading": "SPONSOR SEGMENTS", "lines": [
 				"Once you have a sponsor, it may borrow a popular contestant for a segment as the group enters a room (never the last one). They are off the floor for that room, so nothing can be aimed at them, and the sponsor pays $%d for the time. It takes one contestant a room at most. The chance is %d%% for every episode they have survived, with the audience's favourite counting as %d more, up to %d%%." % [Content.SEGMENT_PAY, percent.call(Content.SEGMENT_CHANCE), Content.FAVOURITE_POPULARITY, percent.call(Content.MAX_SEGMENT_CHANCE)],
 			]},

@@ -330,7 +330,7 @@ func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if risk <= 0.0 or not target.is_alive() or gasp_rate() <= 0.0:
 		return events
-	target.gasp += risk * gasp_rate() * (Content.HAM_GASP if target.perk == "ham" else 1.0)
+	target.gasp += risk * gasp_rate() * (Content.HAM_GASP if target.has_trait("ham") else 1.0)
 	_gasps += 1
 	var percent := roundi(risk * 100.0)
 	events.append({"kind": "gasp", "who": target, "amount": percent, "text": "%s survived a %d%% chance of dying" % [target.display_name, percent]})
@@ -370,7 +370,7 @@ func hit_outcomes(card_id: String, target: Contestant) -> Array[Dictionary]:
 	if target.shielded or not target.can_be_hit():
 		outcomes.append({"chance": 1.0, "damage": 0})
 		return outcomes
-	var lands := 1.0 - Content.LUCKY_DODGE_CHANCE if target.perk == "lucky" else 1.0
+	var lands := 1.0 - Content.LUCKY_DODGE_CHANCE if target.has_trait("lucky") else 1.0
 	if lands < 1.0:
 		outcomes.append({"chance": 1.0 - lands, "damage": 0})
 	for rolled in rolls:
@@ -404,21 +404,21 @@ func kill_chance(card_id: String, target: Contestant) -> float:
 ## makes them safer without making their gasps smaller.
 func gasp_chance(card_id: String, target: Contestant) -> float:
 	var chance := kill_chance(card_id, target)
-	return chance / (1.0 - Content.LUCKY_DODGE_CHANCE) if target.perk == "lucky" else chance
+	return chance / (1.0 - Content.LUCKY_DODGE_CHANCE) if target.has_trait("lucky") else chance
 
 
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
 	var weight := (target.spotlight + room_bonus) * (1.0 + Content.FAME_BONUS * target.fame)
-	if target.perk == "dramatic":
+	if target.has_trait("dramatic"):
 		weight *= 1.5
-	if target.perk == "pleader" and target.hp <= Content.NERVE_HP:
+	if target.has_trait("pleader") and target.hp <= Content.NERVE_HP:
 		weight *= 2.0
 	if sponsors.has("agent") and target.is_star():
 		weight *= 1.5
 	if target == favourite:
 		weight *= 1.0 + Content.FAVOURITE_BONUS + (Content.TABLOID_BONUS if sponsors.has("tabloid") else 0.0)
-	if target.perk == "hothead":
+	if target.has_trait("hothead"):
 		weight *= Content.HOTHEAD_SPECTACLE
 	if target.wet and sponsors.has("swimwear"):
 		weight *= 1.0 + Content.SWIMWEAR_BONUS
@@ -434,7 +434,7 @@ func gasp_rate() -> float:
 
 ## Whether hits on `target` roll only the lowest or highest number.
 func is_terrified(target: Contestant) -> bool:
-	return target.fear or (target.perk == "jumpy" and target.hp <= Content.NERVE_HP)
+	return target.fear or (target.has_trait("jumpy") and target.hp <= Content.NERVE_HP)
 
 
 ## Moves everyone to the next room: two fresh cards, bleeding and the room's
@@ -903,13 +903,14 @@ func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
 	if str(data["target"]) == "all":
 		damage += (1 if sponsors.has("megaphone") else 0) + int(room_data().get("all_bonus", 0))
 	if data.has("shock"):
-		damage += (2 if sponsors.has("batteries") else 0) + (Content.CONDUCTIVE_EXTRA if target.perk == "conductive" else 0)
-	if target.perk == "tough":
+		damage += (2 if sponsors.has("batteries") else 0) + (Content.CONDUCTIVE_EXTRA if target.has_trait("conductive") else 0)
+	# Someone Fragile in a crash helmet is both: it comes out even.
+	if target.has_trait("tough"):
 		damage -= 1
-	elif target.perk == "fragile":
+	if target.has_trait("fragile"):
 		damage += 1
 	damage = maxi(1, damage)
-	if target.perk == "brittle" and damage >= Content.BRITTLE_FROM:
+	if target.has_trait("brittle") and damage >= Content.BRITTLE_FROM:
 		damage += Content.BRITTLE_EXTRA
 	return damage * 2 if data.has("shock") and target.wet else damage
 
@@ -933,7 +934,7 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	if target.shielded:
 		target.shielded = false
 		return [{"kind": "blocked", "who": target, "amount": 0, "text": "Shielded by a fellow contestant!"}]
-	if target.perk == "lucky" and _rng.randf() < Content.LUCKY_DODGE_CHANCE:
+	if target.has_trait("lucky") and _rng.randf() < Content.LUCKY_DODGE_CHANCE:
 		# The crowd loves a near miss: part of the hit counts anyway.
 		target.spectacle += _modified(rolled, target, data) * Content.LUCKY_DODGE_SPECTACLE * spectacle_weight(target)
 		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky) The crowd loved it."}]
@@ -977,7 +978,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	var wounded := {"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage}
 	events.append(wounded)
 	if not target.is_alive():
-		var beloved := target.perk == "beloved"
+		var beloved := target.has_trait("beloved")
 		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if beloved else 1.0)
 		deaths_here += 1
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
@@ -1003,7 +1004,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	if target.hp == 1 and sponsors.has("ruler"):
 		_draw(1)
 		events.append({"kind": "draw", "who": null, "amount": 1, "text": "Measure Twice Tape Co.: drew a card"})
-	if target.perk == "fainter" and not target.has_fainted and target.hp <= Content.FAINT_HP:
+	if target.has_trait("fainter") and not target.has_fainted and target.hp <= Content.FAINT_HP:
 		target.fainted = true
 		target.has_fainted = true
 		events.append({"kind": "faint", "who": target, "amount": 0, "text": "%s has fainted" % target.display_name})

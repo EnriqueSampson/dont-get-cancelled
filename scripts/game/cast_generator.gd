@@ -1,6 +1,8 @@
 class_name CastGenerator
 extends RefCounted
 
+const Wardrobe := preload("res://scripts/game/wardrobe.gd")
+
 ## Rolls a season's cast of contestants: names, quirks, perks and health.
 
 const FIRST_NAMES: Array[String] = [
@@ -43,8 +45,16 @@ const QUIRKS: Array[String] = [
 
 
 ## `perk_ids` are the perks the cast can have (all of them by default).
-## Nobody in one cast shares a full name.
-static func roll_cast(count: int, rng: RandomNumberGenerator, perk_ids: Array[String] = []) -> Array[Contestant]:
+## Nobody in one cast shares a full name. `types` are the types of
+## contestant who can turn up (ids in Content.TYPES; walk-ins only by
+## default) and `salt` the season's seed: together they decide what each
+## one looks like (Wardrobe), without drawing from `rng`.
+static func roll_cast(count: int, rng: RandomNumberGenerator, perk_ids: Array[String] = [], types: Array[String] = [], salt := 0) -> Array[Contestant]:
+	if types.is_empty():
+		types = ["anyone"]
+	var castable: Array[String] = perk_ids.duplicate()
+	if castable.is_empty():
+		castable.assign(Content.PERKS.keys())
 	var cast: Array[Contestant] = []
 	var taken := {}
 	for index in range(count):
@@ -54,6 +64,7 @@ static func roll_cast(count: int, rng: RandomNumberGenerator, perk_ids: Array[St
 				break
 			contestant.display_name = _roll_name(rng)
 		taken[contestant.display_name] = true
+		Wardrobe.dress(contestant, types, salt, castable)
 		cast.append(contestant)
 	return cast
 

@@ -39,6 +39,10 @@ var plugs_pulled := 0
 ## up to SPARED_KEPT of them.
 var watched: Array[String] = []
 var spared: Array[String] = []
+## People who got out of a season alive, newest first, up to
+## Content.ALUMNI_KEPT: Contestant.to_dict each, with "seasons" the number
+## they have got out of. With Where Are They Now they come back.
+var alumni: Array[Dictionary] = []
 ## Today's broadcast: the last date one was finished, the most viewers a
 ## finished one drew that day, and how many days in a row one has been
 ## finished.
@@ -119,6 +123,7 @@ static func load_from(save_path: String) -> Profile:
 	profile.plugs_pulled = int(data.get("plugs_pulled", 0))
 	profile.watched.assign(data.get("watched", []))
 	profile.spared.assign(data.get("spared", []))
+	profile.alumni.assign(data.get("alumni", []))
 	profile.last_seen = int(data.get("last_seen", 0))
 	profile.daily_date = str(data.get("daily_date", ""))
 	profile.daily_best = int(data.get("daily_best", 0))
@@ -145,7 +150,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "alumni": alumni, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -364,6 +369,16 @@ func add_season(season: Season) -> Dictionary:
 		spared.push_front(name)
 	if spared.size() > SPARED_KEPT:
 		spared.resize(SPARED_KEPT)
+	# Today's broadcast is the same for everyone: nobody comes back from it.
+	if season.daily.is_empty():
+		var gone := season.alumni_lost.duplicate()
+		for saved: Dictionary in season.got_out:
+			gone.append(str(saved["name"]))
+		alumni = alumni.filter(func(saved: Dictionary) -> bool: return not gone.has(str(saved["name"])))
+		for saved: Dictionary in season.got_out:
+			alumni.push_front(saved)
+		if alumni.size() > Content.ALUMNI_KEPT:
+			alumni.resize(Content.ALUMNI_KEPT)
 	if season.state == Season.State.RENEWED and format.has("no_deaths") and not endings.has("rebel"):
 		endings.append("rebel")
 	catalogue.append(entry)

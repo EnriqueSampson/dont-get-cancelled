@@ -72,6 +72,17 @@ var bribe_discount := 0
 var headhunters := false
 var can_recast := false
 var _recast_used := false
+## People who got out of earlier seasons alive and can turn up at this
+## season's casting calls (Contestant.to_dict, from Profile.alumni), and
+## how many have. With the Talent Agency's Where Are They Now.
+var alumni_pool: Array[Dictionary] = []
+var alumni_called := 0
+## Who got out of this season alive (written out, escaped, or still
+## standing when it was renewed), as Contestant.to_dict, and the returning
+## contestants who died in it, by name: both go to the profile when the
+## season is filed.
+var got_out: Array[Dictionary] = []
+var alumni_lost: Array[String] = []
 ## The share an executive order adds to this episode's target.
 var order_target := 0.0
 ## What the Desk tree has arranged: airtime in the first and last rooms,
@@ -147,6 +158,8 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		bribe_discount = int(profile.perk("bribe_discount"))
 		headhunters = profile.perk("headhunters") > 0.0
 		can_recast = profile.perk("recast") > 0.0
+		if profile.perk("alumni") > 0.0:
+			alumni_pool = profile.alumni.duplicate(true)
 		airtime_first = int(profile.perk("airtime_first"))
 		airtime_last = int(profile.perk("airtime_last"))
 		draw_bonus = int(profile.perk("draw"))
@@ -162,7 +175,7 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		deck = profile.starting_deck()
 	budget += int(rules.get("budget", 0))
 	# The cast is rolled once the season knows which perks it can have.
-	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS))
+	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS), pool_ids(Content.TYPES), int(rng.seed))
 	for contestant in cast:
 		contestant.fame += int(rules.get("fame", 0))
 		contestant.defiance = int(rules.get("defiance", 0))
@@ -193,7 +206,7 @@ func to_dict() -> Dictionary:
 		return list.map(func(contestant: Contestant) -> Dictionary: return contestant.to_dict())
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
-		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors,
+		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
 		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -224,6 +237,10 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.plugs_pulled = int(data.get("plugs_pulled", 0))
 	season.spared.assign(data.get("spared", []))
 	season.moments = int(data["moments"])
+	season.alumni_pool.assign(data.get("alumni_pool", []))
+	season.alumni_called = int(data.get("alumni_called", 0))
+	season.got_out.assign(data.get("got_out", []))
+	season.alumni_lost.assign(data.get("alumni_lost", []))
 	season.backstage_seen.assign(data.get("backstage_seen", []))
 	season.backstage_event = str(data.get("backstage_event", ""))
 	if not Content.BACKSTAGE.has(season.backstage_event):
@@ -295,12 +312,38 @@ func open_slots() -> int:
 func casting_call() -> Array[Contestant]:
 	var wanted := open_slots() + casting_extra
 	var fresh := candidates.is_empty()
+	# One face from an earlier season answers each new call, while any are left.
+	if fresh and wanted > 0 and not alumni_pool.is_empty() and alumni_called < Content.ALUMNI_PER_SEASON:
+		alumni_called += 1
+		candidates.append(_back_again(alumni_pool.pop_front()))
 	while candidates.size() < wanted and not cast.is_empty():
 		candidates.append(cast.pop_back())
 	# Headhunters: the first face in a new call is one the audience knows.
 	if headhunters and fresh and not candidates.is_empty():
 		candidates[0].fame = maxi(candidates[0].fame, 1)
 	return candidates
+
+
+## Someone who got out of an earlier season, as they come back: rested,
+## already known, and without whatever prop they carried.
+func _back_again(saved: Dictionary) -> Contestant:
+	var contestant := Contestant.from_dict(saved)
+	contestant.hp = contestant.max_hp
+	contestant.fame = mini(Content.ALUMNI_FAME, contestant.seasons)
+	contestant.defiance = 0
+	return contestant
+
+
+## Notes that a contestant has got out of the season alive. What is kept
+## is who they are, not the state they left in: no prop, and none of the
+## health it gave them.
+func _gets_out(contestant: Contestant) -> void:
+	var saved := contestant.to_dict()
+	if not contestant.gear.is_empty():
+		saved["max_hp"] = contestant.max_hp - int(Content.GEAR[contestant.gear].get("max_hp", 0))
+	saved["gear"] = ""
+	saved["seasons"] = contestant.seasons + 1
+	got_out.append(saved)
 
 
 ## Whether the casting call can be sent back for a fresh set: once per
@@ -329,6 +372,7 @@ func write_out(contestant: Contestant) -> bool:
 		return false
 	group.erase(contestant)
 	spared.append(contestant.display_name)
+	_gets_out(contestant)
 	trust += 2 if contestant.is_star() else 1
 	budget += write_out_pay
 	return true
@@ -415,15 +459,18 @@ func end_episode() -> Dictionary:
 	for contestant in group:
 		if contestant.escaped:
 			spared.append(contestant.display_name)
+			_gets_out(contestant)
 		if contestant.is_alive():
 			if contestant.hp == 1:
 				moments += 1
 			contestant.fame += 1
 			if contestant.is_star():
 				contestant.defiance += 1
-			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share * (Content.HARDY_HEAL if contestant.perk == "hardy" else 1.0)))
+			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share * (Content.HARDY_HEAL if contestant.has_trait("hardy") else 1.0)))
 		elif contestant.hp <= 0:
 			dead += 1
+			if contestant.seasons > 0:
+				alumni_lost.append(contestant.display_name)
 	deaths += dead
 	trust = maxi(0, trust + episode.trust + (1 if dead == 0 else 0))
 	plugs_pulled += episode.plugs_pulled
@@ -445,6 +492,10 @@ func end_episode() -> Dictionary:
 		state = State.CANCELLED
 	elif is_finale():
 		state = State.RENEWED
+		# The show goes on, and so do the people still standing.
+		for contestant in group:
+			if contestant.is_alive():
+				_gets_out(contestant)
 	else:
 		episode_index += 1
 	target_bonus = 0.0
@@ -641,7 +692,8 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 
 # --- The shop ----------------------------------------------------------------------
 
-## A few cards and one sponsor (one the season doesn't have yet) for sale.
+## A few cards, one sponsor (one the season doesn't have yet) and, once the
+## Talent Agency has a prop cupboard, one prop ("gear", or "") for sale.
 func shop_offers() -> Dictionary:
 	var card_ids := pool_ids(Content.CARDS)
 	var cards: Array[String] = []
@@ -649,7 +701,9 @@ func shop_offers() -> Dictionary:
 		cards.append(card_ids[rng.randi_range(0, card_ids.size() - 1)])
 	var open_sponsors: Array = pool_ids(Content.SPONSORS).filter(func(sponsor_id: String) -> bool: return not sponsors.has(sponsor_id))
 	var sponsor := str(open_sponsors[rng.randi_range(0, open_sponsors.size() - 1)]) if not open_sponsors.is_empty() else ""
-	return {"cards": cards, "sponsor": sponsor}
+	var gear_ids := pool_ids(Content.GEAR)
+	var gear := gear_ids[rng.randi_range(0, gear_ids.size() - 1)] if not gear_ids.is_empty() else ""
+	return {"cards": cards, "sponsor": sponsor, "gear": gear}
 
 
 ## What the shop charges for a card or a sponsor: the listed price, less
@@ -669,6 +723,36 @@ func cut_price() -> int:
 
 func stitch_price() -> int:
 	return roundi(Content.STITCH_PRICE * (1.0 - service_discount))
+
+
+func gear_price(gear_id: String) -> int:
+	return roundi(int(Content.GEAR[gear_id]["price"]) * (1.0 - shop_discount))
+
+
+## Why `contestant` can't be given a prop, or "" if they can: it goes to a
+## survivor who carries nothing and doesn't already have what it gives.
+func gear_refusal(gear_id: String, contestant: Contestant) -> String:
+	if not group.has(contestant) or not contestant.is_alive():
+		return "Not in the group."
+	if not contestant.gear.is_empty():
+		return "Already carries %s." % Content.GEAR[contestant.gear]["name"]
+	var grants := str(Content.GEAR[gear_id].get("grants", ""))
+	if not grants.is_empty() and contestant.perk == grants:
+		return "Already %s." % Content.PERKS[grants]["name"]
+	return ""
+
+
+## Buys a prop and hands it to a survivor, who keeps it until they leave
+## the show.
+func buy_gear(gear_id: String, contestant: Contestant) -> bool:
+	if budget < gear_price(gear_id) or not gear_refusal(gear_id, contestant).is_empty():
+		return false
+	budget -= gear_price(gear_id)
+	contestant.gear = gear_id
+	var extra := int(Content.GEAR[gear_id].get("max_hp", 0))
+	contestant.max_hp += extra
+	contestant.hp += extra
+	return true
 
 
 func buy_card(card_id: String) -> bool:

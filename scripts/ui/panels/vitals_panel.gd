@@ -14,7 +14,7 @@ class Portrait:
 	var number := 1
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(30, 34)
+		custom_minimum_size = Vector2(30, 40)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
@@ -22,16 +22,13 @@ class Portrait:
 			return
 		var look := StageView.look_of(contestant)
 		var gone := not contestant.is_alive()
-		var suit: Color = look["suit"]
-		var skin: Color = look["skin"]
-		var hair: Color = look["hair"]
-		if gone:
-			suit = Color(suit.v * 0.5, suit.v * 0.5, suit.v * 0.5)
-			skin = Color(skin.v * 0.6, skin.v * 0.6, skin.v * 0.6)
-			hair = Color(hair.v * 0.6, hair.v * 0.6, hair.v * 0.6)
-		draw_rect(Rect2(1.0, 24.0, 28.0, 10.0), suit)
-		draw_rect(Rect2(10.0, 25.0, 10.0, 9.0), Color("f4ecff"))
-		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(10.0, 33.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, 10.0, 9, Color("07060c"))
+		var shade := func(base: Color) -> Color:
+			return Color(base.v * 0.6, base.v * 0.6, base.v * 0.6) if gone else base
+		var colours: Dictionary = StageView.WardrobeArt.body(look)
+		draw_rect(Rect2(1.0, 30.0, 28.0, 10.0), shade.call(colours["torso"]))
+		draw_rect(Rect2(9.0, 30.5, 12.0, 9.5), shade.call(StageView.WardrobeArt.BIB))
+		draw_rect(Rect2(10.0, 31.0, 10.0, 9.0), shade.call(colours["suit"]))
+		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(10.0, 39.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, 10.0, 9, Color("07060c"))
 		var face := "calm"
 		if contestant.escaped:
 			face = "calm"
@@ -43,7 +40,7 @@ class Portrait:
 			face = "scared"
 		elif float(contestant.hp) / contestant.max_hp <= 0.3:
 			face = "low"
-		StageView.draw_head(self, Vector2(15.0, 14.0), skin, hair, int(look["style"]), face)
+		StageView.WardrobeArt.paint_head(self, Vector2(15.0, 20.0), look, face, shade)
 
 const DRAIN_SECONDS := 0.35
 
@@ -153,8 +150,9 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	var restless := contestant.defiance > 0 and contestant.is_alive()
 	_quirk.text = "DEFIANCE %s%s" % ["●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk
 	_quirk.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25) if restless else BroadcastTheme.MUTED)
-	_perk.text = contestant.perk_name()
-	_perk.visible = contestant.perk != "plain"
+	var prop := str(Content.GEAR[contestant.gear]["name"]) if not contestant.gear.is_empty() else ""
+	_perk.text = "  ·  ".join(PackedStringArray([contestant.perk_name(), prop]).duplicate() if contestant.perk != "plain" and not prop.is_empty() else PackedStringArray([contestant.perk_name() if contestant.perk != "plain" else prop]))
+	_perk.visible = contestant.perk != "plain" or not prop.is_empty()
 	tooltip_text = about(contestant, episode)
 	var hp := maxi(0, contestant.hp)
 	_bar.max_value = contestant.max_hp
@@ -230,6 +228,10 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 static func about(contestant: Contestant, episode: Episode) -> String:
 	var lines := PackedStringArray(["%s  ·  %s" % [contestant.display_name.to_upper(), contestant.quirk]])
 	lines.append("%s.  %s" % [contestant.perk_name().to_upper(), Content.PERKS[contestant.perk]["text"]] if contestant.perk != "plain" else "No perk: they take hits as rolled.")
+	if not contestant.gear.is_empty():
+		lines.append("CARRIES: %s" % contestant.gear_text())
+	if contestant.seasons > 0:
+		lines.append("BACK AGAIN.  Got out of %d earlier season%s alive." % [contestant.seasons, "" if contestant.seasons == 1 else "s"])
 	if not contestant.is_alive():
 		return "\n".join(lines)
 	if contestant.fame > 0:

@@ -438,6 +438,45 @@ const DEMANDS := {
 
 ## Perks shape how a contestant takes damage, earns and behaves. Weights
 ## pick them for the cast, from the perks the season can use.
+## People who got out of earlier seasons: how many the profile remembers,
+## how many can come back in one season, and the most fame they bring.
+const ALUMNI_KEPT := 12
+const ALUMNI_PER_SEASON := 3
+const ALUMNI_FAME := 2
+## The chance that someone with no perk has one their type runs to.
+const TYPE_PERK_CHANCE := 0.5
+## Types of contestant. Each casting pool the Talent Agency opens adds one:
+## its people dress a certain way (Wardrobe.LEANINGS), say certain things
+## about themselves, and more often have certain perks, so what someone is
+## wearing tells you something. "weight" is how many of them answer a call.
+const TYPES := {
+	"anyone": {"name": "Walk-ins", "weight": 5, "tier": 0},
+	"office": {"name": "Office temps", "weight": 2, "tier": 3, "perks": ["loyal", "jumpy", "pleader"], "text": "Shirts, ties, blazers and lanyards. More often Loyal, Jumpy or a Pleader.",
+		"quirks": ["was told this was a team-building day", "has a hard stop at four", "brought their own stapler", "will circle back on that", "is technically on a lunch break", "replied all, once"]},
+	"gym": {"name": "Gym regulars", "weight": 2, "tier": 3, "perks": ["tough", "hardy"], "text": "Headbands, vests, shorts and tracksuits. More often Tough or Hardy.",
+		"quirks": ["never skips leg day", "is counting this as cardio", "sells protein powder on the side", "stretched for this", "has a personal best to beat", "calls everyone champ"]},
+	"bingo": {"name": "The bingo hall", "weight": 2, "tier": 3, "perks": ["veteran", "stubborn", "fragile", "brittle"], "text": "Cardigans, bowler hats and reading glasses. More often a Veteran or Stubborn, and more often Fragile or Brittle.",
+		"quirks": ["was promised a minibus home", "has outlived three hosts", "is here for the free tea", "remembers when this was a quiz", "knits between rooms", "won a ham in 1987"]},
+	"showbiz": {"name": "Drama school dropouts", "weight": 2, "tier": 3, "perks": ["ham", "dramatic", "beloved"], "text": "Sunglasses, scarves, berets and spots. More often a Ham, Dramatic or Beloved.",
+		"quirks": ["is between agents", "does their own stunts, now", "was nearly in an advert", "would like to thank the academy", "is saving their good side", "has a one-person show about this"]},
+	"trades": {"name": "The loading dock", "weight": 2, "tier": 3, "perks": ["tough", "hothead", "conductive"], "text": "Hard hats, hi-vis, overalls and aprons. More often Tough, a Hothead or Conductive.",
+		"quirks": ["could have built this set better", "is on a break, legally", "has opinions about the wiring", "brought their own tape measure", "knows a bloke", "says that'll need a permit"]},
+	"students": {"name": "Freshers' week", "weight": 2, "tier": 3, "perks": ["lucky", "fainter"], "text": "Hoodies, beanies, backpacks and lab coats. More often Lucky or a Fainter.",
+		"quirks": ["signed up for the free pizza", "has an essay due tomorrow", "thinks this counts as a placement", "is doing it for a dare", "came with their flatmates", "has not read the waiver either"]},
+}
+## Props a contestant can be given (Season.buy_gear): one each, kept until
+## they leave the show. "grants" is a perk they then count as having;
+## "max_hp" is health added on the spot; "wear" is what it changes about
+## how they look (see Wardrobe).
+const GEAR := {
+	"helmet": {"name": "Crash Helmet", "text": "Makes them Tough: 1 less damage per hit.", "grants": "tough", "price": 25, "tier": 3, "wear": {"hat": "helmet"}},
+	"padding": {"name": "Padded Vest", "text": "+5 maximum health, and 5 health now.", "max_hp": 5, "price": 20, "tier": 3, "wear": {"jacket": "padding"}},
+	"lanyard": {"name": "Staff Lanyard", "text": "Makes them Loyal: their defiance never rises.", "grants": "loyal", "price": 20, "tier": 3, "wear": {"extra": "lanyard", "extra_c": 4}},
+	"mic": {"name": "Their Own Microphone", "text": "Makes them a Ham: their gasps pay 50% more.", "grants": "ham", "price": 30, "tier": 3, "wear": {"hand": "mic"}},
+	"charm": {"name": "Lucky Rabbit's Foot", "text": "Makes them Lucky: dodges 25% of hits, and a dodge still pays.", "grants": "lucky", "price": 35, "tier": 3, "wear": {"extra": "charm"}},
+	"sword": {"name": "Foam Sword", "text": "Makes them Dramatic: their spectacle counts 50% more.", "grants": "dramatic", "price": 45, "tier": 3, "wear": {"hand": "sword"}},
+	"shield": {"name": "Prop Shield", "text": "Makes them Stubborn: once an episode, a hit that would kill them leaves them at 1 HP.", "grants": "stubborn", "price": 50, "tier": 3, "wear": {"hand": "shield"}},
+}
 const PERKS := {
 	"plain": {"name": "", "weight": 6, "text": "", "tier": 0},
 	"tough": {"name": "Tough", "weight": 2, "text": "Takes 1 less damage per hit.", "tier": 0},

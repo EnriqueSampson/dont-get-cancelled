@@ -21,16 +21,15 @@ Everything below was confirmed to download from this Mac without a browser or an
 - **It costs frames but not many.** With vsync off on this Mac, both screens stayed above 110 frames a second with the set showing. The set is redrawn on every other frame, at a low resolution: it is a camera feed.
 - **How it is built:** `scripts/ui/panels/stage_set.gd` is a small 3D room with a fixed camera, placed so each model stands exactly where the stage would have drawn that figure. `stage_view.gd` draws its picture in place of the room and the figures and keeps drawing the rest over it. A room gets a set by adding it to `StageSet.SETS`.
 
-## The contestant model
+## The contestants
 
-![Eleven contestants in a row: standing, walking, braced, hit, badly hurt, on their knees, cheering, staring, running, fainted, dead](images/contestant-figures.png)
+![Sixty contestants, drawn: every one in different clothes, hats, glasses and hair](images/wardrobe-drawn.png)
 
-*Left to right: standing, walking, braced for a roll, hit, badly hurt, on their knees at 1 HP, cheering, staring into the camera, running, fainted, dead. From a raised camera: [contestant-figures-raised.png](images/contestant-figures-raised.png).*
+*Sixty of a cast, as the stage draws them. The same sixty as models: [wardrobe-models.png](images/wardrobe-models.png). The twelve rare arrivals and the seven props: [wardrobe-eggs-and-props.png](images/wardrobe-eggs-and-props.png). The model in every pose the stage shows: [contestant-figures.png](images/contestant-figures.png).*
 
-- **One file serves everyone:** `assets/models/contestants/contestant.glb`, 210 KB, about 3,100 triangles with every haircut and face in it.
-- **Built by** `tools/blender/contestant.py`. Change the script, run it, and the model changes: proportions, head size, haircuts, how far a hit knocks them back.
-- **Dressed in the game** by `scripts/models/contestant_figure.gd`, in the same suit, skin and hair colours the drawn figure uses.
-- **Ten animations:** `idle`, `walk`, `run`, `brace`, `hit`, `low`, `brink`, `death`, `cheer`, `still`.
+- **The body is one model,** `assets/models/contestants/contestant.glb` (about 2,000 triangles), built by `tools/blender/contestant.py`: a torso with a number bib, arms and legs in two halves, a head, six faces and ten animations (`still`, `idle`, `walk`, `run`, `brace`, `hit`, `low`, `brink`, `death`, `cheer`).
+- **Everything they wear is data,** not modelling: `scripts/game/wardrobe.gd` decides what someone has on and `scripts/ui/wardrobe_art.gd` builds it from simple shapes, the same shapes for the drawn figure, the monitor portrait and the model. A T-shirt is a forearm in skin colour; a top hat is three cylinders.
+- **To add a hat,** add a branch to `_hat()` in `wardrobe_art.gd` and an entry in `Wardrobe.HATS`. It then turns up on the stage, on the monitors, on the casting call and on the 3D set.
 
 ## Models to bring in
 
@@ -107,7 +106,7 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 ## What needs the developer
 
-- **A verdict on the 3D Green Room and the contestant model.** Play an episode's first room, then switch STAGE to DRAWN and play it again.
+- **A verdict on the 3D Green Room and on the contestants.** Play an episode's first room, then switch STAGE to DRAWN and play it again.
 - **Ears.** Claude can't hear. The plan for sound is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP), and you pick.
 - **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 

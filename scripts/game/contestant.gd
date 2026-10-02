@@ -6,6 +6,14 @@ extends RefCounted
 var display_name := ""
 var quirk := ""
 var perk := "plain"
+## A prop they have been given (an id in Content.GEAR), or "". It can make
+## them count as having a second perk: see has_trait().
+var gear := ""
+## What they look like (see Wardrobe): rolled with the cast. Empty for
+## someone from a save made before looks were kept.
+var look := {}
+## How many earlier seasons they got out of alive, if they have come back.
+var seasons := 0
 var max_hp := 20
 var hp := 20
 ## Episodes survived; at Content.STAR_FAME they are a star.
@@ -14,7 +22,7 @@ var fame := 0
 ## A Loyal contestant's never rises.
 var defiance := 0:
 	set(value):
-		defiance = mini(value, defiance) if perk == "loyal" else value
+		defiance = mini(value, defiance) if has_trait("loyal") else value
 ## Extra damage on their next hit (Frost Vent).
 var chill := 0
 ## Damage they take on entering each room. A heal card stops it.
@@ -68,7 +76,17 @@ func can_be_hit() -> bool:
 ## Whether a lethal hit would leave them at 1 HP instead: Stubborn, once
 ## an episode.
 func refuses_death() -> bool:
-	return perk == "stubborn" and not dug_in
+	return has_trait("stubborn") and not dug_in
+
+
+## Whether they have a perk, by nature or because of a prop they carry.
+func has_trait(perk_id: String) -> bool:
+	return perk == perk_id or (not gear.is_empty() and str(Content.GEAR[gear].get("grants", "")) == perk_id)
+
+
+## What a prop adds to them, in words, or "" if they carry none.
+func gear_text() -> String:
+	return "%s. %s" % [Content.GEAR[gear]["name"], Content.GEAR[gear]["text"]] if not gear.is_empty() else ""
 
 
 func is_star() -> bool:
@@ -81,7 +99,7 @@ func perk_name() -> String:
 
 ## What lasts between episodes, for the save file.
 func to_dict() -> Dictionary:
-	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance}
+	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance, "gear": gear, "look": look, "seasons": seasons}
 
 
 static func from_dict(data: Dictionary) -> Contestant:
@@ -92,7 +110,12 @@ static func from_dict(data: Dictionary) -> Contestant:
 	contestant.max_hp = int(data["max_hp"])
 	contestant.hp = int(data["hp"])
 	contestant.fame = int(data["fame"])
+	contestant.gear = str(data.get("gear", ""))
+	if not Content.GEAR.has(contestant.gear):
+		contestant.gear = ""
 	contestant.defiance = int(data["defiance"])
+	contestant.look = data.get("look", {})
+	contestant.seasons = int(data.get("seasons", 0))
 	return contestant
 
 
@@ -114,5 +137,5 @@ func reset_for_episode() -> void:
 	running = false
 	last_hit = 0.0
 	dug_in = false
-	if perk == "hothead":
+	if has_trait("hothead"):
 		defiance += 1

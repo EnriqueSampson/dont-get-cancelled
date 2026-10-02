@@ -2,20 +2,18 @@ extends Node3D
 
 ## A contestant as a model: the figure the stage draws, built in Blender
 ## (tools/blender/contestant.py). One file serves everyone; this dresses it
-## for one contestant (suit, skin, hair, haircut, number), shows one of its
-## faces and plays its animations.
+## for one contestant (their colours, their hair and what they wear, their
+## number), shows one of its faces and plays its animations.
 ##
 ## Loaded with `const ContestantFigure := preload(...)`: it has no class_name.
 
+const WardrobeArt := preload("res://scripts/ui/wardrobe_art.gd")
 const MODEL: PackedScene = preload("res://assets/models/contestants/contestant.glb")
 const FACES: Array[String] = ["calm", "low", "scared", "stare", "out", "dead"]
 ## Animations that repeat. The rest play once and hold their last frame.
 const LOOPS: Array[String] = ["idle", "walk", "run", "brace", "low", "brink", "cheer"]
-const HAIRCUTS := 3
-const BIB := Color("f4ecff")
-const INK := Color("07060c")
-## One of the drawn figure's units, in metres (as in the Blender script).
-const UNIT := 0.018
+## The model's materials, and the body colour (WardrobeArt.body) each takes.
+const ROLES := {"Suit": "torso", "Sleeve": "sleeve", "Forearm": "forearm", "Legs": "thigh", "Shins": "shin", "Shoes": "shoe", "Skin": "skin", "Bib": "suit"}
 const BLEND_SECONDS := 0.12
 
 var _model: Node3D
@@ -26,6 +24,11 @@ var _materials := {}
 var _number: Label3D
 var _look := {}
 var _face := ""
+## What the look added to the model (WardrobeArt.attach): its nodes, and
+## each of its materials with the colour it should be.
+var _worn: Array[Node3D] = []
+var _worn_materials: Array = []
+var _hide_face := false
 ## What wash() was last asked for, so a repeat costs nothing.
 var _washed: Array = []
 
@@ -51,21 +54,29 @@ func _init() -> void:
 	_number.font_size = 64
 	_number.pixel_size = 0.0027
 	_number.outline_size = 0
-	_number.modulate = INK
-	_number.position = Vector3(0.0, 25.5 * UNIT, 8.2 * UNIT)
+	_number.modulate = WardrobeArt.INK
+	_number.position = Vector3(0.0, 25.5 * WardrobeArt.UNIT, 8.5 * WardrobeArt.UNIT)
 	_model.find_child("Torso", true, false).add_child(_number)
 	face("calm")
 	play("idle")
 
 
-## Dresses the figure. `look` is StageView.look_of(): {suit, skin, hair,
-## style}; style 3 is no hair. `number` goes on the bib.
+## Dresses the figure in a look (see Wardrobe; pass WardrobeArt.wearing()
+## for someone carrying a prop). `number` goes on the bib.
 func dress(look: Dictionary, number: int) -> void:
 	_look = look
 	_washed = []
 	_number.text = str(number)
-	for cut in range(HAIRCUTS):
-		(_model.find_child("Hair%d" % cut, true, false) as Node3D).visible = cut == int(look["style"])
+	for node in _worn:
+		node.get_parent().remove_child(node)
+		node.queue_free()
+	var added := WardrobeArt.attach(_model, look)
+	_worn = added["nodes"]
+	_worn_materials = added["materials"]
+	_hide_face = added["hide_face"]
+	var showing := _face
+	_face = ""
+	face(showing)
 	wash(0.0, Color.WHITE, 0.0)
 
 
@@ -77,23 +88,24 @@ func wash(grey: float, tint: Color, amount: float, flash := 0.0) -> void:
 	if _look.is_empty() or wanted == _washed:
 		return
 	_washed = wanted
-	var suit: Color = _look["suit"]
-	var colours := {"Suit": suit, "Legs": suit.darkened(0.45), "Sleeve": suit.darkened(0.15), "Skin": _look["skin"], "Hair": _look["hair"], "Bib": BIB, "Ink": INK, "White": Color.WHITE}
-	for role: String in colours:
-		if not _materials.has(role):
-			continue
-		var base: Color = colours[role]
-		var colour := base.lerp(Color(base.v * 0.6, base.v * 0.6, base.v * 0.6), grey)
-		(_materials[role] as StandardMaterial3D).albedo_color = colour.lerp(tint, amount).lerp(Color.WHITE, flash)
+	var shade := func(base: Color) -> Color:
+		return base.lerp(Color(base.v * 0.6, base.v * 0.6, base.v * 0.6), grey).lerp(tint, amount).lerp(Color.WHITE, flash)
+	var colours := WardrobeArt.body(_look)
+	for role: String in _materials:
+		var base: Color = colours[ROLES[role]] if ROLES.has(role) else (Color.WHITE if role == "White" else WardrobeArt.INK)
+		(_materials[role] as StandardMaterial3D).albedo_color = shade.call(base)
+	for pair: Array in _worn_materials:
+		(pair[0] as StandardMaterial3D).albedo_color = shade.call(pair[1])
 
 
-## Shows one face: "calm", "low", "scared", "stare", "out" or "dead".
+## Shows one face: "calm", "low", "scared", "stare", "out" or "dead". Under
+## a paper bag there is no face to show.
 func face(expression: String) -> void:
 	if expression == _face:
 		return
 	_face = expression
 	for option: String in FACES:
-		(_model.find_child("Face%s" % option.capitalize(), true, false) as Node3D).visible = option == expression
+		(_model.find_child("Face%s" % option.capitalize(), true, false) as Node3D).visible = option == expression and not _hide_face
 
 
 ## Plays an animation, easing into it from whatever was playing: "idle",

@@ -14,7 +14,12 @@ signal season_over
 ## How wide the page is, and a candidate's tile on the casting call: five
 ## to a row, so the biggest call (nine) is two rows.
 const PAGE_WIDTH := 1080
-const CANDIDATE_SIZE := Vector2(192, 96)
+const CANDIDATE_SIZE := Vector2(192, 240)
+## How big a candidate's figure is drawn on their tile, and the height of
+## the band across the top of the tile it stands in.
+const CANDIDATE_FIGURE := 0.66
+const CANDIDATE_BAND := 78.0
+
 
 var _box: VBoxContainer
 ## The page scrolls if it ever gets taller than the window.
@@ -36,6 +41,10 @@ var _stitch_donor := -1
 ## been bought. They change only when the player pays for new offers.
 var _offers := {}
 var _bought: Array[int] = []
+## The prop on offer has been bought, and the prop the player is choosing
+## someone for ("" when they aren't).
+var _gear_bought := false
+var _gear_pick := ""
 
 
 func _init() -> void:
@@ -200,6 +209,8 @@ func _add_shop(note: String) -> void:
 func _roll_offers() -> void:
 	_offers = _season.shop_offers()
 	_bought.clear()
+	_gear_bought = false
+	_gear_pick = ""
 
 
 func _build_shop() -> void:
@@ -210,8 +221,11 @@ func _build_shop() -> void:
 	heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget
 	BroadcastTheme.headline(heading, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
 	_shop.add_child(heading)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	# A flow, not a row: with a sponsor and a prop on offer there can be more
+	# tiles than fit across the page.
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	_shop.add_child(row)
 	var cards: Array = _offers["cards"]
 	for index in range(cards.size()):
@@ -239,6 +253,22 @@ func _build_shop() -> void:
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				_build_shop())
+	var gear_id := str(_offers.get("gear", ""))
+	if not gear_id.is_empty():
+		var data: Dictionary = Content.GEAR[gear_id]
+		var takers := _season.group.filter(func(contestant: Contestant) -> bool: return _season.gear_refusal(gear_id, contestant).is_empty())
+		var button := _tile(row, "PROP: %s  $%d\n%s" % [str(data["name"]).to_upper(), _season.gear_price(gear_id), data["text"]], Vector2(190, 92))
+		button.tooltip_text = "A prop goes to one survivor, who keeps it until they leave the show. One prop each."
+		if _gear_bought:
+			button.text = "HANDED OVER\n" + str(data["name"])
+		elif takers.is_empty():
+			button.text = "PROP: %s\nNOBODY TO GIVE IT TO.\nA prop goes to a survivor who isn't carrying one." % str(data["name"]).to_upper()
+		button.disabled = _gear_bought or takers.is_empty() or _season.budget < _season.gear_price(gear_id)
+		button.toggle_mode = true
+		button.button_pressed = _gear_pick == gear_id
+		button.pressed.connect(func() -> void:
+			_gear_pick = "" if _gear_pick == gear_id else gear_id
+			_build_shop())
 	var reroll := _tile(row, "NEW OFFERS\n%s" % ("FREE" if _season.reroll_price() == 0 else "$%d" % _season.reroll_price()), Vector2(96, 92))
 	reroll.size_flags_horizontal = Control.SIZE_SHRINK_END
 	reroll.disabled = _season.budget < _season.reroll_price()
@@ -246,7 +276,33 @@ func _build_shop() -> void:
 		if _season.reroll():
 			_roll_offers()
 			_build_shop())
+	if not _gear_pick.is_empty():
+		_build_gear_picker()
 	_build_deck()
+
+
+## Who gets the prop the player has clicked: a button for each survivor.
+func _build_gear_picker() -> void:
+	var data: Dictionary = Content.GEAR[_gear_pick]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_shop.add_child(row)
+	var ask := Label.new()
+	ask.text = "WHO GETS THE %s?" % str(data["name"]).to_upper()
+	BroadcastTheme.headline(ask, 16, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
+	row.add_child(ask)
+	for contestant: Contestant in _season.group:
+		if not contestant.is_alive():
+			continue
+		var refusal := _season.gear_refusal(_gear_pick, contestant)
+		var chip := _chip(row, "%s  ·  HP %d/%d%s" % [contestant.display_name, contestant.hp, contestant.max_hp, "  ·  %s" % contestant.perk_name() if contestant.perk != "plain" else ""])
+		chip.disabled = not refusal.is_empty()
+		chip.tooltip_text = refusal if not refusal.is_empty() else str(data["text"])
+		chip.pressed.connect(func() -> void:
+			if _season.buy_gear(_gear_pick, contestant):
+				_gear_bought = true
+			_gear_pick = ""
+			_build_shop())
 
 
 ## The deck, card by card, with whichever of the shop's two services the
@@ -443,7 +499,9 @@ func _show_casting() -> void:
 		var about := Label.new()
 		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		about.text = "%s%s   HP %d / %d   %s   hits count x%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name, contestant.hp, contestant.max_hp, contestant.perk_name() if contestant.perk != "plain" else "no perk", VitalsPanel.number(1.0 + Content.FAME_BONUS * contestant.fame), "   defiance %d" % contestant.defiance if contestant.defiance > 0 else ""]
-		about.tooltip_text = str(Content.PERKS[contestant.perk]["text"])
+		if not contestant.gear.is_empty():
+			about.text += "   carries %s" % Content.GEAR[contestant.gear]["name"]
+		about.tooltip_text = "\n".join(PackedStringArray([str(Content.PERKS[contestant.perk]["text"]), contestant.gear_text()])).strip_edges()
 		about.mouse_filter = Control.MOUSE_FILTER_STOP
 		about.add_theme_font_size_override("font_size", 15)
 		about.add_theme_color_override("font_color", BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
@@ -479,8 +537,40 @@ func _show_casting() -> void:
 		go.disabled = _picks.size() != open
 	for candidate: Contestant in candidates:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
-		var tile := _tile(pool, "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk], CANDIDATE_SIZE)
+		var type_id := str(StageView.look_of(candidate).get("type", "anyone"))
+		var type := str(Content.TYPES[type_id]["name"]) if type_id != "anyone" else ""
+		var tile := _tile(pool, "", CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
+		tile.tooltip_text = ("%s\n%s%s" % [perk, "%s. %s\n" % [type, Content.TYPES[type_id]["text"]] if not type.is_empty() else "", "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
+		# The tile's own text is left empty: a picture across the top, and the
+		# words under it.
+		var column := VBoxContainer.new()
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		column.add_theme_constant_override("separation", 2)
+		tile.add_child(column)
+		var picture := FigurePicture.new()
+		picture.contestant = candidate
+		picture.notes = PackedStringArray([type.to_upper(), "BACK AGAIN" if candidate.seasons > 0 else "", "GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"] if candidate.seasons > 0 else "", "ALREADY KNOWN" if candidate.fame > 0 else ""])
+		column.add_child(picture)
+		var words := Label.new()
+		words.text = "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk]
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.clip_text = true
+		words.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+		words.add_theme_font_size_override("font_size", 13)
+		words.add_theme_constant_override("line_spacing", -3)
+		column.add_child(words)
+		# The tile turns bright when it is picked or pointed at; the words go dark.
+		var recolour := func() -> void:
+			words.add_theme_color_override("font_color", BroadcastTheme.STUDIO if tile.button_pressed or tile.is_hovered() else BroadcastTheme.TEXT)
+		tile.mouse_entered.connect(recolour)
+		tile.mouse_exited.connect(recolour)
+		tile.toggled.connect(func(_pressed: bool) -> void: recolour.call_deferred())
+		recolour.call_deferred()
 		tile.toggle_mode = true
 		tile.button_pressed = _picks.has(candidate)
 		tile.disabled = open == 0
@@ -510,6 +600,31 @@ func _show_casting() -> void:
 		next_episode.emit(picks))
 	_box.add_child(go)
 	update.call()
+
+
+## A candidate as they will look on the stage, at the top of their tile,
+## with a few words beside them: what type of contestant they are, and
+## whether they have been on the show before.
+class FigurePicture:
+	extends Control
+
+	var contestant: Contestant
+	var notes := PackedStringArray()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(0.0, CANDIDATE_BAND)
+
+	func _draw() -> void:
+		if contestant == null:
+			return
+		var said := Array(notes).filter(func(note: String) -> bool: return not note.is_empty())
+		var middle := size.x * 0.5 if said.is_empty() else 34.0
+		draw_set_transform(Vector2(middle, CANDIDATE_BAND - 2.0), 0.0, Vector2(CANDIDATE_FIGURE, CANDIDATE_FIGURE))
+		StageView.WardrobeArt.paint_figure(self, StageView.look_of(contestant), "calm", "", BroadcastTheme.HEADLINE_FONT)
+		draw_set_transform(Vector2.ZERO)
+		for index in range(said.size()):
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(66.0, 26.0 + index * 15.0), str(said[index]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68.0, 11, BroadcastTheme.CYAN if index == 0 and not str(notes[0]).is_empty() else BroadcastTheme.GOLD)
 
 
 # --- Pieces ----------------------------------------------------------------------

@@ -11,10 +11,9 @@ signal picked(slot: int)
 
 const StageSet := preload("res://scripts/ui/panels/stage_set.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
+const Wardrobe := preload("res://scripts/game/wardrobe.gd")
+const WardrobeArt := preload("res://scripts/ui/wardrobe_art.gd")
 
-const SUITS: Array[Color] = [Color("ff8a3d"), Color("3dd6c6"), Color("b07cff"), Color("b8e04a"), Color("ff6fa8"), Color("ffd24a"), Color("5fb4ff"), Color("e2664f")]
-const SKINS: Array[Color] = [Color("f2c9a4"), Color("d9a377"), Color("a8744d"), Color("70482f")]
-const HAIRS: Array[Color] = [Color("2b1d16"), Color("6b4526"), Color("d8b25a"), Color("9a9aa6"), Color("b0432f")]
 ## Wall and floor colours for each room in Content.ROOMS.
 const PALETTES := {
 	"green": [Color("1f3d2b"), Color("14261b")],
@@ -43,10 +42,8 @@ const FX_SECONDS := 0.4
 ## picture is showing (which trails the rules while a roll plays out).
 class Actor:
 	var contestant: Contestant
-	var suit := Color.WHITE
-	var skin := Color.WHITE
-	var hair := Color.BLACK
-	var hair_style := 0
+	## What they look like, with any prop they carry (see look_of).
+	var look := {}
 	var phase := 0.0
 	var hp := 1
 	var max_hp := 1
@@ -109,58 +106,24 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
-## The suit colour a contestant's figure wears, so their monitor can match.
+## The colour of a contestant's number, on their bib and on their monitor.
 static func suit_of(contestant: Contestant) -> Color:
-	return SUITS[absi(contestant.display_name.hash()) % SUITS.size()]
+	return WardrobeArt.suit(look_of(contestant))
 
 
-## How a contestant looks, worked out from their name so it never changes:
-## {suit, skin, hair, style, phase}.
+## How a contestant looks (see Wardrobe), with any prop they have been
+## given on. Someone from an old save gets the look their name gives.
 static func look_of(contestant: Contestant) -> Dictionary:
-	var seed_value := absi(contestant.display_name.hash())
-	return {"suit": suit_of(contestant), "skin": SKINS[(seed_value / 7) % SKINS.size()], "hair": HAIRS[(seed_value / 31) % HAIRS.size()], "style": (seed_value / 131) % 4, "phase": (seed_value % 628) / 100.0}
+	if contestant.look.is_empty():
+		contestant.look = Wardrobe.of_name(contestant.display_name)
+	return WardrobeArt.wearing(contestant.look, contestant.gear)
 
 
-## Draws a head (12 units across at its widest) centred on `head`, on any
+## Draws a contestant's head (24 units across) centred on `head`, on any
 ## canvas that is being drawn. `face` is "calm", "low", "scared", "stare",
 ## "out" (unconscious) or "dead".
-static func draw_head(canvas: CanvasItem, head: Vector2, skin: Color, hair: Color, hair_style: int, face: String) -> void:
-	if hair_style == 2:
-		canvas.draw_rect(Rect2(head.x - 13.0, head.y - 6.0, 26.0, 24.0), hair)
-	canvas.draw_circle(head, 12.0, skin)
-	match hair_style:
-		0:
-			canvas.draw_rect(Rect2(head.x - 12.0, head.y - 13.0, 24.0, 8.0), hair)
-		1:
-			canvas.draw_circle(head + Vector2(0.0, -13.0), 6.0, hair)
-			canvas.draw_rect(Rect2(head.x - 11.0, head.y - 12.0, 22.0, 6.0), hair)
-		2:
-			canvas.draw_rect(Rect2(head.x - 12.0, head.y - 13.0, 24.0, 7.0), hair)
-	var ink := Color("07060c")
-	match face:
-		"dead":
-			for eye: float in [-5.0, 5.0]:
-				canvas.draw_line(head + Vector2(eye - 2.0, -4.0), head + Vector2(eye + 2.0, 0.0), ink, 1.5)
-				canvas.draw_line(head + Vector2(eye - 2.0, 0.0), head + Vector2(eye + 2.0, -4.0), ink, 1.5)
-			return
-		"out":
-			canvas.draw_line(head + Vector2(-7.0, -2.0), head + Vector2(-3.0, -2.0), ink, 1.5)
-			canvas.draw_line(head + Vector2(3.0, -2.0), head + Vector2(7.0, -2.0), ink, 1.5)
-			return
-	var wide := 2.8 if face == "scared" else 1.8
-	if face == "stare":
-		# Looking at you: wide white eyes, small pupils dead centre.
-		canvas.draw_circle(head + Vector2(-5.0, -2.0), 3.6, Color.WHITE)
-		canvas.draw_circle(head + Vector2(5.0, -2.0), 3.6, Color.WHITE)
-		wide = 1.4
-	canvas.draw_circle(head + Vector2(-5.0, -2.0), wide, ink)
-	canvas.draw_circle(head + Vector2(5.0, -2.0), wide, ink)
-	if face == "scared":
-		canvas.draw_circle(head + Vector2(0.0, 6.0), 2.6, ink)
-	elif face == "low":
-		canvas.draw_line(head + Vector2(-4.0, 7.0), head + Vector2(4.0, 5.0), ink, 1.5)
-	else:
-		canvas.draw_line(head + Vector2(-3.5, 6.0), head + Vector2(3.5, 6.0), ink, 1.5)
+static func draw_head(canvas: CanvasItem, head: Vector2, look: Dictionary, face: String) -> void:
+	WardrobeArt.paint_head(canvas, head, look, face)
 
 
 ## How a card's hit is drawn: "zap", "fire", "splash" or "slash".
@@ -210,13 +173,9 @@ func show_encounter(encounter_id: String) -> void:
 
 func _cast(contestant: Contestant) -> Actor:
 	var actor := Actor.new()
-	var look := look_of(contestant)
 	actor.contestant = contestant
-	actor.suit = look["suit"]
-	actor.skin = look["skin"]
-	actor.hair = look["hair"]
-	actor.hair_style = int(look["style"])
-	actor.phase = float(look["phase"])
+	actor.look = look_of(contestant)
+	actor.phase = (absi(contestant.display_name.hash()) % 628) / 100.0
 	return actor
 
 
@@ -405,7 +364,7 @@ func _update_set() -> void:
 		_set_stale = false
 		var looks: Array[Dictionary] = []
 		for actor in _actors:
-			looks.append({"suit": actor.suit, "skin": actor.skin, "hair": actor.hair, "style": actor.hair_style})
+			looks.append(actor.look)
 		_set.cast(looks)
 	var slot_xs := PackedFloat32Array()
 	for slot in range(_actors.size()):
@@ -779,21 +738,10 @@ func _draw_actor(slot: int) -> void:
 		var grey := 0.0 if alive else 0.65
 		if alive and actor.away:
 			grey = 0.45
-		var suit := _tint(actor, actor.suit, grey)
-		var skin := _tint(actor, actor.skin, grey)
-		var hair := _tint(actor, actor.hair, grey)
-		var dark := _tint(actor, actor.suit.darkened(0.45), grey)
+		var shade := func(base: Color) -> Color: return _tint(actor, base, grey)
 		var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
-		draw_rect(Rect2(-10.0 + stride, -legs, 8.0, legs), dark)
-		draw_rect(Rect2(2.0 - stride, -legs, 8.0, legs), dark)
+		WardrobeArt.paint_figure(self, actor.look, _face(actor), str(slot + 1), BroadcastTheme.HEADLINE_FONT, legs, stride, actor.braced or actor.knock > 0.2, shade)
 		var waist := -legs
-		var arms_up := actor.braced or actor.knock > 0.2
-		draw_rect(Rect2(-19.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
-		draw_rect(Rect2(13.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
-		draw_rect(Rect2(-13.0, waist - 40.0, 26.0, 40.0), suit)
-		draw_rect(Rect2(-7.0, waist - 32.0, 14.0, 13.0), _tint(actor, Color("f4ecff"), grey))
-		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(-7.0, waist - 21.0), str(slot + 1), HORIZONTAL_ALIGNMENT_CENTER, 14.0, 12, Color("07060c"))
-		draw_head(self, Vector2(0.0, waist - 53.0), skin, hair, actor.hair_style, _face(actor))
 		if actor.shielded and alive:
 			draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
 	# Everything from here is drawn upright, in stage space.

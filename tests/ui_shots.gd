@@ -267,13 +267,17 @@ func _figures(folder: String) -> void:
 	camera.position = Vector3(0.0, 1.9, 15.0)
 	camera.rotation_degrees = Vector3(-3.0, 0.0, 0.0)
 	world.add_child(camera)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var types: Array[String] = []
+	types.assign(Content.TYPES.keys())
+	var people := CastGenerator.roll_cast(60, rng, [], types, 11)
 	for index in range(STATES.size()):
 		var figure: Node3D = ContestantFigure.new()
 		world.add_child(figure)
 		# The two on the floor need a body's length each.
 		figure.position = Vector3(index * 1.6 - 9.4 + maxf(0.0, index - 9.0) * 1.3, 0.0, 0.0)
-		var look := {"suit": StageView.SUITS[index % StageView.SUITS.size()], "skin": StageView.SKINS[index % StageView.SKINS.size()], "hair": StageView.HAIRS[index % StageView.HAIRS.size()], "style": index % 4}
-		figure.call("dress", look, index % 5 + 1)
+		figure.call("dress", StageView.look_of(people[index]), index % 5 + 1)
 		figure.call("hold", STATES[index][0], STATES[index][1])
 		figure.call("face", STATES[index][2])
 		if STATES[index][2] == "dead":
@@ -282,7 +286,64 @@ func _figures(folder: String) -> void:
 	camera.position = Vector3(-4.2, 3.4, 6.2)
 	camera.rotation_degrees = Vector3(-22.0, -16.0, 0.0)
 	camera.fov = 38.0
-	await _save(viewport, "%s/figures_raised.png" % folder)
+	await _save_and_keep(viewport, "%s/figures_raised.png" % folder)
+	# A crowd of them, to see how far the wardrobe goes: as models, then
+	# drawn, then the rare arrivals drawn.
+	for child in world.get_children():
+		if child.get_script() == ContestantFigure:
+			child.queue_free()
+	for index in range(24):
+		var figure: Node3D = ContestantFigure.new()
+		world.add_child(figure)
+		figure.position = Vector3((index % 12) * 1.55 - 8.5, 0.0, -3.4 if index < 12 else 0.0)
+		figure.call("dress", StageView.look_of(people[index + 11]), index % 5 + 1)
+		figure.call("hold", "idle", 0.3 + index * 0.1)
+	camera.position = Vector3(0.0, 3.2, 14.0)
+	camera.rotation_degrees = Vector3(-9.0, 0.0, 0.0)
+	camera.fov = 26.0
+	await _save(viewport, "%s/wardrobe_models.png" % folder)
+	var crowd := FigureSheet.new()
+	crowd.people = people
+	await _save(_viewport(Vector2i(1500, 640), crowd), "%s/wardrobe_drawn.png" % folder)
+	var eggs := FigureSheet.new()
+	var Wardrobe := StageView.Wardrobe
+	for egg: String in Wardrobe.EGGS:
+		var arrival := Contestant.new()
+		arrival.display_name = egg
+		arrival.look = Wardrobe.of_name(egg)
+		arrival.look.merge(Wardrobe.EGGS[egg]["look"], true)
+		eggs.people.append(arrival)
+	for gear: String in Content.GEAR:
+		var carrier := Contestant.new()
+		carrier.display_name = gear
+		carrier.look = Wardrobe.of_name(gear)
+		carrier.gear = gear
+		eggs.people.append(carrier)
+	eggs.captions = true
+	await _save(_viewport(Vector2i(1500, 330), eggs), "%s/wardrobe_eggs_and_props.png" % folder)
+
+
+## A sheet of drawn figures, twenty to a row.
+class FigureSheet:
+	extends ColorRect
+
+	var people: Array[Contestant] = []
+	var captions := false
+
+	func _init() -> void:
+		color = Color("14301f")
+
+	func _draw() -> void:
+		for index in range(people.size()):
+			var at := Vector2(40.0 + (index % 20) * 73.0, 150.0 + floorf(index / 20.0) * 160.0)
+			draw_set_transform(at, 0.0, Vector2(1.15, 1.15))
+			var look := StageView.look_of(people[index])
+			var faces: Array[String] = ["calm", "calm", "scared", "low", "calm"]
+			StageView.WardrobeArt.paint_figure(self, look, faces[index % faces.size()], str(index % 5 + 1), BroadcastTheme.HEADLINE_FONT, 30.0, 0.0, index % 7 == 3)
+			if captions:
+				draw_set_transform(at)
+				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(-34.0, 18.0), people[index].display_name, HORIZONTAL_ALIGNMENT_CENTER, 68.0, 11, Color.WHITE)
+		draw_set_transform(Vector2.ZERO)
 
 
 func _save_and_keep(viewport: SubViewport, path: String) -> void:

@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -542,7 +542,7 @@ func _test_network_tree() -> void:
 		for required: String in node["requires"]:
 			sound = sound and Network.NODES.has(required)
 		for id: String in node.get("unlocks", []):
-			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.PERKS.has(id) or Content.ENCOUNTERS.has(id) or Content.BACKSTAGE.has(id))
+			sound = sound and (Content.CARDS.has(id) or Content.SPONSORS.has(id) or Content.ROOMS.has(id) or Content.PERKS.has(id) or Content.ENCOUNTERS.has(id) or Content.BACKSTAGE.has(id) or Content.TYPES.has(id) or Content.GEAR.has(id))
 			unlockable[id] = true
 		if node.has("format"):
 			sound = sound and Network.FORMATS.has(node["format"])
@@ -1772,6 +1772,141 @@ func _test_channel_13() -> void:
 	_check(loaded.watched == profile.watched and loaded.spared == profile.spared, "what you've watched and who you've spared are saved")
 	DirAccess.remove_absolute(profile.path)
 	DirAccess.remove_absolute(folder)
+	_finished = true
+
+
+func _test_wardrobe_and_types() -> void:
+	var Wardrobe := CastGenerator.Wardrobe
+	var anyone: Array[String] = ["anyone"]
+	var first := Wardrobe.roll("Brenda Pocket", anyone, 7)
+	_check(first == Wardrobe.roll("Brenda Pocket", anyone, 7) and first != Wardrobe.roll("Brenda Pocket", anyone, 8), "a look comes from the name and the season, and is the same every time it is asked for")
+	for key: String in ["type", "egg", "suit", "skin", "hair", "cut", "beard", "hat", "glasses", "top", "bottom", "jacket", "extra", "shoes"]:
+		_check(first.has(key), "a look says what the %s is" % key)
+	# A hundred walk-ins should not look alike.
+	var seen := {}
+	var eggs := 0
+	for index in range(2000):
+		var look := Wardrobe.roll("Person %d" % index, anyone, 3)
+		if index < 100:
+			seen[str(look)] = true
+		eggs += 0 if str(look["egg"]).is_empty() else 1
+	_check(seen.size() >= 99, "a hundred people turn up in a hundred different outfits (%d)" % seen.size())
+	_check(eggs > 15 and eggs < 90, "and now and then one of them is something else entirely (%d in 2,000)" % eggs)
+	# A type leans: the loading dock wears hard hats, walk-ins mostly don't.
+	var dock: Array[String] = ["trades"]
+	var hard_hats := {"anyone": 0, "trades": 0}
+	for index in range(400):
+		hard_hats["anyone"] += 1 if Wardrobe.roll("Person %d" % index, anyone, 3)["hat"] == "hardhat" else 0
+		hard_hats["trades"] += 1 if Wardrobe.roll("Person %d" % index, dock, 3)["hat"] == "hardhat" else 0
+	_check(hard_hats["trades"] > hard_hats["anyone"] * 4, "a type dresses its own way (%d hard hats against %d)" % [hard_hats["trades"], hard_hats["anyone"]])
+	# And runs to its perks: gym regulars are Tough or Hardy more than most.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var plain := CastGenerator.roll_cast(100, rng, [], anyone, 5)
+	rng.seed = 5
+	var gym: Array[String] = ["gym"]
+	var regulars := CastGenerator.roll_cast(100, rng, [], gym, 5)
+	var count := func(cast: Array[Contestant]) -> int:
+		return cast.filter(func(contestant: Contestant) -> bool: return contestant.perk == "tough" or contestant.perk == "hardy").size()
+	_check(count.call(regulars) > count.call(plain) and regulars.all(func(contestant: Contestant) -> bool: return contestant.look["type"] == "gym"), "a type runs to its perks (%d Tough or Hardy against %d)" % [count.call(regulars), count.call(plain)])
+	var names := func(cast: Array[Contestant]) -> Array:
+		return cast.map(func(contestant: Contestant) -> String: return contestant.display_name)
+	_check(names.call(plain) == names.call(regulars), "and dressing the cast takes nothing from the season's dice")
+	# A new showrunner casts walk-ins only; an open call adds a type.
+	var profile := Profile.new()
+	var season := Season.new(4, profile)
+	_check(season.cast.all(func(contestant: Contestant) -> bool: return contestant.look["type"] == "anyone"), "a new showrunner's cast is all walk-ins")
+	profile.bought.append_array(["agency", "call_students"])
+	var open_call := Season.new(4, profile)
+	_check(open_call.cast.any(func(contestant: Contestant) -> bool: return contestant.look["type"] == "students") and not open_call.cast.any(func(contestant: Contestant) -> bool: return contestant.look["type"] == "office"), "Freshers' Week puts students in the cast and nobody else new")
+	var saved := Contestant.from_dict(JSON.parse_string(JSON.stringify(open_call.cast[0].to_dict())))
+	_check(str(saved.look["hat"]) == str(open_call.cast[0].look["hat"]) and int(saved.look["suit"]) == int(open_call.cast[0].look["suit"]), "a look survives the save file")
+	_finished = true
+
+
+func _test_coming_back() -> void:
+	var profile := Profile.new()
+	var season := Season.new(6, profile)
+	season.begin_episode()
+	var leaver := season.group[0]
+	var runner := season.group[1]
+	var victim := season.group[2]
+	runner.escaped = true
+	victim.hp = 0
+	for contestant in season.group:
+		contestant.spectacle = 50.0
+	season.end_episode()
+	_check(season.write_out(leaver), "someone can be written out")
+	_check(season.got_out.size() == 2 and str(season.got_out[0]["name"]) == runner.display_name and int(season.got_out[1]["seasons"]) == 1, "whoever escapes or is written out has got out of the season")
+	profile.add_season(season)
+	_check(profile.alumni.size() == 2 and not profile.alumni.any(func(saved: Dictionary) -> bool: return str(saved["name"]) == victim.display_name), "and the profile remembers them, and not the dead")
+	var without := Season.new(7, profile)
+	_check(without.alumni_pool.is_empty() and not without.casting_call().any(func(candidate: Contestant) -> bool: return candidate.seasons > 0), "nobody comes back until the agency asks")
+	profile.bought.append_array(["agency", "widernet", "headhunters", "alumni"])
+	var reunion := Season.new(7, profile)
+	var call := reunion.casting_call()
+	var back := call.filter(func(candidate: Contestant) -> bool: return candidate.seasons > 0)
+	_check(back.size() == 1 and back[0].display_name == leaver.display_name and back[0].fame == 1 and back[0].hp == back[0].max_hp and call.size() == Content.GROUP_SIZE + reunion.casting_extra, "with Where Are They Now, one of them answers the first casting call, rested and already known")
+	_check(str(back[0].look["hat"]) == str(leaver.look["hat"]), "looking as they did")
+	reunion.begin_episode(back)
+	back[0].hp = 0
+	for contestant in reunion.group:
+		contestant.spectacle = 50.0
+	reunion.end_episode()
+	var next_call := reunion.casting_call()
+	_check(next_call.filter(func(candidate: Contestant) -> bool: return candidate.seasons > 0).size() == 1, "and another answers the next")
+	profile.add_season(reunion)
+	_check(not profile.alumni.any(func(saved: Dictionary) -> bool: return str(saved["name"]) == leaver.display_name), "someone who comes back and dies doesn't come back again")
+	# The finalists of a renewed season get out too.
+	var finale := Season.new(9)
+	finale.episode_index = finale.episode_count() - 1
+	finale.begin_episode()
+	for contestant in finale.group:
+		contestant.spectacle = 5000.0
+	for rival in finale.rivals:
+		rival["total"] = 0
+	var results := finale.end_episode()
+	_check(finale.state == Season.State.RENEWED and finale.got_out.size() == Content.GROUP_SIZE, "everyone still standing when a season is renewed has got out of it (%s)" % results["passed"])
+	var today := Season.daily_season("2026-10-01")
+	today.got_out.append(leaver.to_dict())
+	var before := profile.alumni.size()
+	profile.add_season(today)
+	_check(profile.alumni.size() == before, "nobody comes back from today's broadcast")
+	_finished = true
+
+
+func _test_props() -> void:
+	var season := Season.new(12)
+	season.budget = 500
+	_check(Content.GEAR.has(str(season.shop_offers()["gear"])), "the shop offers a prop")
+	var fresh := Season.new(12, Profile.new())
+	_check(str(fresh.shop_offers()["gear"]).is_empty(), "but not before the agency has a prop cupboard")
+	season.begin_episode()
+	var carrier := season.group[0]
+	var other := season.group[1]
+	carrier.perk = "fragile"
+	other.perk = "tough"
+	_check(not season.gear_refusal("helmet", other).is_empty() and season.gear_refusal("helmet", carrier).is_empty(), "a prop is no use to someone who already is what it makes them")
+	_check(season.buy_gear("helmet", carrier) and carrier.gear == "helmet" and season.budget == 500 - int(Content.GEAR["helmet"]["price"]), "a prop is bought for a survivor")
+	_check(carrier.has_trait("tough") and carrier.has_trait("fragile") and not other.has_trait("fragile"), "and makes them count as having its perk as well as their own")
+	_check(not season.buy_gear("mic", carrier), "one prop each")
+	var episode := _episode([carrier, other], ["laser"], [], [])
+	var hp := carrier.hp
+	episode.play(0, 0)
+	_check(carrier.hp == hp - 2, "Fragile in a crash helmet comes out even (lost %d)" % (hp - carrier.hp))
+	var padded := season.group[2]
+	var top := padded.max_hp
+	padded.hp = 3
+	_check(season.buy_gear("padding", padded) and padded.max_hp == top + 5 and padded.hp == 8, "a padded vest adds health on the spot")
+	var stubborn := season.group[3]
+	stubborn.perk = "plain"
+	season.buy_gear("shield", stubborn)
+	_check(stubborn.refuses_death(), "a prop shield lets them refuse one death an episode")
+	var saved := Contestant.from_dict(JSON.parse_string(JSON.stringify(padded.to_dict())))
+	_check(saved.gear == "padding" and saved.max_hp == top + 5, "a prop survives the save file")
+	# Leaving the show, the prop goes back in the cupboard.
+	season.write_out(padded)
+	_check(str(season.got_out[0]["gear"]).is_empty() and int(season.got_out[0]["max_hp"]) == top, "and stays behind when its carrier leaves")
 	_finished = true
 
 

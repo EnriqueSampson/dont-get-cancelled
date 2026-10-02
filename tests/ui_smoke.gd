@@ -267,6 +267,9 @@ func _run(path: String) -> void:
 		await process_frame
 	var caption: Label = _flow.programme.get("_caption")
 	_check(not episode.cut_in_pending() and not _flow.get("_busy") and caption.text.contains("CUTS IN"), "and plays out as a roll of its own")
+	# Whoever these three are this season, they need to be alive for this.
+	for slot: int in [2, 3, 4]:
+		episode.contestants[slot].hp = maxi(1, episode.contestants[slot].hp)
 	episode.contestants[2].hidden = true
 	episode.contestants[3].on_segment = true
 	episode.contestants[4].defiance = 5

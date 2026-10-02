@@ -61,7 +61,7 @@ const COLUMNS: Array[String] = ["SYNDICATION", "PRODUCTION", "CRAFT", "HAZARDS",
 const TREES := {
 	"network": {"tab": "THE NETWORK", "name": "THE NETWORK", "columns": COLUMNS, "currency": "royalties", "about": ""},
 	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["PRECISION", "CHAOS", "FIRST AID", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
-	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
+	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS", "OPEN CALLS", "STREET CASTING", "PROPS"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
 	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE DESK", "THE ROLL", "THE BOOKS", "THE DECK", "THE SAFETY NET"], "currency": "royalties", "about": "Your desk is how you play: airtime, what a close call pays, what the shop charges, the deck you start with, and what happens when you fall just short. Some of it can be bought more than once."},
 	"resistance": {"tab": "THE OTHER LEDGER", "name": "THE RESISTANCE", "columns": [], "currency": "trust", "about": "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."},
 }
@@ -145,6 +145,16 @@ const NODES := {
 	"severance": {"tree": "talent", "name": "SEVERANCE", "text": "Writing a contestant out pays $15: the agency buys the contract back.", "ranks": 2, "cost": 35, "requires": ["agency"], "at": Vector2i(3, 1), "perks": {"write_out_pay": 15}},
 	"retainers": {"tree": "talent", "name": "RETAINERS", "text": "A bribe costs $10 less.", "ranks": 2, "cost": 50, "requires": ["severance"], "at": Vector2i(3, 2), "perks": {"bribe_discount": 10}},
 	"signing": {"tree": "talent", "name": "SIGNING BONUSES", "text": "Every season starts with $20 more.", "ranks": 2, "cost": 60, "requires": ["retainers"], "at": Vector2i(3, 3), "perks": {"budget": 20}},
+	"alumni": {"tree": "talent", "name": "WHERE ARE THEY NOW", "text": "People who got out of an earlier season alive (finalists of a renewed season, anyone written out, anyone who escaped) turn up at later casting calls, one a call, already known to the audience.", "cost": 60, "requires": ["headhunters"], "at": Vector2i(1, 4), "perks": {"alumni": 1}},
+	"call_students": {"tree": "talent", "name": "FRESHERS' WEEK", "text": "Hoodies, beanies, backpacks and lab coats. More often Lucky or a Fainter.", "cost": 30, "requires": ["agency"], "at": Vector2i(4, 1), "unlocks": ["students"]},
+	"call_office": {"tree": "talent", "name": "THE TEMP AGENCY", "text": "Shirts, ties, blazers and lanyards. More often Loyal, Jumpy or a Pleader.", "cost": 40, "requires": ["call_students"], "at": Vector2i(4, 2), "unlocks": ["office"]},
+	"call_gym": {"tree": "talent", "name": "THE GYM NOTICEBOARD", "text": "Headbands, vests, shorts and tracksuits. More often Tough or Hardy.", "cost": 50, "requires": ["call_office"], "at": Vector2i(4, 3), "unlocks": ["gym"]},
+	"call_trades": {"tree": "talent", "name": "THE LOADING DOCK", "text": "Hard hats, hi-vis, overalls and aprons. More often Tough, a Hothead or Conductive.", "cost": 30, "requires": ["agency"], "at": Vector2i(5, 1), "unlocks": ["trades"]},
+	"call_bingo": {"tree": "talent", "name": "THE BINGO HALL", "text": "Cardigans, bowler hats and reading glasses. More often a Veteran or Stubborn, and more often Fragile or Brittle.", "cost": 40, "requires": ["call_trades"], "at": Vector2i(5, 2), "unlocks": ["bingo"]},
+	"call_showbiz": {"tree": "talent", "name": "DRAMA SCHOOL", "text": "Sunglasses, scarves, berets and spots. More often a Ham, Dramatic or Beloved.", "cost": 50, "requires": ["call_bingo"], "at": Vector2i(5, 3), "unlocks": ["showbiz"]},
+	"props1": {"tree": "talent", "name": "THE PROP CUPBOARD", "text": "The shop offers one prop a visit. Hand it to a survivor and it is theirs until they leave the show.", "cost": 45, "requires": ["agency"], "at": Vector2i(6, 1), "unlocks": ["helmet", "padding", "lanyard"]},
+	"props2": {"tree": "talent", "name": "THE STUNT COORDINATOR", "cost": 65, "requires": ["props1"], "at": Vector2i(6, 2), "unlocks": ["mic", "charm"]},
+	"props3": {"tree": "talent", "name": "THE ARMOURY KEY", "cost": 90, "requires": ["props2"], "at": Vector2i(6, 3), "unlocks": ["sword", "shield"]},
 	# Your desk: how you play.
 	"yourdesk": {"tree": "desk", "name": "YOUR DESK", "text": "Desk 03. A chair, a wall of monitors and a drawer that sticks. Everything on it can be better.", "cost": 40, "requires": ["pilot"], "at": Vector2i(2, 0), "centre": true, "prop": "sets"},
 	"coldopen": {"tree": "desk", "name": "A LONGER COLD OPEN", "text": "+1 airtime in the first room of every episode.", "cost": 90, "requires": ["yourdesk"], "at": Vector2i(0, 1), "perks": {"airtime_first": 1}},
@@ -227,7 +237,7 @@ static func describe(node_id: String) -> String:
 		return str(node["text"]) + room
 	var names := PackedStringArray()
 	for id: String in node.get("unlocks", []):
-		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.PERKS, Content.ENCOUNTERS, Content.BACKSTAGE]:
+		for pool: Dictionary in [Content.CARDS, Content.SPONSORS, Content.ROOMS, Content.PERKS, Content.ENCOUNTERS, Content.BACKSTAGE, Content.TYPES, Content.GEAR]:
 			if pool.has(id):
 				names.append(str(pool[id]["name"]).capitalize())
 	return "Adds %s.%s%s" % [", ".join(names), " %s" % node["text"] if node.has("text") else "", room]
@@ -270,7 +280,7 @@ static func kind(node_id: String) -> String:
 	var unlocks: Array = node.get("unlocks", [])
 	if unlocks.is_empty():
 		return "perk"
-	if Content.PERKS.has(unlocks[0]):
+	if Content.PERKS.has(unlocks[0]) or Content.TYPES.has(unlocks[0]) or Content.GEAR.has(unlocks[0]):
 		return "perk"
 	if Content.CARDS.has(unlocks[0]):
 		return "cards"

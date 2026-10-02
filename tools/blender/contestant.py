@@ -1,16 +1,20 @@
-"""A contestant: the figure the stage draws (scripts/ui/panels/stage_view.gd),
-as a model. A boiler suit with a white bib for their number, darker legs, a
-big round head, and one of three haircuts or none.
+"""A contestant: the figure the stage draws, as a model. A body in parts (a
+torso with a bib for their number, arms and legs in two halves, a big round
+head) and six faces.
 
 One file, assets/models/contestants/contestant.glb, serves every contestant.
-The colours are not baked in: the parts keep materials named Suit, Legs,
-Sleeve, Skin, Hair, Bib, Ink and White, and the game recolours them per
-contestant (scripts/models/contestant_figure.gd). The haircuts (Hair0, Hair1,
-Hair2) and the faces (FaceCalm, FaceLow, FaceScared, FaceStare, FaceOut,
-FaceDead) are all in the file, and the game shows one of each.
+The colours are not baked in: the parts keep materials named Suit (the
+torso), Sleeve and Forearm, Legs and Shins, Shoes, Skin, Bib, Ink and White,
+and the game recolours them per contestant, so a T-shirt is a Forearm in skin
+colour and shorts are Shins in skin colour. Hair, hats, glasses and the rest
+of what someone wears are not in the file: the game builds them onto the
+Head, Torso, ArmL/R, LegL/R and KneeL/R nodes from scripts/ui/wardrobe_art.gd,
+which draws the same things on the 2D figure. The faces (FaceCalm, FaceLow,
+FaceScared, FaceStare, FaceOut, FaceDead) are all in the file, and the game
+shows one.
 
-Animations: idle, walk, run, brace (arms up while a roll spins), hit, low
-(badly hurt), brink (on their knees at 1 HP), death, cheer, still.
+Animations: still, idle, walk, run, brace (arms up while a roll spins), hit,
+low (badly hurt), brink (on their knees at 1 HP), death, cheer.
 
 Run from the repo root:
 
@@ -53,9 +57,11 @@ def build():
     common.reset_scene()
     suit = common.material("Suit", (1.0, 0.54, 0.24))
     legs = common.material("Legs", (0.55, 0.3, 0.13))
+    shins = common.material("Shins", (0.55, 0.3, 0.13))
+    shoes = common.material("Shoes", (0.1, 0.09, 0.12))
     sleeve = common.material("Sleeve", (0.85, 0.46, 0.2))
+    forearm = common.material("Forearm", (0.85, 0.46, 0.2))
     skin = common.material("Skin", (0.85, 0.64, 0.47))
-    hair = common.material("Hair", (0.17, 0.11, 0.09))
     bib = common.material("Bib", (0.96, 0.93, 1.0))
     ink = common.material("Ink", (0.03, 0.02, 0.05))
     white = common.material("White", (1.0, 1.0, 1.0))
@@ -70,8 +76,8 @@ def build():
         leg = common.empty("Leg" + name, body, u(side * 6, 0, 30))
         common.part("cube", "Thigh", legs, leg, u(0, 0, -7.5), scale=u(8, 9, 15), size=1)
         knee = common.empty("Knee" + name, leg, u(0, 0, -15))
-        common.part("cube", "Shin", legs, knee, u(0, 0, -7.5), scale=u(8, 9, 15), size=1)
-        common.part("cube", "Shoe", ink, knee, u(0, -1, -13.5), scale=u(8.6, 11, 3), size=1)
+        common.part("cube", "Shin", shins, knee, u(0, 0, -7.5), scale=u(8, 9, 15), size=1)
+        common.part("cube", "Shoe", shoes, knee, u(0, -1, -13.5), scale=u(8.6, 11, 3), size=1)
         pivots["leg" + name] = leg
         pivots["knee" + name] = knee
         rest[leg] = u(side * 6, 0, 30)
@@ -83,7 +89,8 @@ def build():
     common.part("cube", "Number", bib, torso, u(0, -7.6, 25.5), scale=u(14, 1, 13), size=1)
     for name, side in (("L", -1), ("R", 1)):
         arm = common.empty("Arm" + name, torso, u(side * 16.5, 0, 38))
-        common.part("cube", "Sleeve", sleeve, arm, u(0, 0, -10), scale=u(6.5, 7.5, 22), size=1)
+        common.part("cube", "Sleeve", sleeve, arm, u(0, 0, -5), scale=u(6.5, 7.5, 12), size=1)
+        common.part("cube", "Forearm", forearm, arm, u(0, 0, -16), scale=u(6.3, 7.3, 11), size=1)
         smooth(common.part("sphere", "Hand", skin, arm, u(0, 0, -23.5), radius=3.6 * U, segments=10, ring_count=6))
         pivots["arm" + name] = arm
         rest[arm] = u(side * 16.5, 0, 38)
@@ -91,19 +98,6 @@ def build():
     head = common.empty("Head", torso, u(0, 0, 53))
     rest[head] = u(0, 0, 53)
     smooth(common.part("sphere", "Skull", skin, head, (0, 0, 0), radius=HEAD * U, segments=20, ring_count=12))
-
-    # Haircuts. The game shows one, or none.
-    def cap(parent, flatten, raise_by):
-        return smooth(common.part("sphere", "Cap", hair, parent, u(0, 1.5, raise_by), scale=(1.0, 1.0, flatten), radius=12.7 * U, segments=18, ring_count=10))
-
-    flat_top = common.empty("Hair0", head)
-    cap(flat_top, 0.62, 5.5)
-    topknot = common.empty("Hair1", head)
-    cap(topknot, 0.5, 6.5)
-    smooth(common.part("sphere", "Bun", hair, topknot, u(0, 1, 14.5), radius=5.5 * U, segments=12, ring_count=8))
-    long_hair = common.empty("Hair2", head)
-    cap(long_hair, 0.62, 5.5)
-    common.part("cube", "Curtain", hair, long_hair, u(0, 8, -4), scale=u(25, 8, 26), size=1)
 
     # Faces. The game shows one.
     def eye(parent, side, radius, mat=ink, proud=0.0):
