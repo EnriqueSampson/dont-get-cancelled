@@ -222,7 +222,7 @@ static func pages() -> Array[Dictionary]:
 		]},
 		{"title": "CREDITS", "sections": [
 			{"heading": "MUSIC", "lines": [
-				"\"Happy Happy Game Show\", \"Hot Swing\", \"Sneaky Snitch\", \"Investigations\", \"Local Forecast - Elevator\" and \"Lobby Time\" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/",
+				"\"Lobby Time\", \"Happy Happy Game Show\" and \"Local Forecast - Elevator\" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/",
 			]},
 			{"heading": "SOUND", "lines": [
 				"Interface Sounds, Impact Sounds, Casino Audio, Music Jingles and Voiceover Pack by Kenney (kenney.nl). Public domain (CC0).",

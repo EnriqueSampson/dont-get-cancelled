@@ -1,12 +1,9 @@
 Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons:
 By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/
 
-  "Happy Happy Game Show"       happy_happy_game_show.mp3
-  "Hot Swing"                   hot_swing.mp3
-  "Sneaky Snitch"               sneaky_snitch.mp3
-  "Investigations"              investigations.mp3
-  "Local Forecast - Elevator"   local_forecast_elevator.mp3
   "Lobby Time"                  lobby_time.mp3
+  "Happy Happy Game Show"       happy_happy_game_show.mp3
+  "Local Forecast - Elevator"   local_forecast_elevator.mp3
 
 The licence asks for this credit wherever the music is used. The game shows
 it on the last page of the handbook (H).

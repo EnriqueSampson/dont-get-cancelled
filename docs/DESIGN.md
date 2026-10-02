@@ -18,6 +18,7 @@ You're the loyal showrunner of a deadly game show, working for the System. Each 
 
 - **Single player.** No networking.
 - **The player's role:** the System's loyal showrunner at the start, who slowly turns (the long story). The turn is the player's choice: there is a loyal ending and a rebel one.
+- **The System is a woman** (decided October 2, 2026). She is the boss of the show, and the announcer's voice is hers. Write her as "she".
 - **The season:** 100 contestants go in. Survivors become stars, and stars try to break the System: they sabotage hazards and shield weaker contestants. Your best ratings are also your biggest threat.
 - **Idle progression between runs** (the developer's preferred kind of incremental): reruns earn while away and feed a sprawling Network tree of unlocks. Built: 96 nodes across five trees so far (the Network, the Backlot, the Talent Agency, Your Desk, and the resistance), some of them bought in ranks.
 - **Naming:** contestants are "contestants", never "crawlers". Sponsors and copy are invented: no real brands, and nothing from *Dungeon Crawler Carl* (whose main plot is also stars breaking a game show from inside, so keep our own spin: the producer as protagonist and the keep-them-barely-alive mechanic).

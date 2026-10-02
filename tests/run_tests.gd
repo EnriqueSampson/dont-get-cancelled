@@ -1954,11 +1954,12 @@ func _test_sounds() -> void:
 	_check(Library.files("cards/card-slide").size() == 8 and Library.files("interface/click_001").size() == 1, "a family is all its takes, and a plain sound is one file")
 	_check(Library.files("none").is_empty() and Library.files("synth/hit").is_empty() and Library.files("cards/no-such-thing").is_empty() and not Library.exists("cards/no-such-thing"), "silence, a synthesised sound and a name that isn't there have no files")
 	_check(Library.label("none") == "Silence" and Library.label("cards/card-slide").contains("8 takes"), "a sound has a name a person can read")
-	_check(SoundBoard.pick("hit") == "impacts/impactPunch_heavy", "a cue plays the game's pick")
+	var ours := str(Library.CUES["hit"]["pick"])
+	_check(SoundBoard.pick("hit") == ours, "a cue plays the game's pick")
 	Settings.sound_picks["hit"] = "synth/hit"
 	_check(SoundBoard.pick("hit") == "synth/hit", "unless the player has picked another")
 	Settings.sound_picks["hit"] = "impacts/gone"
-	_check(SoundBoard.pick("hit") == "impacts/impactPunch_heavy", "and a pick that no longer exists falls back to the game's")
+	_check(SoundBoard.pick("hit") == ours, "and a pick that no longer exists falls back to the game's")
 	Settings.sound_picks = {}
 	# The board can find a stream for every cue's pick.
 	var board := SoundBoard.new()

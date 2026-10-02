@@ -87,7 +87,13 @@ Every sound was a synthesised placeholder and there was no music. Now every mome
 - **The gasp is real now.** The developer set up a Freesound API key, and 26 public-domain crowd reactions came in through it: sixteen gasps, five boos, groans, an "aww". The game's gasp is the most downloaded and best rated of them ("Crowd gasp", rated 4.8 by 193 people), a second one plays when someone dies, and a boo plays when the show is cancelled. That makes 29 cues. They were chosen by their ratings, not by ear.
 - **Cost:** about 38 MB more in the project and in each build, 29 MB of it the six music tracks. Three of them will go once three are picked.
 
-What the developer does next: open the sound desk, step through, and pick. The picks are saved in `settings.json` under `sound_picks`; Claude then makes them the game's picks in `SoundLibrary.CUES` and removes what wasn't chosen.
+**The developer's picks (October 2, 2026),** made by ear on the sound desk and now the game's:
+
+- A switch for buttons, a plate for a hit, a long recorded drumroll, a low tone for a miss. The card sounds, the stings, the cheer, the boo and the crowd at a death stayed as first chosen.
+- **The gasp** is the crowd gasp, cut down to its first gasp: the recording gasped twice. The runner-up ("reaction") had over a second of dead air before it, which is gone too.
+- **The System is a woman.** The announcer's four lines are the woman's voice, and that voice is the System's.
+- **Music:** *Lobby Time* on the title screen and the Network, *Happy Happy Game Show* during an episode, *Local Forecast - Elevator* between episodes. The other three tracks are out of the project, which takes about 11 MB back.
+- The volumes of the new picks were set by measurement again, so a few will sound louder or quieter than they did on the sound desk (the hit is louder, the buttons quieter).
 
 ## Every room is a set (October 1, 2026)
 

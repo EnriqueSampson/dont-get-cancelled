@@ -31,23 +31,24 @@ const GROUPS: Array[String] = ["THE DESK", "THE ROLL", "THE CROWD", "STINGS", "T
 ## Every cue: {group (an index into GROUPS), name, about (when it plays),
 ## banks (what it can be picked from), pick (the game's choice), db (how
 ## loud, against the rest), synth (whether SoundBoard can synthesise it)}.
-## The db values were set by measuring each pick, not by ear: a hit is the
+## The picks are the developer's, made by ear on the sound desk (October
+## 2, 2026). The db values were set by measuring each pick, not by ear: a hit is the
 ## loudest thing, stings and the announcer a little under it, the crowd
 ## under those, cards and clicks quiet, music quietest. A different pick
 ## for a cue may want a different db.
 const CUES := {
-	"click": {"group": 0, "name": "A button", "about": "Any button, and small things happening on the wall.", "banks": ["interface"], "pick": "interface/click_001", "db": 0.0, "synth": true},
+	"click": {"group": 0, "name": "A button", "about": "Any button, and small things happening on the wall.", "banks": ["interface"], "pick": "interface/switch_002", "db": -6.0, "synth": true},
 	"card_pick": {"group": 0, "name": "Picking up a card", "about": "Clicking a card that needs a target.", "banks": ["cards", "interface"], "pick": "cards/card-slide", "db": 0.0},
 	"card_play": {"group": 0, "name": "Playing a card", "about": "The card goes down, before the reel spins.", "banks": ["cards", "interface"], "pick": "cards/card-place", "db": 3.0},
 	"card_back": {"group": 0, "name": "Putting a card back", "about": "Right-click or Esc with a card in hand.", "banks": ["cards", "interface"], "pick": "cards/card-shove", "db": 0.0},
 	"deal": {"group": 0, "name": "A new hand", "about": "The group walks into a room and cards are dealt.", "banks": ["cards", "interface"], "pick": "cards/card-fan", "db": -2.0},
 	"buy": {"group": 0, "name": "Buying something", "about": "A card, a sponsor or a prop in the shop; a node on the Network.", "banks": ["cards", "interface"], "pick": "cards/chips-stack", "db": 2.0},
 	"tick": {"group": 1, "name": "The reel ticking", "about": "Each number the reel passes while it spins.", "banks": ["interface"], "pick": "interface/tick_002", "db": -11.0, "synth": true},
-	"roll": {"group": 1, "name": "The drumroll", "about": "Under a roll that could kill someone.", "banks": ["crowd"], "pick": "synth/roll", "db": 0.0, "synth": true},
-	"hit": {"group": 1, "name": "A hit lands", "about": "Lower for a big hit, higher for a small one.", "banks": ["impacts"], "pick": "impacts/impactPunch_heavy", "db": -1.0, "synth": true},
-	"miss": {"group": 1, "name": "A miss", "about": "A dodge, a block, a faint, a plug pulled.", "banks": ["interface", "crowd", "reactions"], "pick": "interface/minimize_006", "db": -7.0, "synth": true},
+	"roll": {"group": 1, "name": "The drumroll", "about": "Under a roll that could kill someone.", "banks": ["crowd"], "pick": "crowd/drumroll_1_long", "db": 2.0, "synth": true},
+	"hit": {"group": 1, "name": "A hit lands", "about": "Lower for a big hit, higher for a small one.", "banks": ["impacts"], "pick": "impacts/impactPlate_medium", "db": 6.0, "synth": true},
+	"miss": {"group": 1, "name": "A miss", "about": "A dodge, a block, a faint, a plug pulled.", "banks": ["interface", "crowd", "reactions"], "pick": "interface/select_006", "db": -3.0, "synth": true},
 	"heal": {"group": 1, "name": "A heal", "about": "A bandage, a medic, a room that heals.", "banks": ["interface"], "pick": "interface/confirmation_001", "db": -12.0, "synth": true},
-	"gasp": {"group": 2, "name": "The gasp", "about": "Someone survives a hit that could have killed them. The sound the game is about.", "banks": ["reactions", "crowd", "more"], "pick": "reactions/gasp_crowd", "db": -2.0, "synth": true},
+	"gasp": {"group": 2, "name": "The gasp", "about": "Someone survives a hit that could have killed them. The sound the game is about.", "banks": ["reactions", "crowd", "more"], "pick": "reactions/gasp_crowd", "db": -5.0, "synth": true},
 	"cheer": {"group": 2, "name": "A cheer", "about": "Someone is left at exactly 1 HP.", "banks": ["reactions", "crowd", "more"], "pick": "crowd/cheer_yeah_1", "db": -8.0},
 	"applause": {"group": 2, "name": "Applause", "about": "The episode ends and the target is met.", "banks": ["reactions", "crowd", "more"], "pick": "crowd/applause_150_people", "db": -6.0},
 	"crowd_death": {"group": 2, "name": "The crowd at a death", "about": "Someone dies on air.", "banks": ["reactions", "crowd", "more"], "pick": "reactions/gasp_crowd_shock", "db": -6.0},
@@ -58,12 +59,12 @@ const CUES := {
 	"renewed": {"group": 3, "name": "Renewed", "about": "The season's last episode passes.", "banks": ["jingles"], "pick": "jingles/jingles_SAX02", "db": 3.0},
 	"cancelled": {"group": 3, "name": "Cancelled", "about": "The show is cancelled.", "banks": ["jingles"], "pick": "jingles/jingles_SAX01", "db": 2.0},
 	"cut_in": {"group": 3, "name": "Another desk cuts in", "about": "A rival showrunner plays a hazard on your group.", "banks": ["jingles", "interface"], "pick": "jingles/jingles_NES03", "db": -6.0},
-	"say_start": {"group": 4, "name": "An episode starts", "about": "The group walks into the Green Room.", "banks": ["voice"], "pick": "voice/male_ready", "db": -3.0},
-	"say_finale": {"group": 4, "name": "The Finale Stage", "about": "The group walks into the last room.", "banks": ["voice"], "pick": "voice/male_final_round", "db": -2.0},
-	"say_renewed": {"group": 4, "name": "Renewed", "about": "With the renewal sting.", "banks": ["voice"], "pick": "voice/male_congratulations", "db": -2.0},
-	"say_cancelled": {"group": 4, "name": "Cancelled", "about": "With the cancellation sting.", "banks": ["voice"], "pick": "voice/male_game_over", "db": -5.0},
-	"music_menu": {"group": 5, "name": "The title screen and the Network", "about": "Between seasons.", "banks": ["music"], "pick": "music/happy_happy_game_show", "db": -20.0, "music": true},
-	"music_show": {"group": 5, "name": "During an episode", "about": "It drops while the reel holds its breath.", "banks": ["music"], "pick": "music/sneaky_snitch", "db": -17.0, "music": true},
+	"say_start": {"group": 4, "name": "An episode starts", "about": "The group walks into the Green Room.", "banks": ["voice"], "pick": "voice/female_ready", "db": -4.0},
+	"say_finale": {"group": 4, "name": "The Finale Stage", "about": "The group walks into the last room.", "banks": ["voice"], "pick": "voice/female_final_round", "db": -4.0},
+	"say_renewed": {"group": 4, "name": "Renewed", "about": "With the renewal sting.", "banks": ["voice"], "pick": "voice/female_congratulations", "db": -1.0},
+	"say_cancelled": {"group": 4, "name": "Cancelled", "about": "With the cancellation sting.", "banks": ["voice"], "pick": "voice/female_game_over", "db": -4.0},
+	"music_menu": {"group": 5, "name": "The title screen and the Network", "about": "Between seasons.", "banks": ["music"], "pick": "music/lobby_time", "db": -15.0, "music": true},
+	"music_show": {"group": 5, "name": "During an episode", "about": "It drops while the reel holds its breath.", "banks": ["music"], "pick": "music/happy_happy_game_show", "db": -22.0, "music": true},
 	"music_shop": {"group": 5, "name": "Between episodes", "about": "The ratings, the shop, backstage and the casting call.", "banks": ["music"], "pick": "music/local_forecast_elevator", "db": -8.0, "music": true},
 }
 

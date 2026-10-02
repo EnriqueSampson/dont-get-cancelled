@@ -70,7 +70,7 @@ In the game since October 2, 2026. `CREDITS.md` has the full list.
 
 - **In whole:** Kenney's Interface Sounds, Impact Sounds, Casino Audio, Music Jingles and Voiceover Pack (CC0), so any of their sounds can be picked on the sound desk.
 - **The crowd:** sixteen recordings from BigSoundBank (CC0), cut to a few seconds: applause from small rooms to 600 people, cheers, drum rolls, rimshots. Three more from OpenGameArt (CC0).
-- **Music:** six tracks by Kevin MacLeod (CC BY 4.0, credited in the handbook): *Happy Happy Game Show* and *Hot Swing* for the menu, *Sneaky Snitch* and *Investigations* for an episode, *Local Forecast - Elevator* and *Lobby Time* for between episodes. The first of each pair is the game's pick.
+- **Music:** three tracks by Kevin MacLeod (CC BY 4.0, credited in the handbook), picked by the developer: *Lobby Time* for the title screen and the Network, *Happy Happy Game Show* during an episode, *Local Forecast - Elevator* between episodes. *Hot Swing*, *Sneaky Snitch* and *Investigations* were tried and dropped.
 - **Reactions:** 26 crowd gasps, boos, groans and an "aww" from Freesound (all CC0), fetched through the developer's API key (kept in `~/.freesound_key`, outside the project). To add more, Claude searches with that key; or drop a `.wav` or `.ogg` into `assets/third_party/freesound/` and it appears on the sound desk's lists.
 - **Not yet used:** Kenney's Digital Audio, UI Audio and Sci-fi Sounds; the Tallbeard loop bundle (CC0, 200 loops) if the MacLeod tracks don't suit.
 
@@ -90,7 +90,7 @@ In the game since October 2, 2026. `CREDITS.md` has the full list.
 ## What needs the developer
 
 - **A look at the fifteen rooms in play.** Each was checked as a still picture, not in motion. Say which rooms look wrong or empty.
-- **Ears.** Claude can't hear, and picked every sound by its file name and by measuring it. Open the sound desk (Esc, then SOUND DESK), step through each moment, and pick. Say when you're done and Claude makes your picks the game's.
+- **Ears, again, whenever a sound is wrong.** The picks are the developer's now. Any of them can be changed on the sound desk (Esc, then SOUND DESK), and Claude can fetch more candidates for a moment.
 - **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 
 ## Rules for anything from outside
@@ -103,10 +103,10 @@ In the game since October 2, 2026. `CREDITS.md` has the full list.
 
 1. **The rooms: done.** All fifteen have sets. The corridor is still drawn.
 2. **Hazards on the stage:** when a card is played, the thing it names could appear in the room (a wrecking ball, a falling anvil). Not started.
-3. **Sound: in.** Waiting on the developer's picks at the sound desk.
+3. **Sound: in.** The developer has picked.
 4. **Card art,** if the cue cards want pictures.
 5. **The control room:** furniture, then the studio props.
-6. **Music: in,** two candidates for each of three places.
+6. **Music: in,** one track for each of three places.
 
 ## Looked at and left out
 

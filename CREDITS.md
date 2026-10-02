@@ -1,6 +1,6 @@
 # Credits
 
-Third-party assets in the game, with the licence each came under. The files are in `assets/third_party/<pack>/`, each with its own licence file. Only the models the rooms use are copied in (74 in all, under 2 MB). The sound packs are in whole, so any of their sounds can be picked on the sound desk; the music is six tracks, about 29 MB.
+Third-party assets in the game, with the licence each came under. The files are in `assets/third_party/<pack>/`, each with its own licence file. Only the models the rooms use are copied in (74 in all, under 2 MB). The sound packs are in whole, so any of their sounds can be picked on the sound desk; the music is three tracks, about 19 MB.
 
 | Asset | By | Licence | Used for |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Third-party assets in the game, with the licence each came under. The files are 
 | Applause, cheers, drum rolls and rimshots (recordings 0019, 0021, 0236, 0237, 0433, 0814, 2363, 2400, 2402, 2403, 2406, 2410, 2479, 2482, 3523, 3534) | [BigSoundBank.com](https://bigsoundbank.com), Joseph Sardin | CC0 | The crowd |
 | ["Applause in a large hall or church"](https://opengameart.org/content/applause-in-a-large-hall-or-church), ["OoOoOoOoOoOoOo"](https://opengameart.org/content/oooooooooooooo) by AuraVoice, ["Crowd Shouting/Speaking Ambience"](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | OpenGameArt.org | CC0 | More crowd |
 | 26 crowd reactions: gasps, boos, groans, an "aww" (each listed in `assets/third_party/freesound/LICENSE.txt`) | [Freesound.org](https://freesound.org): Dvideoguy, laft2k, dr_skitz, RadioCounseling, jayfrosting, CaptainVideo890, HowardV, valeriebbb96, mrrap4food, phmiller42, WhisperPotato, ShangusBurger and two deleted accounts | CC0 | The gasp, the crowd at a death, the boo |
-| "Happy Happy Game Show", "Hot Swing", "Sneaky Snitch", "Investigations", "Local Forecast - Elevator", "Lobby Time" | Kevin MacLeod ([incompetech.com](https://incompetech.com)) | **CC BY 4.0: credit required** | Music |
+| "Lobby Time" (title screen and Network), "Happy Happy Game Show" (episodes), "Local Forecast - Elevator" (between episodes) | Kevin MacLeod ([incompetech.com](https://incompetech.com)) | **CC BY 4.0: credit required** | Music |
 | [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams | SIL Open Font License | Headline typeface (`assets/fonts/`) |
 
 CC0 needs no credit; those makers are credited anyway. The music is under an attribution licence, and its credit is on the last page of the game's handbook (H), worded as the licence asks:
