@@ -103,10 +103,11 @@ func show_season(season: Season) -> void:
 		if not order.is_empty():
 			lines.append("%s: %s" % ["FINALE" if season.episode.is_finale_rule() else "ORDER", order["name"]])
 			tips.append(str(order["text"]))
-		var theme := season.episode.theme_data()
-		if not theme.is_empty():
-			lines.append("TONIGHT: %s" % theme["name"])
-			tips.append(str(theme["text"]))
+		var themes := season.episode.themes_data()
+		if not themes.is_empty():
+			lines.append("TONIGHT: %s" % " + ".join(themes.map(func(theme: Dictionary) -> String: return str(theme["name"]))))
+			for theme in themes:
+				tips.append("%s.  %s" % [theme["name"], theme["text"]])
 	_order.visible = not lines.is_empty()
 	_order.text = "  ·  ".join(lines)
 	_order.tooltip_text = "\n".join(tips)

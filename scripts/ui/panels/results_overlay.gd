@@ -11,6 +11,8 @@ signal next_episode(picks: Array[Contestant])
 ## The season is over and the player is ready to go back to the Network.
 signal season_over
 
+const SponsorArt := preload("res://scripts/ui/sponsor_art.gd")
+
 ## What the producer has to say on these pages after a new showrunner's
 ## first episode, by page ("results", "cancelled", "casting"). ShowFlow
 ## sets it and clears it; {} for anyone else.
@@ -19,7 +21,7 @@ var producer_notes := {}
 ## How wide the page is, and a candidate's tile on the casting call: five
 ## to a row, so the biggest call (nine) is two rows.
 const PAGE_WIDTH := 1080
-const CANDIDATE_SIZE := Vector2(192, 240)
+const CANDIDATE_SIZE := Vector2(192, 212)
 ## How big a candidate's figure is drawn on their tile, and the height of
 ## the band across the top of the tile it stands in.
 const CANDIDATE_FIGURE := 0.66
@@ -268,12 +270,16 @@ func _build_shop() -> void:
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
 		var signed := _season.sponsors.has(sponsor_id)
 		var full := _season.sponsors.size() >= _season.sponsor_slots
-		var button := _tile(row, "SIGNED\n" + str(data["name"]) if signed else "SPONSOR: %s  $%d\n%s" % [str(data["name"]).to_upper(), _season.sponsor_price(sponsor_id), data["text"]], Vector2(190, 92))
-		button.disabled = signed or full or _season.budget < _season.sponsor_price(sponsor_id)
+		var price := _season.sponsor_price(sponsor_id)
+		var can_sign := not signed and not full and _season.budget >= price
+		var why := ""
 		if full and not signed:
 			# Say why on the tile itself: nobody hovers a button that's greyed out.
-			button.text = "SPONSOR: %s\nNO FREE AD SLOT: YOU HAVE %d OF %d.\n%s" % [str(data["name"]).to_upper(), _season.sponsors.size(), _season.sponsor_slots, "The Network's sales branch adds slots." if _season.sponsor_slots < Content.MAX_SPONSOR_SLOTS and not _season.everything else "That is every slot there is."]
-			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Buy Regional Sales, National Sales and A Fourth Ad Slot on the Network's tree for more." if not _season.everything else ""]
+			why = "NO FREE AD SLOT: YOU HAVE %d OF %d." % [_season.sponsors.size(), _season.sponsor_slots]
+		var button := _sponsor_tile(sponsor_id, "SIGNED" if signed else "$%d" % price, can_sign, why)
+		row.add_child(button)
+		if full and not signed:
+			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Buy Regional Sales, National Sales and A Fourth Ad Slot on the Network's tree for more." if not _season.everything else "That is every slot there is."]
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				SoundBoard.cue("buy")
@@ -282,7 +288,8 @@ func _build_shop() -> void:
 	if not gear_id.is_empty():
 		var data: Dictionary = Content.GEAR[gear_id]
 		var takers := _season.group.filter(func(contestant: Contestant) -> bool: return _season.gear_refusal(gear_id, contestant).is_empty())
-		var button := _tile(row, "PROP: %s  $%d\n%s" % [str(data["name"]).to_upper(), _season.gear_price(gear_id), data["text"]], Vector2(190, 92))
+		var button := _tile(row, "PROP: %s  $%d\n%s" % [str(data["name"]).to_upper(), _season.gear_price(gear_id), data["text"]], Vector2(176, DeskPanel.CARD_SIZE.y * 1.15))
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		button.tooltip_text = "A prop goes to one survivor, who keeps it until they leave the show. One prop each."
 		if _gear_bought:
 			button.text = "HANDED OVER\n" + str(data["name"])
@@ -295,7 +302,8 @@ func _build_shop() -> void:
 			_gear_pick = "" if _gear_pick == gear_id else gear_id
 			_build_shop())
 	var reroll := _tile(row, "NEW OFFERS\n%s" % ("FREE" if _season.reroll_price() == 0 else "$%d" % _season.reroll_price()), Vector2(96, 92))
-	reroll.size_flags_horizontal = Control.SIZE_SHRINK_END
+	reroll.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	reroll.disabled = _season.budget < _season.reroll_price()
 	reroll.pressed.connect(func() -> void:
 		if _season.reroll():
@@ -305,6 +313,68 @@ func _build_shop() -> void:
 	if not _gear_pick.is_empty():
 		_build_gear_picker()
 	_build_deck()
+
+
+## A sponsor on offer, the size of a card: its logo across the top, its name,
+## what it does, and a sticker with `tag` (the price, or SIGNED). `why` is
+## said in red in place of the sticker when it can't be signed.
+func _sponsor_tile(sponsor_id: String, tag: String, usable: bool, why := "") -> Button:
+	var data: Dictionary = Content.SPONSORS[sponsor_id]
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(176, DeskPanel.CARD_SIZE.y * 1.15)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.focus_mode = Control.FOCUS_NONE
+	button.disabled = not usable
+	button.tooltip_text = "A sponsor.  %s" % data["text"]
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	column.add_theme_constant_override("separation", 2)
+	button.add_child(column)
+	var logo := Control.new()
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.custom_minimum_size.y = 62.0
+	logo.draw.connect(func() -> void: SponsorArt.paint(logo, sponsor_id, Rect2(Vector2.ZERO, logo.size), not usable))
+	column.add_child(logo)
+	var title := Label.new()
+	title.text = str(data["name"]).to_upper()
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_constant_override("line_spacing", -3)
+	column.add_child(title)
+	var words := Label.new()
+	words.text = str(data["text"])
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.clip_text = true
+	words.add_theme_font_size_override("font_size", 11)
+	words.add_theme_constant_override("line_spacing", -2)
+	column.add_child(words)
+	var foot := Label.new()
+	foot.text = why if not why.is_empty() else tag
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	foot.add_theme_font_override("font", DeskPanel.MARKER_FONT if why.is_empty() else BroadcastTheme.HEADLINE_FONT)
+	foot.add_theme_font_size_override("font_size", 14 if why.is_empty() else 11)
+	column.add_child(foot)
+	# The words go dark when the tile lights up under the pointer.
+	var recolour := func() -> void:
+		if not is_instance_valid(button):
+			return
+		var lit := button.is_hovered() and not button.disabled
+		for label: Label in [title, words]:
+			label.add_theme_color_override("font_color", BroadcastTheme.STUDIO if lit else (BroadcastTheme.TEXT if usable else BroadcastTheme.MUTED))
+		foot.add_theme_color_override("font_color", BroadcastTheme.STUDIO if lit else (BroadcastTheme.DANGER.lightened(0.2) if not why.is_empty() else (BroadcastTheme.GOLD if usable else BroadcastTheme.MUTED)))
+	button.mouse_entered.connect(recolour)
+	button.mouse_exited.connect(recolour)
+	recolour.call()
+	return button
 
 
 ## Who gets the prop the player has clicked: a button for each survivor.
@@ -350,12 +420,12 @@ func _build_deck() -> void:
 	about.add_theme_font_size_override("font_size", 13)
 	about.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	var services := PackedStringArray(["Lay every card out and look at it."])
-	if _season.can_cut:
-		services.append("Cut one for $%d." % _season.cut_price())
+	if _season.cut_allowed():
+		services.append("Cut one for free (%d left this season)." % _season.free_cuts if _season.free_cuts > 0 else "Cut one for $%d." % _season.cut_price())
 	if _season.can_stitch:
 		services.append("Sew two together for $%d." % _season.stitch_price())
 	var missing := PackedStringArray()
-	if not _season.can_cut:
+	if not _season.cut_allowed():
 		missing.append("The Cutting Room")
 	if not _season.can_stitch:
 		missing.append("Wardrobe")
@@ -544,10 +614,10 @@ func _build_deck_side(side: VBoxContainer) -> void:
 		close_up.call(data)
 		var copies := _season.deck.count(_season.deck[_inspected])
 		say.call("%s.  %s to play.%s%s" % [DeskPanel.mark(data)["kind"], "Free" if int(data["cost"]) == 0 else "%d airtime" % int(data["cost"]), "  You have %d of these." % copies if copies > 1 else "", "  Stitched." if data.has("stitched") else ""], BroadcastTheme.TEXT)
-		var cut_why := "The Network's craft branch adds The Cutting Room." if not _season.can_cut else thin
+		var cut_why := "The Network's craft branch adds The Cutting Room." if not _season.cut_allowed() else thin
 		if cut_why.is_empty() and _season.budget < _season.cut_price():
 			cut_why = "Not enough budget."
-		act.call("CUT THIS CARD  $%d" % _season.cut_price(), cut_why, _cut_inspected)
+		act.call("CUT THIS CARD  FREE (%d LEFT)" % _season.free_cuts if _season.free_cuts > 0 else "CUT THIS CARD  $%d" % _season.cut_price(), cut_why, _cut_inspected)
 		var stitch_why := "The Network's craft branch adds Wardrobe." if not _season.can_stitch else thin
 		if stitch_why.is_empty():
 			stitch_why = "Not enough budget." if _season.budget < _season.stitch_price() else Content.stitch_refusal(data)
@@ -664,40 +734,37 @@ func _show_casting() -> void:
 	if producer_notes.has("casting"):
 		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["casting"])))
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())
-	if not returning.is_empty():
-		_note("RETURNING. They have less health than a newcomer, but every episode survived makes their hits count %d%% more." % roundi(Content.FAME_BONUS * 100.0), BroadcastTheme.MUTED)
-	for contestant: Contestant in returning:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_box.add_child(row)
-		var about := Label.new()
-		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		about.text = "%s%s   HP %d / %d   %s   hits count x%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name, contestant.hp, contestant.max_hp, contestant.perk_name() if contestant.perk != "plain" else "no perk", VitalsPanel.number(1.0 + Content.FAME_BONUS * contestant.fame), "   defiance %d" % contestant.defiance if contestant.defiance > 0 else ""]
-		if not contestant.gear.is_empty():
-			about.text += "   carries %s" % Content.GEAR[contestant.gear]["name"]
-		about.tooltip_text = "\n".join(PackedStringArray([str(Content.PERKS[contestant.perk]["text"]), contestant.gear_text()])).strip_edges()
-		about.mouse_filter = Control.MOUSE_FILTER_STOP
-		about.add_theme_font_size_override("font_size", 15)
-		about.add_theme_color_override("font_color", BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
-		row.add_child(about)
-		if contestant.defiance > 0:
-			var bribe := _chip(row, "BRIBE  $%d" % _season.bribe_price())
-			bribe.tooltip_text = "Their defiance goes back to 0."
-			bribe.disabled = _season.budget < _season.bribe_price()
-			bribe.pressed.connect(func() -> void:
-				if _season.bribe(contestant):
-					_show_casting())
-		var out := _chip(row, "WRITE OUT")
-		out.tooltip_text = "They go home alive, and a newcomer takes their place.%s" % (" The agency pays $%d for the contract." % _season.write_out_pay if _season.write_out_pay > 0 else "")
-		out.pressed.connect(func() -> void:
-			if _season.write_out(contestant):
-				_show_casting())
 	var candidates := _season.casting_call()
 	var open := mini(_season.open_slots(), candidates.size())
 	_picks = _picks.filter(func(contestant: Contestant) -> bool: return candidates.has(contestant))
-	var prompt := Label.new()
-	BroadcastTheme.headline(prompt, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
-	_box.add_child(prompt)
+	# Two places, kept apart: the green room, where the people coming back
+	# are waiting (and where whoever you pick joins them), and the stage
+	# door, where the newcomers are queueing.
+	var lounge := PanelContainer.new()
+	var lounge_style := BroadcastTheme.panel_style(10)
+	lounge_style.bg_color = Color("16281d")
+	lounge_style.border_color = Color("3f8a4f")
+	lounge_style.shadow_size = 0
+	lounge.add_theme_stylebox_override("panel", lounge_style)
+	_box.add_child(lounge)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 4)
+	lounge.add_child(inside)
+	var lounge_title := Label.new()
+	lounge_title.text = "IN THE GREEN ROOM  ·  YOUR GROUP FOR EPISODE %d" % (_season.episode_index + 1)
+	lounge_title.tooltip_text = "Survivors come back with less health than a newcomer, but every episode survived makes their hits count %d%% more." % roundi(Content.FAME_BONUS * 100.0)
+	lounge_title.mouse_filter = Control.MOUSE_FILTER_STOP
+	BroadcastTheme.headline(lounge_title, 18, Color("8fe0a0"), Color(0, 0, 0, 0.6))
+	inside.add_child(lounge_title)
+	var scene := GreenRoom.new()
+	scene.seats = _season.group_size
+	inside.add_child(scene)
+	var chairs := HBoxContainer.new()
+	chairs.add_theme_constant_override("separation", 0)
+	inside.add_child(chairs)
+	var door := Label.new()
+	BroadcastTheme.headline(door, 20, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
+	_box.add_child(door)
 	var pool := HFlowContainer.new()
 	pool.add_theme_constant_override("h_separation", 8)
 	pool.add_theme_constant_override("v_separation", 8)
@@ -705,10 +772,64 @@ func _show_casting() -> void:
 	var go := Button.new()
 	go.custom_minimum_size = Vector2(0, 54)
 	go.add_theme_font_size_override("font_size", 24)
+	# Who is in each chair: the survivors, then whoever has been picked, then
+	# nobody yet.
+	var seat := func(title: String, about: String, ink: Color) -> VBoxContainer:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 1)
+		chairs.add_child(column)
+		for line: Array in [[title, 14, ink, true], [about, 12, BroadcastTheme.TEXT.darkened(0.15), false]]:
+			var label := Label.new()
+			label.text = str(line[0])
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if line[3]:
+				label.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+			label.add_theme_font_size_override("font_size", int(line[1]))
+			label.add_theme_color_override("font_color", line[2])
+			column.add_child(label)
+		return column
 	var update := func() -> void:
-		prompt.text = "PICK %d NEWCOMER%s  ·  %d CHOSEN" % [open, "" if open == 1 else "S", _picks.size()] if open > 0 else "THE GROUP IS FULL"
+		door.text = "AT THE STAGE DOOR  ·  PICK %d NEWCOMER%s  ·  %d CHOSEN" % [open, "" if open == 1 else "S", _picks.size()] if open > 0 else "AT THE STAGE DOOR  ·  NO EMPTY CHAIRS: WRITE SOMEONE OUT TO MAKE ROOM"
 		go.text = ("THE SEASON FINALE ▶" if _season.is_finale() else "TONIGHT'S EPISODE ▶") if _picks.size() == open else "PICK %d MORE" % (open - _picks.size())
 		go.disabled = _picks.size() != open
+		for child in chairs.get_children():
+			chairs.remove_child(child)
+			child.queue_free()
+		var sitting: Array[Dictionary] = []
+		for contestant: Contestant in returning:
+			sitting.append({"contestant": contestant, "new": false})
+			var facts := PackedStringArray(["HP %d / %d" % [contestant.hp, contestant.max_hp], contestant.perk_name() if contestant.perk != "plain" else "no perk", "hits x%s" % VitalsPanel.number(1.0 + Content.FAME_BONUS * contestant.fame)])
+			if contestant.defiance > 0:
+				facts.append("defiance %d" % contestant.defiance)
+			if not contestant.gear.is_empty():
+				facts.append("carries %s" % Content.GEAR[contestant.gear]["name"])
+			var column: VBoxContainer = seat.call("%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name.to_upper()], "  ·  ".join(facts), BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
+			column.tooltip_text = "\n".join(PackedStringArray([str(Content.PERKS[contestant.perk]["text"]), contestant.gear_text()])).strip_edges()
+			var row := HBoxContainer.new()
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", 6)
+			column.add_child(row)
+			if contestant.defiance > 0:
+				var bribe := _chip(row, "BRIBE  $%d" % _season.bribe_price())
+				bribe.tooltip_text = "Their defiance goes back to 0."
+				bribe.disabled = _season.budget < _season.bribe_price()
+				bribe.pressed.connect(func() -> void:
+					if _season.bribe(contestant):
+						_show_casting())
+			var out := _chip(row, "WRITE OUT")
+			out.tooltip_text = "They go home alive, and a newcomer takes their place.%s" % (" The agency pays $%d for the contract." % _season.write_out_pay if _season.write_out_pay > 0 else "")
+			out.pressed.connect(func() -> void:
+				if _season.write_out(contestant):
+					_show_casting())
+		for pick: Contestant in _picks:
+			sitting.append({"contestant": pick, "new": true})
+			seat.call(pick.display_name.to_upper(), "NEW  ·  HP %d  ·  %s" % [pick.max_hp, pick.perk_name() if pick.perk != "plain" else "no perk"], BroadcastTheme.GOLD)
+		for empty in range(_season.group_size - sitting.size()):
+			seat.call("EMPTY CHAIR", "pick someone at the stage door", BroadcastTheme.MUTED)
+		scene.people = sitting
+		scene.queue_redraw()
 	for candidate: Contestant in candidates:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
 		var type_id := str(StageView.look_of(candidate).get("type", "anyone"))
@@ -775,84 +896,134 @@ func _show_casting() -> void:
 	update.call()
 
 
-## The page after the casting call: tonight's episode, picked from the
-## season's routes. A regular one, and harder ones with a theme that open
-## with viewers already watching. Each says which rooms it goes through.
-## On the finale there is no choice: the page is the finale's rule, said in
-## full. Before that, the finale to come is named, so it can be planned for.
+## The page after the casting call: the storyboard. Three ideas for tonight's
+## episode are pinned to a board, each a sheet of paper with the night's
+## themes written on it, the four rooms sketched as frames, and a sticky
+## note saying how many viewers are already watching. One is picked. On the
+## finale there is one sheet and no choice: the finale's rule, in full.
+## Before that, the finale to come is named, so it can be planned for.
 func _show_routes() -> void:
 	_clear()
 	var finale := _season.finale_data()
 	var last := _season.is_finale()
-	_heading("THE SEASON FINALE" if last else "TONIGHT'S EPISODE  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.DANGER.lightened(0.2) if last else BroadcastTheme.CYAN)
+	_heading("THE SEASON FINALE" if last else "THE STORYBOARD  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.DANGER.lightened(0.2) if last else BroadcastTheme.CYAN)
 	if producer_notes.has("routes"):
 		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["routes"])))
 	if not last:
-		_note("Pick one. A harder night starts with viewers already watching: they count toward the target and the shop like any others.", BroadcastTheme.MUTED)
+		_note("Three ideas for tonight are pinned up. Pick the one we shoot. A harder night starts with viewers already watching, and they count like any others.", BroadcastTheme.MUTED)
+	var board := PanelContainer.new()
+	var cork := StyleBoxFlat.new()
+	cork.bg_color = Color("4a3728")
+	cork.border_color = Color("2a1d14")
+	cork.set_border_width_all(4)
+	cork.set_corner_radius_all(4)
+	cork.set_content_margin_all(14)
+	board.add_theme_stylebox_override("panel", cork)
+	_box.add_child(board)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_box.add_child(row)
+	row.add_theme_constant_override("separation", 14)
+	board.add_child(row)
 	var routes := _season.routes()
 	var group := ButtonGroup.new()
 	for index in range(routes.size()):
 		var night: Dictionary = routes[index]
-		var rule: Dictionary = finale if last else Content.THEMES.get(str(night["theme"]), {})
-		var danger := int(night["danger"])
-		var tint: Color = BroadcastTheme.DANGER.lightened(0.2) if last or danger == 2 else (BroadcastTheme.GOLD if danger == 1 else BroadcastTheme.SAFE)
-		var tile := _tile(row, "", Vector2(0, 300))
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rules: Array[Dictionary] = []
+		if last:
+			rules.append(finale)
+		else:
+			for theme_id: String in night["themes"]:
+				rules.append(Content.THEMES[theme_id])
+		var danger := 2 if last else int(night["danger"])
+		var ink: Color = DeskPanel.RED_INK if danger == 2 else (Color("a85a00") if danger == 1 else DeskPanel.INK)
+		var sheet := Button.new()
+		sheet.custom_minimum_size = Vector2(0, 336)
+		sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet.focus_mode = Control.FOCUS_NONE
+		sheet.toggle_mode = true
+		sheet.button_group = group
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var paper := StyleBoxFlat.new()
+			paper.bg_color = Color("fffaf0") if state.begins_with("hover") else Color("f6f1e3")
+			paper.set_corner_radius_all(2)
+			paper.set_border_width_all(4 if state.contains("pressed") else 1)
+			paper.border_color = BroadcastTheme.GOLD if state.contains("pressed") else Color(0, 0, 0, 0.3)
+			paper.shadow_color = Color(0, 0, 0, 0.45)
+			paper.shadow_size = 6
+			paper.shadow_offset = Vector2(2, 4)
+			sheet.add_theme_stylebox_override(state, paper)
+		row.add_child(sheet)
 		var column := VBoxContainer.new()
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
-		column.add_theme_constant_override("separation", 4)
-		tile.add_child(column)
-		var words: Array[Label] = []
-		var inks: Array[Color] = []
-		var write := func(text: String, font_size: int, ink: Color, headline: bool) -> void:
+		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+		column.add_theme_constant_override("separation", 3)
+		sheet.add_child(column)
+		var write := func(text: String, font: Font, font_size: int, colour: Color) -> Label:
 			var label := Label.new()
 			label.text = text
 			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			if headline:
-				label.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+			label.add_theme_font_override("font", font)
 			label.add_theme_font_size_override("font_size", font_size)
+			label.add_theme_constant_override("line_spacing", -3)
+			label.add_theme_color_override("font_color", colour)
 			column.add_child(label)
-			words.append(label)
-			inks.append(ink)
-		write.call("EPISODE %d OF %d" % [_season.episode_index + 1, _season.episode_count()] if last else str(night["name"]), 15, BroadcastTheme.MUTED, true)
-		write.call(str(rule["name"]) if not rule.is_empty() else "THE SHOW AS USUAL", 30 if last else 26, tint, true)
-		write.call(str(rule["text"]) if not rule.is_empty() else "No theme. Nothing extra to worry about, and nobody watching early.", 15, BroadcastTheme.TEXT, false)
+			return label
+		write.call("EPISODE %d OF %d" % [_season.episode_index + 1, _season.episode_count()] if last else "IDEA %d  ·  %s" % [index + 1, night["name"]], DeskPanel.MARKER_FONT, 12, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.4))
+		write.call("  +  ".join(rules.map(func(rule: Dictionary) -> String: return str(rule["name"]))) if not rules.is_empty() else "THE SHOW AS USUAL", DeskPanel.MARKER_FONT, 22 if rules.size() < 2 else 18, ink)
+		if rules.is_empty():
+			write.call("No theme. Nothing extra to worry about, and nobody watching early.", DeskPanel.HAND_FONT, 15, DeskPanel.INK)
+		for rule in rules:
+			write.call(str(rule["text"]), DeskPanel.HAND_FONT, 15, DeskPanel.INK)
 		if int(night["head_start"]) > 0:
-			write.call("+%s VIEWERS ALREADY WATCHING" % LiveBadge.format_count(int(night["head_start"])), 18, BroadcastTheme.SAFE, true)
+			var sticky := PanelContainer.new()
+			sticky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sticky.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var note_paper := StyleBoxFlat.new()
+			note_paper.bg_color = Color("fff07a")
+			note_paper.set_content_margin_all(4)
+			note_paper.content_margin_left = 10
+			note_paper.content_margin_right = 10
+			note_paper.shadow_color = Color(0, 0, 0, 0.25)
+			note_paper.shadow_size = 2
+			sticky.add_theme_stylebox_override("panel", note_paper)
+			var early := Label.new()
+			early.text = "+%s viewers already watching" % LiveBadge.format_count(int(night["head_start"]))
+			early.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			early.add_theme_font_override("font", DeskPanel.MARKER_FONT)
+			early.add_theme_font_size_override("font_size", 13)
+			early.add_theme_color_override("font_color", DeskPanel.RED_INK)
+			sticky.add_child(early)
+			column.add_child(sticky)
 		var gap := Control.new()
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(gap)
-		# Every episode starts in the Green Room and ends on the Finale Stage:
-		# what differs is the two rooms between.
-		write.call("BY WAY OF", 13, BroadcastTheme.MUTED, true)
+		# The night's four rooms, sketched in order, and what the two in the
+		# middle do: the first and the last are always the same.
+		var frames := StoryFrames.new()
+		frames.rooms.assign(night["rooms"])
+		column.add_child(frames)
 		for room_id: String in night["rooms"]:
 			if room_id == Content.FIRST_ROOM or room_id == Content.LAST_ROOM:
 				continue
 			var room: Dictionary = Content.ROOMS[room_id]
-			write.call("%s.  %s" % [str(room["name"]).capitalize(), room["text"]], 12, BroadcastTheme.MUTED.lightened(0.25), false)
-		# The tile turns bright when it is the one picked; the words go dark.
-		var recolour := func() -> void:
-			if not is_instance_valid(tile):
-				return
-			for word in range(words.size()):
-				words[word].add_theme_color_override("font_color", BroadcastTheme.STUDIO if tile.button_pressed or tile.is_hovered() else inks[word])
-		tile.mouse_entered.connect(recolour)
-		tile.mouse_exited.connect(recolour)
-		tile.toggled.connect(func(_pressed: bool) -> void: recolour.call_deferred())
-		tile.toggle_mode = true
-		tile.button_group = group
-		tile.button_pressed = index == _season.route
-		tile.disabled = false
-		recolour.call()
-		tile.pressed.connect(func() -> void:
-			SoundBoard.cue("click")
+			write.call("%s: %s" % [str(room["name"]).capitalize(), room["text"]], DeskPanel.HAND_FONT, 13, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.25))
+		# Tape across the top corners, and a stamp on the one being shot.
+		sheet.draw.connect(func() -> void:
+			for side: float in [0.0, 1.0]:
+				sheet.draw_set_transform(Vector2(18.0 + side * (sheet.size.x - 36.0), 2.0), -0.5 + side, Vector2.ONE)
+				sheet.draw_rect(Rect2(-22.0, -7.0, 44.0, 14.0), Color(0.93, 0.89, 0.7, 0.8))
+			sheet.draw_set_transform(Vector2.ZERO)
+			if sheet.button_pressed and not last:
+				# A red tick in a ring, in the corner: this is the one.
+				var corner := Vector2(sheet.size.x - 30.0, 34.0)
+				sheet.draw_arc(corner, 15.0, 0.0, TAU, 28, DeskPanel.RED_INK, 2.5, true)
+				sheet.draw_polyline(PackedVector2Array([corner + Vector2(-8.0, 0.0), corner + Vector2(-2.0, 7.0), corner + Vector2(10.0, -9.0)]), DeskPanel.RED_INK, 3.5, true))
+		sheet.button_pressed = index == _season.route
+		sheet.toggled.connect(func(_pressed: bool) -> void: sheet.queue_redraw())
+		sheet.pressed.connect(func() -> void:
+			SoundBoard.cue("card_pick")
 			_pick_route(index))
 	if not last:
 		_note("The season finale will be %s.  %s" % [finale["name"], finale["text"]], BroadcastTheme.MAGENTA.lightened(0.3))
@@ -877,9 +1048,93 @@ func _show_routes() -> void:
 	foot.add_child(go)
 
 
+## A storyboard's frames: the night's rooms in order, each a small sketch in
+## the room's colours with a few figures in it, and its name underneath.
+class StoryFrames:
+	extends Control
+
+	const FRAME_HEIGHT := 42.0
+
+	var rooms: Array[String] = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(0.0, FRAME_HEIGHT + 30.0)
+
+	func _draw() -> void:
+		var gap := 10.0
+		var count := maxi(1, rooms.size())
+		var width := (size.x - gap * (count - 1)) / count
+		for index in range(rooms.size()):
+			var frame := Rect2(index * (width + gap), 0.0, width, FRAME_HEIGHT)
+			var colours: Array = StageView.PALETTES.get(rooms[index], StageView.PALETTES["green"])
+			draw_rect(frame, (colours[0] as Color).lightened(0.3))
+			draw_rect(Rect2(frame.position.x, frame.end.y - 11.0, width, 11.0), (colours[1] as Color).lightened(0.25))
+			# A few people, as a storyboard artist would: a head and a stroke.
+			for figure in range(3):
+				var foot := Vector2(frame.position.x + width * (0.25 + figure * 0.25), frame.end.y - 5.0)
+				draw_line(foot, foot + Vector2(0.0, -13.0), DeskPanel.INK, 1.5)
+				draw_line(foot + Vector2(-4.0, -9.0), foot + Vector2(4.0, -9.0), DeskPanel.INK, 1.5)
+				draw_circle(foot + Vector2(0.0, -16.0), 3.2, DeskPanel.INK)
+			draw_rect(frame, DeskPanel.INK, false, 1.5)
+			draw_string(DeskPanel.MARKER_FONT, frame.position + Vector2(3.0, 11.0), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, Color(1, 1, 1, 0.85))
+			if index > 0:
+				draw_string(DeskPanel.MARKER_FONT, Vector2(frame.position.x - gap, FRAME_HEIGHT * 0.5 + 4.0), "›", HORIZONTAL_ALIGNMENT_CENTER, gap, 14, DeskPanel.INK)
+			draw_multiline_string(DeskPanel.HAND_FONT, Vector2(frame.position.x - 3.0, FRAME_HEIGHT + 12.0), str(Content.ROOMS[rooms[index]]["name"]).capitalize(), HORIZONTAL_ALIGNMENT_CENTER, width + 6.0, 11, 2, DeskPanel.INK)
+
+
 ## Picks tonight's episode from the season's routes.
 func _pick_route(index: int) -> void:
 	_season.choose_route(index)
+
+
+## The green room, with whoever is in the group standing about in it: one
+## place for each chair the desk has. The survivors, then anyone just
+## picked (marked NEW), then empty chairs.
+class GreenRoom:
+	extends Control
+
+	## How many chairs there are, and who is in them so far:
+	## [{contestant, new}].
+	var seats := 3
+	var people: Array[Dictionary] = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(0.0, 104.0)
+		clip_contents = true
+
+	func _draw() -> void:
+		var wall: Color = StageView.PALETTES["green"][0]
+		var floor_y := size.y - 20.0
+		draw_rect(Rect2(Vector2.ZERO, size), wall)
+		# A dado rail, a sign, and somewhere to sit.
+		draw_rect(Rect2(0.0, floor_y - 34.0, size.x, 3.0), wall.lightened(0.12))
+		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(size.x - 190.0, 20.0), "QUIET PLEASE: LIVE NEXT DOOR", HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 11, wall.lightened(0.3))
+		var sofa := Color("8c3344")
+		var step := size.x / maxf(1.0, seats)
+		for index in range(seats):
+			var x := (index + 0.5) * step
+			draw_rect(Rect2(x - 46.0, floor_y - 44.0, 92.0, 30.0), sofa.darkened(0.25))
+			draw_rect(Rect2(x - 52.0, floor_y - 22.0, 104.0, 22.0), sofa)
+			draw_rect(Rect2(x - 56.0, floor_y - 30.0, 10.0, 30.0), sofa.darkened(0.12))
+			draw_rect(Rect2(x + 46.0, floor_y - 30.0, 10.0, 30.0), sofa.darkened(0.12))
+		draw_rect(Rect2(0.0, floor_y, size.x, size.y - floor_y), StageView.PALETTES["green"][1])
+		for index in range(seats):
+			var x := (index + 0.5) * step
+			if index >= people.size():
+				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x - 40.0, floor_y - 50.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, wall.lightened(0.35))
+				continue
+			var contestant: Contestant = people[index]["contestant"]
+			draw_set_transform(Vector2(x, floor_y + 6.0), 0.0, Vector2(0.82, 0.82))
+			StageView.WardrobeArt.paint_figure(self, StageView.look_of(contestant), "calm", str(index + 1), BroadcastTheme.HEADLINE_FONT)
+			draw_set_transform(Vector2.ZERO)
+			if people[index]["new"]:
+				var tag := Rect2(x + 22.0, floor_y - 78.0, 34.0, 16.0)
+				draw_rect(tag, BroadcastTheme.GOLD)
+				draw_string(BroadcastTheme.HEADLINE_FONT, tag.position + Vector2(0.0, 12.5), "NEW", HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, BroadcastTheme.STUDIO)
+			elif contestant.is_star():
+				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x + 20.0, floor_y - 64.0), "★", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, BroadcastTheme.GOLD)
 
 
 ## A candidate as they will look on the stage, at the top of their tile,

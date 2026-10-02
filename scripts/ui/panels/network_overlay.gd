@@ -286,16 +286,6 @@ func _rebuild_tree() -> void:
 	for child in _tree.get_children():
 		_tree.remove_child(child)
 		child.queue_free()
-	var columns: Array = Network.TREES[_tab]["columns"]
-	for index in range(columns.size()):
-		var heading := Label.new()
-		heading.text = str(columns[index])
-		heading.position = Vector2(ORIGIN.x + _column_x(_tab, index), ORIGIN.y + ROW_STEP - 15.0)
-		heading.size = Vector2(NODE_SIZE.x, 14)
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		heading.add_theme_font_size_override("font_size", 11)
-		heading.add_theme_color_override("font_color", BroadcastTheme.MUTED)
-		_tree.add_child(heading)
 	for node_id: String in Network.NODES:
 		if _on_tab(node_id):
 			_tree.add_child(_node_button(node_id))
@@ -313,6 +303,28 @@ func _rebuild_tree() -> void:
 		legend.add_child(key)
 	_tree.add_child(legend)
 	_tree.queue_redraw()
+	# The column headings go on last, each on a dark plate of its own, so
+	# they read over the links and the glow of the nodes under them.
+	var columns: Array = Network.TREES[_tab]["columns"]
+	for index in range(columns.size()):
+		var heading := Label.new()
+		heading.text = str(columns[index])
+		heading.position = Vector2(ORIGIN.x + _column_x(_tab, index) + 10.0, ORIGIN.y + ROW_STEP - 16.0)
+		heading.size = Vector2(NODE_SIZE.x - 20.0, 15)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		heading.z_index = 1
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("0b0a12")
+		plate.set_corner_radius_all(3)
+		plate.border_color = BroadcastTheme.PANEL_EDGE
+		plate.set_border_width_all(1)
+		heading.add_theme_stylebox_override("normal", plate)
+		heading.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+		heading.add_theme_font_size_override("font_size", 11)
+		heading.add_theme_color_override("font_color", BroadcastTheme.TEXT)
+		_tree.add_child(heading)
 
 
 ## One node's box: coloured by what it adds, filled once it is owned, lit

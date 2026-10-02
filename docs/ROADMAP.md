@@ -88,6 +88,23 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## A storyboard, a green room, logos, and dangerous nights with teeth (October 2, 2026)
+
+From the developer, after a few seasons with the slower money ("money felt tight enough").
+
+- **Dangerous episodes were easy.** A dangerous night now has two themes, not one: a risky theme and a nastier one on top. Two new nasty themes: Open Wounds (everyone starts the night bleeding 1) and Stage Fright (everyone is terrified all night). Sim, 200 seasons, always taking the dangerous night: a new showrunner is renewed in 35 seasons (cautious) and 43 (gambler), against 44 and 35 on regular nights, and with everything unlocked 83 and 77 against 88 and 69. The cautious bot loses two and a half times as many contestants on it. So it is now a gamble that suits a gambler, which is the idea. A person is still the test.
+- **Procurement,** a sixth column on Your Desk, for when money is tight (111 nodes in all):
+  - **The Blue Pencil** (50 royalties, three ranks): the shop cuts one card a season for free for each rank, with or without the Cutting Room.
+  - **A Bulk Order** (70): the first card bought in every shop is half price.
+  - **A Loyalty Card** (90): sponsors cost 25% less.
+  - Trade Discount (10% off cards and sponsors, two ranks) was already on the tree, under The Books.
+- **Tonight's episode is a storyboard.** Three sheets of paper taped to a cork board, written by hand: the idea's themes in marker, what they do in pen, the night's four rooms sketched as numbered frames in the rooms' colours, a yellow sticky note for the viewers already watching, and a red tick on the one being shot. "By way of" is gone: the frames show the route, and the two rooms that differ have their rules written under them.
+- **The casting call is two places.** The green room, in green, with a sofa for every chair the desk has: the people coming back stand in it with their name, health, perk and the buttons that act on them (write out, bribe) underneath. An empty chair says so. Below it, the stage door, where the newcomers queue as before. Pick one and they appear in the green room with a NEW tag, so the group for the night can be read in one place.
+- **Sponsors have logos.** Each of the 27 has a plate in its own colours with an emblem drawn from simple shapes (`scripts/ui/sponsor_art.gd`): a coffin, a tape measure, two dice, a megaphone. In the shop a sponsor is now a tile the size of a card with its logo across the top, and it no longer stretches to fill the row. Nothing else uses the logos yet: the sponsors' monitor and the ratings page could. `tests/ui_shots.gd` renders them all to `sponsors.png`.
+- **The trees' column headings** sit on dark plates drawn over the links and the nodes' glow.
+- **Looking round.** Left twice now turns you all the way round to your corner, as right twice already did, and each goes round its own way.
+- The note about Channel 13 says "Turn around and click it."
+
 ## Slower money, a finale with a rule, and a choice of episode (October 2, 2026)
 
 From the developer, after playing the first day.

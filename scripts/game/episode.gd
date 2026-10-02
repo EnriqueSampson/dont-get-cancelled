@@ -57,8 +57,9 @@ var favourite: Contestant
 ## The contestant the cameras have picked for this room's close-up: their
 ## hits count Content.CLOSEUP_BONUS more here. Null if there is none.
 var closeup: Contestant
-## The route's theme (an id in Content.THEMES), or "".
-var theme := ""
+## The night's themes (ids in Content.THEMES): none on a regular night, one
+## on a risky one, two on a dangerous one.
+var themes: Array[String] = []
 var _closeups := false
 var _closeup_from := 0
 ## The first hit on a Lucky contestant misses, for sure (the first day).
@@ -138,14 +139,16 @@ var _rng: RandomNumberGenerator
 ## "brink_pay" and "gasp_pay", and "plugs" (how often the plug can be
 ## pulled this episode), "closeup" (whether the cameras pick someone for a
 ## close-up in each room, from room "closeup_from" on) and "rigged_dodge"
-## (the first hit on a Lucky contestant is a dodge for certain), and "theme"
-## (the route's theme, an id in Content.THEMES).
+## (the first hit on a Lucky contestant is a dodge for certain), and "themes"
+## (the route's themes, ids in Content.THEMES; "theme" is one of them).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
 	_rng = rng
 	order = str(setup.get("order", ""))
-	theme = str(setup.get("theme", ""))
+	themes.assign(setup.get("themes", []))
+	if setup.has("theme") and not str(setup["theme"]).is_empty():
+		themes.append(str(setup["theme"]))
 	encounters = setup.get("encounters", {})
 	spares.assign(setup.get("spares", []))
 	deaths_before = int(setup.get("deaths_before", 0))
@@ -192,6 +195,9 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		hand.append(card_id)
 	_enter_room()
 	_pick_closeup()
+	# A night that opens with wounds: they start to tell in the second room.
+	for contestant in contestants:
+		contestant.bleed += int(twist_sum("bleed"))
 
 
 func room_count() -> int:
@@ -239,17 +245,21 @@ func is_finale_rule() -> bool:
 	return Content.FINALES.has(order)
 
 
-## The route's theme, or {} on a regular night.
-func theme_data() -> Dictionary:
-	return Content.THEMES.get(theme, {})
+## The night's themes, from Content.THEMES: none on a regular night.
+func themes_data() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in themes:
+		if Content.THEMES.has(id):
+			out.append(Content.THEMES[id])
+	return out
 
 
-## Every rule bending this episode: the order or finale, and the theme.
+## Every rule bending this episode: the order or finale, and the themes.
 func twists() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for data: Dictionary in [order_data(), theme_data()]:
-		if not data.is_empty():
-			out.append(data)
+	if not order_data().is_empty():
+		out.append(order_data())
+	out.append_array(themes_data())
 	return out
 
 
@@ -960,7 +970,7 @@ func _enter_room() -> Array[Dictionary]:
 				events.append({"kind": "heal", "who": contestant, "amount": healed, "text": "+%d HP" % healed})
 		if rule.has("enter_wet"):
 			contestant.wet = true
-		if rule.has("enter_fear"):
+		if rule.has("enter_fear") or twist_has("fear"):
 			contestant.fear = true
 		if rule.has("enter_chill"):
 			contestant.chill += int(rule["enter_chill"])

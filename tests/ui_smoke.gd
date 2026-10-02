@@ -478,6 +478,16 @@ func _run_first_day(path: String) -> void:
 		dealt = dealt and episode.hand.has(card_id)
 	_check(not _flow.network.visible and not _flow.overlay.visible and episode.contestants.size() == 3 and _flow.vitals[2].visible and not _flow.vitals[3].visible and dealt, "a first day goes straight to the desk: three contestants waiting, no casting call")
 	_check(coach.visible and bool(_flow.desk.get("coach_lock")), "and the producer is there to talk them through it")
+	if _scene == "ControlRoom":
+		# Twice the same way is all the way round, left or right.
+		var turned: Array[int] = []
+		for keycode: Key in [KEY_A, KEY_A, KEY_W, KEY_D, KEY_D, KEY_A]:
+			var press := InputEventKey.new()
+			press.keycode = keycode
+			press.pressed = true
+			screen.call("_unhandled_input", press)
+			turned.append(int(screen.get("_view")))
+		_check(turned == ([-1, 2, 0, 1, 2, 0] as Array[int]), "looking left twice turns you round to your corner, as right twice does")
 	_flow.call("_on_card_pressed", episode.hand.find("blade"))
 	_flow.call("_on_next_pressed")
 	_check(int(_flow.get("_selected_card")) == -1 and episode.room == 0, "a step that is only to be read holds the desk")
@@ -543,7 +553,7 @@ func _run_first_day(path: String) -> void:
 	var night: Dictionary = _flow.season.routes()[2]
 	_check(_flow.overlay.producer_notes.has("routes") and _flow.season.routes().size() == 3 and _flow.season.route == 2, "then tonight's episode is picked from three")
 	_flow.call("_start_episode", false)
-	_check(_flow.episode.theme == str(night["theme"]) and _flow.episode.head_start == int(night["head_start"]) and _flow.episode.head_start > 0, "and the dangerous one opens with its theme and viewers already watching")
+	_check(_flow.episode.themes == night["themes"] and _flow.episode.themes.size() == 2 and _flow.episode.head_start == int(night["head_start"]) and _flow.episode.head_start > 0, "and the dangerous one opens with both its themes and viewers already watching")
 	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3 and _flow.episode.closeup != null, "after that she is gone for good, and the season carries on")
 	# Sent away.
 	_flow.profile.seen.erase(ShowFlow.ORIENTATION_SEEN)

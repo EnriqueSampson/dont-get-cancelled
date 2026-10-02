@@ -157,10 +157,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if flow.handbook.visible or flow.menu.visible:
 			return
 		match key.keycode:
+			# Twice the same way is all the way round, whichever way it is.
 			KEY_A, KEY_LEFT:
-				_look(0 if _view == BEHIND else _view - 1)
+				_look(0 if _view == BEHIND else (BEHIND if _view == -1 else _view - 1))
 			KEY_D, KEY_RIGHT:
-				_look(0 if _view == BEHIND else _view + 1)
+				_look(0 if _view == BEHIND else (BEHIND if _view == 1 else _view + 1))
 			KEY_S, KEY_DOWN:
 				_look(0 if _view == BEHIND else BEHIND)
 			KEY_W, KEY_UP:
@@ -306,7 +307,10 @@ func _look(view: int) -> void:
 	if view == 0:
 		_set_monitors_live(true)
 	var turn := create_tween()
-	turn.tween_property(_camera, "rotation:y", PI if view == BEHIND else deg_to_rad(-LOOK_YAW * view), LOOK_SECONDS * (1.6 if view == BEHIND or _camera.rotation.y > 2.0 else 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Round to the corner the way the head is already turned: on from the
+	# right-hand desks, or on from the left.
+	var behind := -PI if _camera.rotation.y < -0.01 else PI
+	turn.tween_property(_camera, "rotation:y", behind if view == BEHIND else deg_to_rad(-LOOK_YAW * view), LOOK_SECONDS * (1.6 if view == BEHIND or absf(_camera.rotation.y) > 2.0 else 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if view != 0:
 		turn.tween_callback(_set_monitors_live.bind(false))
 

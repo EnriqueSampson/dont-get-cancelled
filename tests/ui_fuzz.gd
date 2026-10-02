@@ -238,7 +238,8 @@ func _between_episodes() -> void:
 	var routes := season.routes()
 	season.choose_route(_rng.randi_range(0, routes.size() - 1))
 	if season.route > 0:
-		_note("route %s" % str(routes[season.route]["theme"]))
+		for theme: String in routes[season.route]["themes"]:
+			_note("route %s" % theme)
 	_flow.overlay.next_episode.emit(picks)
 
 

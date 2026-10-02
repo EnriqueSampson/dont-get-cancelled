@@ -37,6 +37,7 @@ func _run() -> void:
 	ShowFlow.GameSettings.volume = 0.0
 	AudioServer.set_bus_mute(0, true)
 	await _figures(folder)
+	await _sponsors(folder)
 	if args.size() > 1 and str(args[1]) == "figures":
 		quit()
 		return
@@ -469,6 +470,31 @@ func _shoot(path: String) -> void:
 	for frame in range(20):
 		await process_frame
 	_screen.get_texture().get_image().save_png(path)
+
+
+## Every sponsor's logo, with its name under it.
+class SponsorSheet:
+	extends Control
+
+	const SponsorArt := preload("res://scripts/ui/sponsor_art.gd")
+	const ACROSS := 7
+	const CELL := Vector2(170, 104)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), BroadcastTheme.STUDIO)
+		var ids: Array = Content.SPONSORS.keys()
+		for index in range(ids.size()):
+			var at := Vector2(10.0 + (index % ACROSS) * CELL.x, 10.0 + (index / ACROSS) * CELL.y)
+			SponsorArt.paint(self, str(ids[index]), Rect2(at, Vector2(CELL.x - 12.0, 62.0)))
+			draw_string(BroadcastTheme.HEADLINE_FONT, at + Vector2(0.0, 80.0), str(Content.SPONSORS[ids[index]]["name"]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, CELL.x - 12.0, 12, BroadcastTheme.TEXT)
+
+
+func _sponsors(folder: String) -> void:
+	var sheet := SponsorSheet.new()
+	var rows := ceili(Content.SPONSORS.size() / float(SponsorSheet.ACROSS))
+	var extent := Vector2i(roundi(SponsorSheet.ACROSS * SponsorSheet.CELL.x + 10.0), roundi(rows * SponsorSheet.CELL.y + 12.0))
+	sheet.size = extent
+	await _save(_viewport(extent, sheet), "%s/sponsors.png" % folder)
 
 
 func _viewport(extent: Vector2i, content: Control) -> SubViewport:

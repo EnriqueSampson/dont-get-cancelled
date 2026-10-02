@@ -314,9 +314,13 @@ const FINALES := {
 	"longwalk": {"name": "THE LONG WALK", "text": "Everyone takes 2 damage on the way into every room.", "enter_damage": 2},
 }
 ## Routes: before every episode but the finale, the showrunner picks the
-## night's episode from three. The first is a regular one. The others each
-## have a theme that makes the night harder ("danger" 1 or 2), and start
-## with viewers already watching: ROUTE_HEAD_START of the target, by danger.
+## night's episode from three. The first is a regular one. The second is
+## risky: it has a theme that makes the night harder (a "danger" 1 theme).
+## The third is dangerous: it has one of those and a "danger" 2 theme on
+## top. Both start with viewers already watching: ROUTE_HEAD_START of the
+## target, by danger. Besides the keys above, a theme can have "bleed"
+## (everyone starts the episode bleeding that much) and "fear" (everyone is
+## terrified in every room).
 const ROUTE_HEAD_START: Array[float] = [0.0, 0.15, 0.3]
 const ROUTE_NAMES: Array[String] = ["A REGULAR EPISODE", "A RISKY EPISODE", "A DANGEROUS EPISODE"]
 const THEMES := {
@@ -330,6 +334,8 @@ const THEMES := {
 	"nonet": {"name": "NO SAFETY NET", "danger": 2, "text": "Heal cards can't be played.", "ban_heal": true},
 	"jaded": {"name": "A JADED CROWD", "danger": 2, "text": "The audience tires twice as fast: each repeat hit in a room counts 50% less.", "exposure": 0.25},
 	"dark": {"name": "LIVE FROM THE DARK", "danger": 2, "text": "Every camera is covered in the second and third rooms: no vitals, no odds.", "blind_rooms": [1, 2]},
+	"wounds": {"name": "OPEN WOUNDS", "danger": 2, "text": "Everyone starts the night bleeding 1: they take it on the way into every room until they are healed.", "bleed": 1},
+	"fright": {"name": "STAGE FRIGHT", "danger": 2, "text": "Everyone is terrified all night: hits roll their lowest number or their highest, nothing between.", "fear": true},
 }
 const ORDERS := {
 	"nogroups": {"name": "NO GROUP HAZARDS", "text": "Legal says no hit-everyone cards this week.", "ban_target": "all"},

@@ -114,6 +114,12 @@ var budget_rate := 0.0
 var shop_discount := 0.0
 var service_discount := 0.0
 var free_rerolls := 0
+## Cuts still free this season (The Blue Pencil), the share off the first
+## card bought in each shop (A Bulk Order), and off sponsors (Loyalty Card).
+var free_cuts := 0
+var first_card_discount := 0.0
+var sponsor_discount := 0.0
+var _cards_bought := 0
 var soft_launch := 0.0
 var rival_drag := 0.0
 var stays_left := 0
@@ -187,6 +193,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		shop_discount = profile.perk("shop_discount")
 		service_discount = profile.perk("service_discount")
 		free_rerolls = int(profile.perk("free_reroll"))
+		free_cuts = int(profile.perk("free_cuts"))
+		first_card_discount = profile.perk("first_card_discount")
+		sponsor_discount = profile.perk("sponsor_discount")
 		soft_launch = profile.perk("soft_launch")
 		rival_drag = profile.perk("rival_drag")
 		stays_left = int(profile.perk("stays"))
@@ -249,7 +258,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale,
+		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale, "free_cuts": free_cuts,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -292,6 +301,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.tier = str(data.get("tier", ""))
+	season.free_cuts = int(data.get("free_cuts", season.free_cuts))
 	season.finale = str(data.get("finale", season.finale))
 	if not Content.FINALES.has(season.finale):
 		season.finale = str(Content.FINALES.keys()[0])
@@ -326,10 +336,10 @@ func finale_data() -> Dictionary:
 	return Content.FINALES[finale]
 
 
-## The episodes on offer for tonight, as [{name, rooms, theme, danger,
+## The episodes on offer for tonight, as [{name, rooms, themes, danger,
 ## head_start}]: a regular one, then (except on the finale, and on a first
-## day) a risky one and a dangerous one, each with a theme from
-## Content.THEMES and viewers already watching when it opens. They are the
+## day) a risky one with a theme from Content.THEMES and a dangerous one
+## with two, each with viewers already watching when it opens. They are the
 ## same however often it is asked, for the same season and episode.
 func routes() -> Array[Dictionary]:
 	var dice := _dice("route/%d" % episode_index)
@@ -337,11 +347,14 @@ func routes() -> Array[Dictionary]:
 	var dangers := 1 if is_finale() or (first_day and episode_index == 0) else Content.ROUTE_NAMES.size()
 	for danger in range(dangers):
 		var rooms := Content.draw_rooms(dice, pool_ids(Content.ROOMS))
-		var themes := Content.themes_of(danger)
-		var theme := themes[dice.randi_range(0, themes.size() - 1)] if not themes.is_empty() else ""
+		# One theme for each step of danger: a milder one, then a nasty one too.
+		var themes: Array[String] = []
+		for step in range(1, danger + 1):
+			var pool := Content.themes_of(step)
+			themes.append(pool[dice.randi_range(0, pool.size() - 1)])
 		# To the nearest thousand: it is read off a tile.
 		var early := roundi(target() * Content.ROUTE_HEAD_START[danger] / 1000.0) * 1000
-		out.append({"name": Content.ROUTE_NAMES[danger], "rooms": rooms, "theme": theme, "danger": danger, "head_start": early})
+		out.append({"name": Content.ROUTE_NAMES[danger], "rooms": rooms, "themes": themes, "danger": danger, "head_start": early})
 	if first_day and episode_index == 0:
 		out[0]["rooms"] = Content.FIRST_DAY_ROOMS.duplicate()
 	return out
@@ -516,7 +529,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
 	head_start += int(night["head_start"])
-	var setup := {"order": _roll_order(), "theme": str(night["theme"]), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
+	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
 	first_hand.clear()
 	var rooms: Array[String] = []
 	rooms.assign(night["rooms"])
@@ -600,6 +613,7 @@ func end_episode() -> Dictionary:
 		_advance_rivals(results)
 	results["rank"] = my_rank()
 	_rerolls = 0
+	_cards_bought = 0
 	# Some formats end the season the moment anyone dies.
 	results["broken"] = dead > 0 and Network.FORMATS[format].has("no_deaths")
 	if not results["passed"] or results["outranked"] or results["broken"]:
@@ -834,16 +848,23 @@ func tier_data() -> Dictionary:
 ## What the shop charges for a card or a sponsor: the listed price, less
 ## any trade discount.
 func card_price(card_id: String) -> int:
-	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount))
+	var bulk := first_card_discount if _cards_bought == 0 else 0.0
+	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount) * (1.0 - bulk))
 
 
 func sponsor_price(sponsor_id: String) -> int:
-	return roundi(int(Content.SPONSORS[sponsor_id]["price"]) * (1.0 - shop_discount))
+	return roundi(int(Content.SPONSORS[sponsor_id]["price"]) * (1.0 - shop_discount) * (1.0 - sponsor_discount))
 
 
 ## What the shop charges to cut a card, and to stitch two.
 func cut_price() -> int:
-	return roundi(Content.CUT_PRICE * (1.0 - service_discount))
+	return 0 if free_cuts > 0 else roundi(Content.CUT_PRICE * (1.0 - service_discount))
+
+
+## Whether the shop will cut a card at all: with the Cutting Room, or while
+## there is a free cut left.
+func cut_allowed() -> bool:
+	return can_cut or free_cuts > 0
 
 
 func stitch_price() -> int:
@@ -885,6 +906,7 @@ func buy_card(card_id: String) -> bool:
 	if budget < price:
 		return false
 	budget -= price
+	_cards_bought += 1
 	deck.append(card_id)
 	return true
 
@@ -930,8 +952,11 @@ func stitch(host_index: int, donor_index: int) -> bool:
 
 ## Pays to take one copy of a card out of the deck for good.
 func cut_card(card_id: String) -> bool:
-	if not can_cut or budget < cut_price() or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
+	if not cut_allowed() or budget < cut_price() or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
 		return false
-	budget -= cut_price()
+	if free_cuts > 0:
+		free_cuts -= 1
+	else:
+		budget -= cut_price()
 	deck.erase(card_id)
 	return true

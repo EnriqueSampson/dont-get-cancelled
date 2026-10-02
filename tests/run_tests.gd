@@ -2109,15 +2109,33 @@ func _test_overexposure_and_worth() -> void:
 	var held := quick.hand.size()
 	quick.next_room()
 	_check(quick.hand.size() == held + Content.DRAW_PER_ROOM - 1, "The Lightning Round draws one fewer card a room")
+	var cut := _episode([_contestant("", 20), _contestant("", 20)], ["laser"], [], [], 9, {"themes": ["wounds", "fright"]})
+	_check(cut.contestants[0].bleed == 1 and cut.is_terrified(cut.contestants[1]) and cut.damage_range("laser", cut.contestants[0]) == Vector2i(2, 2), "Open Wounds starts everyone bleeding, and Stage Fright terrifies them all night")
+	cut.next_room()
+	_check(cut.contestants[0].hp == 19 and cut.is_terrified(cut.contestants[0]), "and both are still at it in the next room")
+	# The desk's procurement column.
+	var buyer := Profile.new()
+	var unhelped := Season.new(9, buyer)
+	_check(not unhelped.cut_allowed() and not unhelped.cut_card("pit"), "a new showrunner can't have a card cut")
+	buyer.bought.append_array(["yourdesk", "bluepencil", "bulk", "loyalty"])
+	buyer.ranks["bluepencil"] = 2
+	var helped := Season.new(9, buyer)
+	var cards_before := helped.deck.size()
+	_check(helped.free_cuts == 2 and helped.cut_allowed() and helped.cut_price() == 0 and helped.cut_card("pit") and helped.budget == 0 and helped.deck.size() == cards_before - 1 and helped.free_cuts == 1, "The Blue Pencil cuts a card for free, once a season for each rank, with no Cutting Room")
+	helped.cut_card("pit")
+	_check(helped.free_cuts == 0 and not helped.cut_allowed() and Season.from_dict(JSON.parse_string(JSON.stringify(helped.to_dict())), buyer).free_cuts == 0, "and when they are gone they are gone, through a save too")
+	helped.budget = 100
+	var full_price := int(Content.CARDS["blade"]["price"])
+	_check(helped.card_price("blade") == roundi(full_price * 0.5) and helped.buy_card("blade") and helped.card_price("blade") == full_price and helped.sponsor_price("splat") == roundi(int(Content.SPONSORS["splat"]["price"]) * 0.75), "A Bulk Order halves the first card in a shop, and a Loyalty Card takes a quarter off sponsors")
 	# Routes: tonight's episode, from three.
 	var choice := Season.new(44, Profile.new())
 	var nights := choice.routes()
-	_check(nights.size() == 3 and str(nights[0]["theme"]).is_empty() and int(nights[0]["head_start"]) == 0 and int(Content.THEMES[nights[1]["theme"]]["danger"]) == 1 and int(Content.THEMES[nights[2]["theme"]]["danger"]) == 2 and int(nights[2]["head_start"]) == roundi(choice.target() * Content.ROUTE_HEAD_START[2] / 1000.0) * 1000 and choice.routes() == nights, "before an episode there are three to pick from: a regular one, a risky one and a dangerous one, the same each time it is asked")
+	_check(nights.size() == 3 and (nights[0]["themes"] as Array).is_empty() and int(nights[0]["head_start"]) == 0 and (nights[1]["themes"] as Array).size() == 1 and int(Content.THEMES[nights[1]["themes"][0]]["danger"]) == 1 and (nights[2]["themes"] as Array).size() == 2 and int(Content.THEMES[nights[2]["themes"][0]]["danger"]) == 1 and int(Content.THEMES[nights[2]["themes"][1]]["danger"]) == 2 and int(nights[2]["head_start"]) == roundi(choice.target() * Content.ROUTE_HEAD_START[2] / 1000.0) * 1000 and choice.routes() == nights, "before an episode there are three to pick from: a regular one, a risky one with a theme and a dangerous one with two, the same each time it is asked")
 	_check(choice.choose_route(2) and not choice.choose_route(3), "one of them can be picked")
 	var risky := choice.begin_episode()
-	_check(risky.theme == str(nights[2]["theme"]) and risky.rooms == nights[2]["rooms"] and risky.head_start == int(nights[2]["head_start"]) and int(risky.results()["head_start"]) == risky.head_start and choice.route == 0, "the dangerous one is played with its theme and its rooms, and opens with viewers already watching")
+	_check(risky.themes == nights[2]["themes"] and risky.twists().size() == 2 and risky.rooms == nights[2]["rooms"] and risky.head_start == int(nights[2]["head_start"]) and int(risky.results()["head_start"]) == risky.head_start and choice.route == 0, "the dangerous one is played with both its themes and its rooms, and opens with viewers already watching")
 	var plain_night := Season.new(44, Profile.new()).begin_episode()
-	_check(plain_night.theme.is_empty() and plain_night.head_start == 0 and plain_night.rooms == nights[0]["rooms"], "left alone, tonight is a regular episode")
+	_check(plain_night.themes.is_empty() and plain_night.head_start == 0 and plain_night.rooms == nights[0]["rooms"], "left alone, tonight is a regular episode")
 	_finished = true
 
 
