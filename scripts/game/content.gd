@@ -76,8 +76,12 @@ const LUCKY_DODGE_SPECTACLE := 0.5
 const NERVE_HP := 5
 ## A hit that leaves a Fainter at this HP or less knocks them out for the room.
 const FAINT_HP := 3
-## Budget earned per 1,000 viewers.
-const BUDGET_PER_K_VIEWERS := 1.0
+## What an episode's viewers are worth to the shop: BUDGET_RATE times the
+## square root of the thousands watching (budget_for()). The first viewers
+## are worth the most and every extra thousand a little less, so a huge
+## night pays well without paying for the whole shop: 50,000 viewers is
+## $28, 200,000 is $57, 500,000 is $89.
+const BUDGET_RATE := 4.0
 ## Ad slots: a new showrunner's season holds SPONSOR_SLOTS sponsors and the
 ## Network's sales branch adds the rest, up to MAX_SPONSOR_SLOTS. A season
 ## made without a profile (today's broadcast, the tests, the sim) has
@@ -285,7 +289,48 @@ const ROOMS := {
 ## if nobody dies; "need_all_hurt" costs "penalty" unless every contestant
 ## takes a hit; "ban_heal" forbids heal cards; "target" raises the episode's
 ## target by that share.
-const ORDER_EPISODES: Array[int] = [2, 4]
+##
+## Season finales (FINALES) and route themes (THEMES) are made of the same
+## keys, and of these: "enter_damage" (everyone takes that much on the way
+## into every room after the first); "draw" (cards drawn in each new room,
+## as a change); "single_max" (single-target hits can roll that much
+## higher); "exposure" (added to Content.OVEREXPOSURE_PER_HIT); "no_closeup"
+## (the cameras pick nobody); "no_fame" (being known counts for nothing);
+## "blind_rooms" (rooms, counted from 0, where every camera is covered);
+## "death_cost" (the share of the episode's viewers each death costs);
+## "no_sponsors" (the season's sponsors do nothing in this episode);
+## "defiance" (everyone arrives with that much more).
+const ORDER_EPISODES: Array[int] = [2]
+## The season finale has a rule of its own, bigger than an executive order:
+## one of these, rolled when the season starts and known from then on.
+const FINALES := {
+	"accountant": {"name": "THE ACCOUNTANT", "text": "Someone from Finance is sitting in. 1 less airtime in every room.", "airtime": -1},
+	"walkout": {"name": "THE WALKOUT", "text": "Your sponsors sit the finale out: none of them does anything tonight.", "no_sponsors": true},
+	"blackout": {"name": "THE BLACKOUT", "text": "The cameras go down in the second and third rooms: no vitals, no odds, no close-up.", "blind_rooms": [1, 2]},
+	"reboot": {"name": "THE REBOOT", "text": "The audience has forgotten everyone: being known counts for nothing tonight.", "no_fame": true},
+	"insurers": {"name": "THE INSURERS", "text": "Every death costs the finale a quarter of its viewers.", "death_cost": 0.25},
+	"focusgroup": {"name": "THE FOCUS GROUP", "text": "No close-ups, and the audience tires twice as fast: each repeat hit in a room counts 50% less.", "no_closeup": true, "exposure": 0.25},
+	"record": {"name": "THE RECORD", "text": "The network wants a record: the finale's target is 30% higher.", "target": 0.3},
+	"longwalk": {"name": "THE LONG WALK", "text": "Everyone takes 2 damage on the way into every room.", "enter_damage": 2},
+}
+## Routes: before every episode but the finale, the showrunner picks the
+## night's episode from three. The first is a regular one. The others each
+## have a theme that makes the night harder ("danger" 1 or 2), and start
+## with viewers already watching: ROUTE_HEAD_START of the target, by danger.
+const ROUTE_HEAD_START: Array[float] = [0.0, 0.15, 0.3]
+const ROUTE_NAMES: Array[String] = ["A REGULAR EPISODE", "A RISKY EPISODE", "A DANGEROUS EPISODE"]
+const THEMES := {
+	"grudge": {"name": "GRUDGE NIGHT", "danger": 1, "text": "Everyone arrives with 1 more defiance.", "defiance": 1},
+	"razor": {"name": "RAZOR'S EDGE", "danger": 1, "text": "Single-target hits can roll 2 higher.", "single_max": 2},
+	"lightning": {"name": "THE LIGHTNING ROUND", "danger": 1, "text": "You draw 1 fewer card in each new room.", "draw": -1},
+	"endurance": {"name": "ENDURANCE NIGHT", "danger": 1, "text": "Everyone takes 1 damage on the way into every room.", "enter_damage": 1},
+	"strike": {"name": "CAMERA CREW STRIKE", "danger": 1, "text": "No close-ups tonight.", "no_closeup": true},
+	"marathon": {"name": "THE MARATHON", "danger": 2, "text": "Everyone takes 2 damage on the way into every room.", "enter_damage": 2},
+	"skeleton": {"name": "SKELETON CREW", "danger": 2, "text": "1 less airtime in every room.", "airtime": -1},
+	"nonet": {"name": "NO SAFETY NET", "danger": 2, "text": "Heal cards can't be played.", "ban_heal": true},
+	"jaded": {"name": "A JADED CROWD", "danger": 2, "text": "The audience tires twice as fast: each repeat hit in a room counts 50% less.", "exposure": 0.25},
+	"dark": {"name": "LIVE FROM THE DARK", "danger": 2, "text": "Every camera is covered in the second and third rooms: no vitals, no odds.", "blind_rooms": [1, 2]},
+}
 const ORDERS := {
 	"nogroups": {"name": "NO GROUP HAZARDS", "text": "Legal says no hit-everyone cards this week.", "ban_target": "all"},
 	"nephew": {"name": "THE SPONSOR'S NEPHEW", "text": "One contestant must survive, or the episode loses half its viewers.", "protect": true, "penalty": 0.5},
@@ -734,6 +779,20 @@ static func draw_rooms(rng: RandomNumberGenerator, room_ids: Array[String]) -> A
 		rooms.append(middle.pop_at(rng.randi_range(0, middle.size() - 1)))
 	rooms.append(LAST_ROOM)
 	return rooms
+
+
+## What `viewers` are worth to the shop, before any bonus (see BUDGET_RATE).
+static func budget_for(viewers: int) -> int:
+	return roundi(BUDGET_RATE * sqrt(maxf(0.0, viewers) / 1000.0))
+
+
+## The ids of the route themes of one `danger`.
+static func themes_of(danger: int) -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in THEMES:
+		if int(THEMES[id]["danger"]) == danger:
+			ids.append(id)
+	return ids
 
 
 ## The best of RATINGS_TIERS that `viewers` reach against `target`, or {}.

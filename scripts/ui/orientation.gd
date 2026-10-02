@@ -19,7 +19,7 @@ extends RefCounted
 
 ## Who is talking. The look is a contestant's look (Wardrobe), drawn by
 ## WardrobeArt like anyone else's; the headset is hers alone.
-const PRODUCER := {"name": "DOT", "role": "YOUR PRODUCER", "look": {
+const PRODUCER := {"name": "DOT", "role": "LEAD PRODUCER", "look": {
 	"type": "anyone", "egg": "", "suit": 3, "skin": 1, "hair": 2, "cut": "bob", "beard": "", "hat": "headset", "hat_c": 0,
 	"glasses": "round", "top": "shirt", "top_c": 4, "bottom": "trousers", "bottom_c": 1, "jacket": "cardigan", "jacket_c": 6,
 	"extra": "lanyard", "extra_c": 2, "shoes": 0,
@@ -46,11 +46,11 @@ const PRODUCER := {"name": "DOT", "role": "YOUR PRODUCER", "look": {
 ## airtime a room gives, {closeup} who the cameras have picked and {rule}
 ## the room's rule.
 const STEPS: Array[Dictionary] = [
-	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
+	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've got six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "These three are yours: a monitor each. Hurting them is the show. Every point of damage is SPECTACLE, and it stays with them.\n\nThe gold number is what each one brings in if we stopped right now."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "That number is their spectacle times how close to death they are at the end. Healthy is x1. Exactly 1 HP is x10.\n\nA dead one pays once, and badly. So: hurt them a lot, kill them never."},
 	{"wants": "play", "card": "blade", "on": "healthiest", "text": "Let's make some television.\n\nClick SWINGING BLADE on your desk, then click {who}. They can take it."},
-	{"wants": "ok", "button": "GO ON", "text": "Lovely! {first}'s gold number went up, and it won't come down.\n\nThe dots by AIRTIME are what you can spend in a room: {spent}. A card costs the dots in its corner, and they light up when you point at it. You've {left} left. They refill in every room."},
+	{"wants": "ok", "button": "GO ON", "text": "Lovely! {first}'s gold number went up, and it won't come down.\n\nThe dots by AIRTIME are what you can spend in a room: {spent}. A card costs the dots in its corner, and they light up when you point at it. You've got {left} left. They refill in every room."},
 	{"wants": "play", "card": "pit", "on": "lucky", "text": "Now {who}. See LUCKY under the name? That's a perk. Most contestants have one, and pointing at a monitor explains it.\n\nPlay PIT OF MILD REGRET on {who} and watch."},
 	{"wants": "ok", "button": "GO ON", "follows": true, "text": "A miss! Lucky contestants dodge one hit in four, and the airtime is spent all the same. (I had props loosen that one, so you'd see it.)\n\nPerks change who you want to hit, and with what."},
 	{"wants": "play", "card": "laser", "on": "any", "point": "vitals", "text": "Before you play a card, point at it and read the monitors: each says what the hit would do and what it's WORTH in viewers.\n\nIt's worth less on {first}: the audience tires of one face, so a second hit in the same room counts a quarter less. Play PRECISION LASER where it's worth most."},
@@ -62,12 +62,14 @@ const STEPS: Array[Dictionary] = [
 ]
 
 ## What Dot says on the pages after the episode, by page: the ratings (with
-## the shop under them), the ratings of a show that was cancelled, and the
-## casting call. ResultsOverlay shows them.
+## the shop under them), the ratings of a show that was cancelled, the
+## casting call, and the choice of tonight's episode. ResultsOverlay shows
+## them.
 const NOTES := {
 	"results": "And we're clear! Every viewer is money, and this is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
 	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
-	"casting": "Last thing, and then I'm off. Survivors come back next week: better known, so their hits count for more, but not fully healed. Empty chairs are filled from the casting call. Pick who you like the look of. You don't need me any more.",
+	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Empty chairs are filled from here. Pick who you like the look of.",
+	"routes": "Last thing, and then I'm off. You choose what kind of night it is. A harder one starts with viewers already watching, and it earns them. Nobody will think less of you for a regular episode. You don't need me any more.",
 }
 
 var index := 0

@@ -234,6 +234,11 @@ func _between_episodes() -> void:
 	for candidate in candidates:
 		if picks.size() < season.open_slots() and _rng.randf() < 0.7:
 			picks.append(candidate)
+	# Tonight's episode: any of the routes on offer.
+	var routes := season.routes()
+	season.choose_route(_rng.randi_range(0, routes.size() - 1))
+	if season.route > 0:
+		_note("route %s" % str(routes[season.route]["theme"]))
 	_flow.overlay.next_episode.emit(picks)
 
 

@@ -55,6 +55,11 @@ var first_day := false
 ## The tier the last episode's ratings reached (an id in
 ## Content.RATINGS_TIERS, or ""): what the shop after it gives for free.
 var tier := ""
+## The season finale's rule (an id in Content.FINALES), rolled when the
+## season starts and known from then on.
+var finale := ""
+## Which of routes() the next episode takes: 0 is the regular one.
+var route := 0
 ## What the contestants make of you this season: mercy in the corridors, a
 ## runner let go, an episode nobody died in, someone sent home alive. It
 ## goes to Profile.trust when the season ends.
@@ -187,6 +192,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		stays_left = int(profile.perk("stays"))
 		deck = profile.starting_deck()
 	budget += int(rules.get("budget", 0))
+	# The finale comes from dice of its own, so the season's are left alone.
+	var finales: Array = Content.FINALES.keys()
+	finale = str(finales[_dice("finale").randi_range(0, finales.size() - 1)])
 	# The cast is rolled once the season knows which perks it can have.
 	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS), pool_ids(Content.TYPES), int(rng.seed))
 	for contestant in cast:
@@ -241,7 +249,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier,
+		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -284,6 +292,9 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.tier = str(data.get("tier", ""))
+	season.finale = str(data.get("finale", season.finale))
+	if not Content.FINALES.has(season.finale):
+		season.finale = str(Content.FINALES.keys()[0])
 	Content.restore_stitched(data.get("stitched", {}))
 	season.deck.assign(data["deck"])
 	season.sponsors = data["sponsors"]
@@ -300,6 +311,48 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 
 func episode_count() -> int:
 	return Content.EPISODE_TARGETS.size()
+
+
+## Dice of their own for something the season decides apart from its main
+## run of luck: the same for the same season and `what`, whenever asked.
+func _dice(what: String) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = absi(("%s/%d" % [what, rng.seed]).hash())
+	return dice
+
+
+## The finale's rule, from Content.FINALES.
+func finale_data() -> Dictionary:
+	return Content.FINALES[finale]
+
+
+## The episodes on offer for tonight, as [{name, rooms, theme, danger,
+## head_start}]: a regular one, then (except on the finale, and on a first
+## day) a risky one and a dangerous one, each with a theme from
+## Content.THEMES and viewers already watching when it opens. They are the
+## same however often it is asked, for the same season and episode.
+func routes() -> Array[Dictionary]:
+	var dice := _dice("route/%d" % episode_index)
+	var out: Array[Dictionary] = []
+	var dangers := 1 if is_finale() or (first_day and episode_index == 0) else Content.ROUTE_NAMES.size()
+	for danger in range(dangers):
+		var rooms := Content.draw_rooms(dice, pool_ids(Content.ROOMS))
+		var themes := Content.themes_of(danger)
+		var theme := themes[dice.randi_range(0, themes.size() - 1)] if not themes.is_empty() else ""
+		# To the nearest thousand: it is read off a tile.
+		var early := roundi(target() * Content.ROUTE_HEAD_START[danger] / 1000.0) * 1000
+		out.append({"name": Content.ROUTE_NAMES[danger], "rooms": rooms, "theme": theme, "danger": danger, "head_start": early})
+	if first_day and episode_index == 0:
+		out[0]["rooms"] = Content.FIRST_DAY_ROOMS.duplicate()
+	return out
+
+
+## Picks tonight's episode from routes(). Returns whether there is such a one.
+func choose_route(index: int) -> bool:
+	if index < 0 or index >= routes().size():
+		return false
+	route = index
+	return true
 
 
 func target() -> int:
@@ -460,28 +513,35 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
+	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
+	route = 0
+	head_start += int(night["head_start"])
+	var setup := {"order": _roll_order(), "theme": str(night["theme"]), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
 	first_hand.clear()
-	var rooms := Content.draw_rooms(rng, pool_ids(Content.ROOMS))
+	var rooms: Array[String] = []
+	rooms.assign(night["rooms"])
 	# The first day is laid out in advance: plain rooms, one corridor with
 	# something in it, nothing to distract, and a dodge the producer can
 	# count on.
 	if first_day and episode_index == 0:
-		rooms = Content.FIRST_DAY_ROOMS.duplicate()
 		setup.merge({"order": "", "encounters": Content.FIRST_DAY_ENCOUNTERS.duplicate(), "cut_in": {}, "favourite": false, "showdown": false, "first_hand": Content.ORIENTATION_HAND.duplicate(), "closeup_from": 1, "rigged_dodge": true}, true)
 	_recast_used = false
 	shop_pending = false
 	head_start = 0
 	tier = ""
-	episode = Episode.new(group, deck, sponsors, rng, rooms, setup)
-	order_target = float(episode.order_data().get("target", 0.0))
+	# A finale the sponsors walk out of is played without them.
+	var on_air: Array = [] if is_finale() and finale_data().has("no_sponsors") else sponsors
+	if on_air.is_empty():
+		setup["demand"] = ""
+	episode = Episode.new(group, deck, on_air, rng, rooms, setup)
+	order_target = episode.twist_sum("target")
 	return episode
 
 
 ## What `viewers` are worth to the shop: the budget an episode that drew
 ## that many would earn, before any bonus.
 func budget_from(viewers: int) -> int:
-	return roundi(viewers / 1000.0 * Content.BUDGET_PER_K_VIEWERS * (1.0 + budget_rate))
+	return roundi(Content.budget_for(viewers) * (1.0 + budget_rate))
 
 
 ## Scores the episode and moves the season on. Returns the episode results
@@ -614,6 +674,8 @@ func _roll_cut_in() -> Dictionary:
 
 
 func _roll_order() -> String:
+	if is_finale():
+		return finale
 	if not Content.ORDER_EPISODES.has(episode_index):
 		return ""
 	var ids: Array = Content.ORDERS.keys()

@@ -187,6 +187,9 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 ## Opens on the casting call alone, for a season's first episode.
 func show_casting(season: Season) -> void:
 	_season = season
+	# A new season is nobody's first day.
+	if not season.first_day:
+		producer_notes = {}
 	_show_casting()
 	visible = true
 
@@ -704,7 +707,7 @@ func _show_casting() -> void:
 	go.add_theme_font_size_override("font_size", 24)
 	var update := func() -> void:
 		prompt.text = "PICK %d NEWCOMER%s  ·  %d CHOSEN" % [open, "" if open == 1 else "S", _picks.size()] if open > 0 else "THE GROUP IS FULL"
-		go.text = "START THE EPISODE ▶" if _picks.size() == open else "PICK %d MORE" % (open - _picks.size())
+		go.text = ("THE SEASON FINALE ▶" if _season.is_finale() else "TONIGHT'S EPISODE ▶") if _picks.size() == open else "PICK %d MORE" % (open - _picks.size())
 		go.disabled = _picks.size() != open
 	for candidate: Contestant in candidates:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
@@ -765,12 +768,118 @@ func _show_casting() -> void:
 				_picks.clear()
 				_show_casting())
 		_box.add_child(again)
+	# The casting call leads to the choice of tonight's episode, and that to
+	# the episode. The picks are kept until then, in case of a change of mind.
+	go.pressed.connect(_show_routes)
+	_box.add_child(go)
+	update.call()
+
+
+## The page after the casting call: tonight's episode, picked from the
+## season's routes. A regular one, and harder ones with a theme that open
+## with viewers already watching. Each says which rooms it goes through.
+## On the finale there is no choice: the page is the finale's rule, said in
+## full. Before that, the finale to come is named, so it can be planned for.
+func _show_routes() -> void:
+	_clear()
+	var finale := _season.finale_data()
+	var last := _season.is_finale()
+	_heading("THE SEASON FINALE" if last else "TONIGHT'S EPISODE  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.DANGER.lightened(0.2) if last else BroadcastTheme.CYAN)
+	if producer_notes.has("routes"):
+		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["routes"])))
+	if not last:
+		_note("Pick one. A harder night starts with viewers already watching: they count toward the target and the shop like any others.", BroadcastTheme.MUTED)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_box.add_child(row)
+	var routes := _season.routes()
+	var group := ButtonGroup.new()
+	for index in range(routes.size()):
+		var night: Dictionary = routes[index]
+		var rule: Dictionary = finale if last else Content.THEMES.get(str(night["theme"]), {})
+		var danger := int(night["danger"])
+		var tint: Color = BroadcastTheme.DANGER.lightened(0.2) if last or danger == 2 else (BroadcastTheme.GOLD if danger == 1 else BroadcastTheme.SAFE)
+		var tile := _tile(row, "", Vector2(0, 300))
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var column := VBoxContainer.new()
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		column.add_theme_constant_override("separation", 4)
+		tile.add_child(column)
+		var words: Array[Label] = []
+		var inks: Array[Color] = []
+		var write := func(text: String, font_size: int, ink: Color, headline: bool) -> void:
+			var label := Label.new()
+			label.text = text
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if headline:
+				label.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+			label.add_theme_font_size_override("font_size", font_size)
+			column.add_child(label)
+			words.append(label)
+			inks.append(ink)
+		write.call("EPISODE %d OF %d" % [_season.episode_index + 1, _season.episode_count()] if last else str(night["name"]), 15, BroadcastTheme.MUTED, true)
+		write.call(str(rule["name"]) if not rule.is_empty() else "THE SHOW AS USUAL", 30 if last else 26, tint, true)
+		write.call(str(rule["text"]) if not rule.is_empty() else "No theme. Nothing extra to worry about, and nobody watching early.", 15, BroadcastTheme.TEXT, false)
+		if int(night["head_start"]) > 0:
+			write.call("+%s VIEWERS ALREADY WATCHING" % LiveBadge.format_count(int(night["head_start"])), 18, BroadcastTheme.SAFE, true)
+		var gap := Control.new()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(gap)
+		# Every episode starts in the Green Room and ends on the Finale Stage:
+		# what differs is the two rooms between.
+		write.call("BY WAY OF", 13, BroadcastTheme.MUTED, true)
+		for room_id: String in night["rooms"]:
+			if room_id == Content.FIRST_ROOM or room_id == Content.LAST_ROOM:
+				continue
+			var room: Dictionary = Content.ROOMS[room_id]
+			write.call("%s.  %s" % [str(room["name"]).capitalize(), room["text"]], 12, BroadcastTheme.MUTED.lightened(0.25), false)
+		# The tile turns bright when it is the one picked; the words go dark.
+		var recolour := func() -> void:
+			if not is_instance_valid(tile):
+				return
+			for word in range(words.size()):
+				words[word].add_theme_color_override("font_color", BroadcastTheme.STUDIO if tile.button_pressed or tile.is_hovered() else inks[word])
+		tile.mouse_entered.connect(recolour)
+		tile.mouse_exited.connect(recolour)
+		tile.toggled.connect(func(_pressed: bool) -> void: recolour.call_deferred())
+		tile.toggle_mode = true
+		tile.button_group = group
+		tile.button_pressed = index == _season.route
+		tile.disabled = false
+		recolour.call()
+		tile.pressed.connect(func() -> void:
+			SoundBoard.cue("click")
+			_pick_route(index))
+	if not last:
+		_note("The season finale will be %s.  %s" % [finale["name"], finale["text"]], BroadcastTheme.MAGENTA.lightened(0.3))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	_box.add_child(foot)
+	var back := Button.new()
+	back.text = "◀  THE CASTING CALL"
+	back.custom_minimum_size = Vector2(260, 54)
+	back.add_theme_font_size_override("font_size", 18)
+	back.pressed.connect(_show_casting)
+	foot.add_child(back)
+	var go := Button.new()
+	go.text = "START THE FINALE ▶" if last else "START THE EPISODE ▶"
+	go.custom_minimum_size = Vector2(0, 54)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.add_theme_font_size_override("font_size", 24)
 	go.pressed.connect(func() -> void:
 		var picks := _picks.duplicate()
 		_picks.clear()
 		next_episode.emit(picks))
-	_box.add_child(go)
-	update.call()
+	foot.add_child(go)
+
+
+## Picks tonight's episode from the season's routes.
+func _pick_route(index: int) -> void:
+	_season.choose_route(index)
 
 
 ## A candidate as they will look on the stage, at the top of their tile,

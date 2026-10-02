@@ -178,6 +178,8 @@ func _run() -> void:
 		await _shoot("%s/%s_first_day_ratings.png" % [folder, tag])
 		flow.overlay.call("_show_casting")
 		await _shoot("%s/%s_first_day_casting.png" % [folder, tag])
+		flow.overlay.call("_show_routes")
+		await _shoot("%s/%s_first_day_routes.png" % [folder, tag])
 		ShowFlow.force_orientation = false
 		for node_id: String in Network.NODES:
 			if not flow.profile.bought.has(node_id):
@@ -187,6 +189,10 @@ func _run() -> void:
 		flow.season.sponsors = ["splat", "ruler", "riot"]
 		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
 		await _shoot("%s/%s_casting.png" % [folder, tag])
+		# Tonight's episode: the dangerous route, so the night has a theme.
+		flow.overlay.call("_show_routes")
+		flow.overlay.call("_pick_route", 2)
+		await _shoot("%s/%s_routes.png" % [folder, tag])
 		flow.call("_start_episode")
 		var episode := flow.episode
 		episode.contestants[0].hp = 1
@@ -201,6 +207,8 @@ func _run() -> void:
 		episode.contestants[3].on_segment = true
 		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "bandage", "scapegoat"])
 		flow.call("_refresh")
+		# Someone speaking, over the room's rule.
+		flow.programme.stage.say(1, "Can I phone a friend?")
 		await _shoot("%s/%s_episode.png" % [folder, tag])
 		flow.call("_on_card_pressed", 0)
 		await _shoot("%s/%s_card_chosen.png" % [folder, tag])
@@ -257,6 +265,13 @@ func _run() -> void:
 		if not flow.season.backstage_event.is_empty():
 			flow.overlay.call("_show_backstage")
 			await _shoot("%s/%s_backstage.png" % [folder, tag])
+		# The finale's page.
+		var episode_now := flow.season.episode_index
+		flow.season.episode_index = flow.season.episode_count() - 1
+		flow.overlay.call("_show_routes")
+		await _shoot("%s/%s_finale.png" % [folder, tag])
+		flow.season.episode_index = episode_now
+		flow.overlay.call("_show_casting")
 		flow.handbook.toggle()
 		await _shoot("%s/%s_handbook.png" % [folder, tag])
 		flow.handbook.toggle()

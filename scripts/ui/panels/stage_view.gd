@@ -109,9 +109,23 @@ var _next_line := "idle"
 var _rng := RandomNumberGenerator.new()
 
 
+## What contestants say is drawn on a layer of its own, above the stage
+## and above anything a screen writes across it (the room's name and rule):
+## a bubble covers those words while it is up, and can always be read.
+var _speech: Control
+
+
 func _init() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_speech = Control.new()
+	_speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_speech.z_index = 1
+	_speech.draw.connect(func() -> void:
+		for bubble in _bubbles:
+			_draw_bubble(bubble))
+	add_child(_speech)
 
 
 ## The colour of a contestant's number, on their bib and on their monitor.
@@ -496,8 +510,7 @@ func _draw() -> void:
 		_draw_effect(effect)
 	for floater in _floaters:
 		_draw_floater(floater)
-	for bubble in _bubbles:
-		_draw_bubble(bubble)
+	_speech.queue_redraw()
 	_draw_unrest()
 	if _shout_age >= 0.0:
 		var fade := clampf((2.2 - _shout_age) / 0.5, 0.0, 1.0)
@@ -842,12 +855,14 @@ func _draw_bubble(bubble: Dictionary) -> void:
 	var paper := Color(BroadcastTheme.TEXT, fade)
 	var mouth := head + Vector2((-9.0 if left else 9.0) * scale_by, 5.0 * scale_by)
 	var corner := Vector2(box.end.x - 6.0 if left else box.position.x + 6.0, box.end.y - 1.0)
-	draw_colored_polygon(PackedVector2Array([corner + Vector2(-5.0, 0.0), corner + Vector2(5.0, 0.0), mouth]), paper)
+	_speech.draw_colored_polygon(PackedVector2Array([corner + Vector2(-5.0, 0.0), corner + Vector2(5.0, 0.0), mouth]), paper)
 	var style := StyleBoxFlat.new()
 	style.bg_color = paper
 	style.set_corner_radius_all(5)
-	draw_style_box(style, box)
-	draw_multiline_string(font, box.position + Vector2(6.0, 3.0 + font.get_ascent(font_size)), str(bubble["text"]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 12.0, font_size, -1, Color(BroadcastTheme.STUDIO, fade))
+	style.border_color = Color(BroadcastTheme.STUDIO, fade)
+	style.set_border_width_all(1)
+	_speech.draw_style_box(style, box)
+	_speech.draw_multiline_string(font, box.position + Vector2(6.0, 3.0 + font.get_ascent(font_size)), str(bubble["text"]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 12.0, font_size, -1, Color(BroadcastTheme.STUDIO, fade))
 
 
 ## A figure's colour as the picture shows it: greyed when dead, washed blue

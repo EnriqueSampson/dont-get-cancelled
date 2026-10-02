@@ -15,8 +15,8 @@ var _target: Label
 var _bar: ProgressBar
 ## What tonight's viewers are worth in the shop after the show.
 var _budget: Label
-## Budget for every thousand viewers, from the season being shown.
-var _budget_rate := 0.0
+## The season being shown: it says what viewers are worth in its shop.
+var _season: Season
 var _padding := 10
 var _stacked := false
 var _fill := StyleBoxFlat.new()
@@ -77,7 +77,7 @@ func _init(stacked := false) -> void:
 	right.add_child(_bar)
 	_budget = Label.new()
 	_budget.add_theme_font_size_override("font_size", 12)
-	_budget.tooltip_text = "Every viewer is money for the shop between episodes. The target keeps you on air; everything past it buys more. Half as much again is A HIT and double is A SMASH: the shop gives something for each."
+	_budget.tooltip_text = "Viewers are money for the shop between episodes, and the first ones are worth the most: four times the viewers is twice the money. Half as much again is A HIT and double is A SMASH: the shop gives something for each."
 	_budget.mouse_filter = Control.MOUSE_FILTER_STOP
 	right.add_child(_budget)
 
@@ -94,12 +94,22 @@ func coach(on: bool) -> void:
 func show_season(season: Season) -> void:
 	_episode.text = "EPISODE %d / %d%s" % [season.episode_index + 1, season.episode_count(), "  ·  FINALE" if season.is_finale() else ""]
 	_cast.text = "%d contestants left  ·  desk %d of %d" % [season.remaining(), season.my_rank(), season.desks_running()]
-	_budget_rate = season.budget_from(1000000) / 1000.0
-	var order: Dictionary = season.episode.order_data() if season.episode != null else {}
-	_order.visible = not order.is_empty()
-	if not order.is_empty():
-		_order.text = "ORDER: %s" % order["name"]
-		_order.tooltip_text = str(order["text"])
+	_season = season
+	# What is bending tonight's rules: an order or the finale's, and a theme.
+	var lines := PackedStringArray()
+	var tips := PackedStringArray()
+	if season.episode != null:
+		var order := season.episode.order_data()
+		if not order.is_empty():
+			lines.append("%s: %s" % ["FINALE" if season.episode.is_finale_rule() else "ORDER", order["name"]])
+			tips.append(str(order["text"]))
+		var theme := season.episode.theme_data()
+		if not theme.is_empty():
+			lines.append("TONIGHT: %s" % theme["name"])
+			tips.append(str(theme["text"]))
+	_order.visible = not lines.is_empty()
+	_order.text = "  ·  ".join(lines)
+	_order.tooltip_text = "\n".join(tips)
 
 
 ## Sets tonight's count against `target`. With `animate` it rolls up from
@@ -131,6 +141,6 @@ func _set_shown(value: float) -> void:
 		chase = "%s AT %s" % [next["name"], LiveBadge.short_count(roundi(_goal * float(next["at"])))] if not next.is_empty() else ""
 		if not tier.is_empty():
 			chase = "%s!%s" % [tier["name"], "  %s" % chase if not chase.is_empty() else ""]
-	_budget.text = "PAYS $%d TO THE SHOP%s%s" % [roundi(value / 1000.0 * _budget_rate), "\n" if _stacked else "  ·  ", chase]
+	_budget.text = "PAYS $%d TO THE SHOP%s%s" % [_season.budget_from(roundi(value)) if _season != null else Content.budget_for(roundi(value)), "\n" if _stacked else "  ·  ", chase]
 	_budget.add_theme_color_override("font_color", BroadcastTheme.SAFE.darkened(0.1) if reached else BroadcastTheme.GOLD.darkened(0.15))
 	_fill.bg_color = BroadcastTheme.SAFE if reached else BroadcastTheme.GOLD

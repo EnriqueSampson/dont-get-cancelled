@@ -127,7 +127,7 @@ static func pages() -> Array[Dictionary]:
 				"The close-up.  In every room the cameras settle on one contestant, a different one each time: a frame round them on the stage, and CLOSE-UP on their monitor. Their hits count %d%% more in that room." % percent.call(Content.CLOSEUP_BONUS),
 			]},
 			{"heading": "VIEWERS ARE MONEY", "lines": [
-				"The target is what keeps the show on air. Every viewer, under it or over it, is also budget for the shop between episodes: $%s for every thousand. The ratings monitor shows what tonight pays as it goes." % VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS),
+				"The target is what keeps the show on air. Viewers, under it or over it, are also budget for the shop between episodes, and the first ones are worth the most: %s viewers pay $%d, %s pay $%d and %s pay $%d. The ratings monitor shows what tonight pays as it goes." % [LiveBadge.format_count(50000), Content.budget_for(50000), LiveBadge.format_count(200000), Content.budget_for(200000), LiveBadge.format_count(500000), Content.budget_for(500000)],
 				"Beating the target by a lot has a name. %s" % "  ".join(Content.RATINGS_TIERS.map(func(tier: Dictionary) -> String: return "%s is %d%% of the target: %s." % [tier["name"], percent.call(float(tier["at"])), tier["text"]])),
 			]},
 			{"heading": "THE GASP", "lines": [
@@ -200,11 +200,15 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "FIVE EPISODES", "lines": [
 				"Targets: %s viewers." % "  ·  ".join(targets),
 				"Corridors.  Between rooms the group may run into something, and you choose what the show does with it. An option that could kill someone names them.",
-				"Executive orders.  Episodes %s come with a rule from upstairs, for the whole episode." % " and ".join(order_episodes),
+				"Tonight's episode.  At every casting call but the last you pick the night's episode from three. A regular one; a risky one, with a theme that makes the night harder and %d%% of the target already watching when it opens; and a dangerous one, with a nastier theme and %d%%. Each says which rooms it goes through." % [percent.call(Content.ROUTE_HEAD_START[1]), percent.call(Content.ROUTE_HEAD_START[2])],
+				"Themes.  %s" % "  ".join(Content.THEMES.values().map(func(theme: Dictionary) -> String: return "%s: %s" % [str(theme["name"]).capitalize(), theme["text"]])),
+				"Executive orders.  Episode%s %s come%s with a rule from upstairs, for the whole episode." % ["s" if order_episodes.size() != 1 else "", " and ".join(order_episodes), "" if order_episodes.size() != 1 else "s"],
+				"The season finale has a rule of its own, bigger than an order. It is picked when the season starts and every casting call names it, so there are four episodes to get ready for it.",
+				"Finales.  %s" % "  ".join(Content.FINALES.values().map(func(finale: Dictionary) -> String: return "%s: %s" % [str(finale["name"]).capitalize(), finale["text"]])),
 				"Cut-ins.  From episode %d another desk plays a hazard on one of your contestants, picked at random, as the group enters the room marked ⚠. It pays you like any hit. Keep everyone above its range, or take the gasp." % first_cut_in,
 			]},
 			{"heading": "MONEY", "lines": [
-				"An episode earns $%s for every 1,000 viewers. The shop sells cards and sponsors, and draws new offers for $%d and up." % [VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS), Content.REROLL_PRICE],
+				"An episode's viewers are the shop's budget, with every extra thousand worth a little less than the last: four times the viewers is twice the money. The shop sells cards and sponsors, and draws new offers for $%d and up." % Content.REROLL_PRICE,
 				"Your deck.  YOUR DECK in the shop lays every card out on a wall. Click one to see it up close; cutting and stitching are buttons under it, and each says why when it can't be used.",
 				"Cutting.  Once the Network has The Cutting Room, the shop takes a card out of your deck for good for $%d. A thinner deck draws its best cards more often. The deck can't go below %d cards." % [Content.CUT_PRICE, Content.MIN_DECK],
 				"Stitching.  Once the Network has Wardrobe, the shop sews two of your cards into one for $%d. You pick the card to keep and the card to sew into it. The second is destroyed, and the first gains +%d damage if both deal damage, plus anything the second leaves on its target: bleeding, wet, chill, terror, shock, a spotlight. A card can be part of one stitch only." % [Content.STITCH_PRICE, Content.STITCH_DAMAGE],

@@ -121,7 +121,7 @@ func _init() -> void:
 	BroadcastTheme.headline(tag, 19, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
 	names.add_child(tag)
 	var role := Label.new()
-	role.text = "%s  ·  YOUR FIRST DAY" % Tutor.PRODUCER["role"]
+	role.text = str(Tutor.PRODUCER["role"])
 	role.add_theme_font_size_override("font_size", 11)
 	role.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	names.add_child(role)

@@ -57,6 +57,8 @@ var favourite: Contestant
 ## The contestant the cameras have picked for this room's close-up: their
 ## hits count Content.CLOSEUP_BONUS more here. Null if there is none.
 var closeup: Contestant
+## The route's theme (an id in Content.THEMES), or "".
+var theme := ""
 var _closeups := false
 var _closeup_from := 0
 ## The first hit on a Lucky contestant misses, for sure (the first day).
@@ -136,12 +138,14 @@ var _rng: RandomNumberGenerator
 ## "brink_pay" and "gasp_pay", and "plugs" (how often the plug can be
 ## pulled this episode), "closeup" (whether the cameras pick someone for a
 ## close-up in each room, from room "closeup_from" on) and "rigged_dodge"
-## (the first hit on a Lucky contestant is a dodge for certain).
+## (the first hit on a Lucky contestant is a dodge for certain), and "theme"
+## (the route's theme, an id in Content.THEMES).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
 	_rng = rng
 	order = str(setup.get("order", ""))
+	theme = str(setup.get("theme", ""))
 	encounters = setup.get("encounters", {})
 	spares.assign(setup.get("spares", []))
 	deaths_before = int(setup.get("deaths_before", 0))
@@ -169,6 +173,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		rooms.append(Content.FIRST_ROOM)
 	for contestant in contestants:
 		contestant.reset_for_episode()
+		contestant.defiance += int(twist_sum("defiance"))
 	if order_data().has("protect") and not contestants.is_empty():
 		contestants[_rng.randi_range(0, contestants.size() - 1)].protected = true
 	demand = str(setup.get("demand", ""))
@@ -223,9 +228,49 @@ func card(hand_index: int) -> Dictionary:
 	return Content.card(hand[hand_index]) if hand_index >= 0 and hand_index < hand.size() else {}
 
 
-## The executive order's rules, or {} in an ordinary episode.
+## The executive order's rules, or the season finale's, or {} in an
+## ordinary episode.
 func order_data() -> Dictionary:
-	return Content.ORDERS[order] if not order.is_empty() else {}
+	return Content.ORDERS.get(order, Content.FINALES.get(order, {}))
+
+
+## Whether the rule from upstairs is a season finale's.
+func is_finale_rule() -> bool:
+	return Content.FINALES.has(order)
+
+
+## The route's theme, or {} on a regular night.
+func theme_data() -> Dictionary:
+	return Content.THEMES.get(theme, {})
+
+
+## Every rule bending this episode: the order or finale, and the theme.
+func twists() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for data: Dictionary in [order_data(), theme_data()]:
+		if not data.is_empty():
+			out.append(data)
+	return out
+
+
+## Whether any of them has `key`.
+func twist_has(key: String) -> bool:
+	return twists().any(func(data: Dictionary) -> bool: return data.has(key))
+
+
+## `key` added up over all of them.
+func twist_sum(key: String) -> float:
+	var total := 0.0
+	for data in twists():
+		total += float(data.get(key, 0.0))
+	return total
+
+
+## What everyone takes on the way into a room: the room's own rule, and
+## after the first room whatever the night's rules add.
+func entry_damage(room_index := -1) -> int:
+	var index := room if room_index < 0 else room_index
+	return int(room_data(index).get("enter_damage", 0)) + (int(twist_sum("enter_damage")) if index > 0 else 0)
 
 
 ## Whether the card at `hand_index` can be played at all right now: there is
@@ -239,8 +284,10 @@ func playable(hand_index: int) -> bool:
 
 ## Whether the executive order forbids a card.
 func _banned(data: Dictionary) -> bool:
-	var rules := order_data()
-	return str(rules.get("ban_target", "")) == str(data["target"]) or (rules.has("ban_heal") and data.has("heal_min"))
+	for rules in twists():
+		if str(rules.get("ban_target", "")) == str(data["target"]) or (rules.has("ban_heal") and data.has("heal_min")):
+			return true
+	return false
 
 
 ## Why the card at `hand_index` can't be played right now, in a few words
@@ -250,7 +297,7 @@ func blocked_reason(hand_index: int) -> String:
 	if data.is_empty() or playable(hand_index):
 		return ""
 	if _banned(data):
-		return "BANNED BY ORDER"
+		return "BANNED TONIGHT"
 	return "NEEDS %d AIRTIME" % int(data["cost"])
 
 
@@ -428,7 +475,7 @@ func gasp_chance(card_id: String, target: Contestant) -> float:
 ## What the audience's patience does to `target`'s next hit: 1 for someone
 ## not yet hit in this room, less for each hit they have taken here.
 func exposure(target: Contestant) -> float:
-	return maxf(Content.OVEREXPOSURE_FLOOR, 1.0 - Content.OVEREXPOSURE_PER_HIT * target.hits_here)
+	return maxf(Content.OVEREXPOSURE_FLOOR, 1.0 - (Content.OVEREXPOSURE_PER_HIT + twist_sum("exposure")) * target.hits_here)
 
 
 ## What playing `card_id` on `target` now would add to the episode's
@@ -463,7 +510,7 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
-	var weight := (target.spotlight + room_bonus) * (1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
+	var weight := (target.spotlight + room_bonus) * (1.0 if twist_has("no_fame") else 1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
 	if target == closeup:
 		weight *= 1.0 + Content.CLOSEUP_BONUS
 	if target.has_trait("dramatic"):
@@ -483,7 +530,7 @@ func spectacle_weight(target: Contestant) -> float:
 
 ## Share a gasp adds to a contestant's payout per point of kill chance.
 func gasp_rate() -> float:
-	if order_data().has("no_gasp"):
+	if twist_has("no_gasp"):
 		return 0.0
 	return Content.GASP_PER_KILL_CHANCE * (1.5 if sponsors.has("casino") else 1.0) * (1.0 + gasp_bonus) * (1.0 + _gasp_pay)
 
@@ -511,7 +558,7 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 		contestant.running = false
 	room += 1
 	_encounter_done = false
-	var drawn := Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0) + _draw_bonus
+	var drawn := maxi(0, Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0) + _draw_bonus + int(twist_sum("draw")))
 	_draw(drawn)
 	events.append({"kind": "draw", "who": null, "amount": drawn, "text": "Entering %s" % room_data()["name"]})
 	events.append_array(_enter_room())
@@ -526,6 +573,12 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
+	# A night the cameras go down: nobody's vitals in the rooms it names.
+	for data in twists():
+		if (data.get("blind_rooms", []) as Array).has(room) and not alive().is_empty():
+			for contestant in alive():
+				contestant.hidden = true
+			events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: every camera is down in here" % str(data["name"]).capitalize()})
 	events.append_array(_pick_closeup())
 	# The plug is for a hit you watch land, not for the walk in.
 	_doomed = {}
@@ -564,7 +617,7 @@ func cut_in_worst(contestant: Contestant) -> int:
 	var worst := 0
 	for rolled in _rolls(data, contestant, cut_in_room()):
 		worst = maxi(worst, _modified(rolled, contestant, data))
-	return worst + contestant.bleed + int(rule.get("enter_chill", 0)) + int(rule.get("enter_damage", 0))
+	return worst + contestant.bleed + int(rule.get("enter_chill", 0)) + entry_damage(cut_in_room())
 
 
 ## What the coming cut-in's card rolls before anything is added to it
@@ -573,7 +626,7 @@ func cut_in_range() -> Vector2i:
 	if cut_in_room() < 0:
 		return Vector2i.ZERO
 	var data: Dictionary = Content.card(str(cut_in["card"]))
-	return Vector2i(int(data["min"]), int(data["max"]) + int(room_data(cut_in_room()).get("single_max", 0)))
+	return Vector2i(int(data["min"]), int(data["max"]) + int(room_data(cut_in_room()).get("single_max", 0)) + int(twist_sum("single_max")))
 
 
 ## The living contestants the coming cut-in could kill, by name.
@@ -835,7 +888,9 @@ func order_factor() -> float:
 		for contestant in contestants + fallen:
 			if contestant.protected and contestant.hp <= 0:
 				broken = true
-	return 1.0 - float(data["penalty"]) * _order_penalty if broken else 1.0
+	var factor := 1.0 - float(data["penalty"]) * _order_penalty if broken else 1.0
+	# A finale the insurers are watching: every death costs a share.
+	return factor * pow(1.0 - twist_sum("death_cost") * _order_penalty, deaths_here)
 
 
 ## Viewers `contestant` would bring in if the episode ended now. Someone who
@@ -872,7 +927,8 @@ func _enter_room() -> Array[Dictionary]:
 	if is_last_room():
 		_shift_airtime(_last_airtime, "big finish")
 	_shift_airtime(int(rule.get("airtime", 0)), str(rule["name"]).capitalize())
-	_shift_airtime(int(order_data().get("airtime", 0)), str(order_data().get("name", "")).capitalize())
+	for data in twists():
+		_shift_airtime(int(data.get("airtime", 0)), str(data["name"]).capitalize())
 	_shift_airtime(_format_airtime, _format_name)
 	_shift_airtime(_airtime_shift, "the corridor")
 	airtime = maxi(1, airtime)
@@ -893,8 +949,8 @@ func _enter_room() -> Array[Dictionary]:
 		if contestant.bleed > 0:
 			events.append_array(_wound(contestant, contestant.bleed, "bleed", 3.0 if sponsors.has("carpet") else 1.0))
 	for contestant in alive():
-		if rule.has("enter_damage"):
-			events.append_array(_wound(contestant, int(rule["enter_damage"]), "hit"))
+		if entry_damage() > 0:
+			events.append_array(_wound(contestant, entry_damage(), "hit"))
 		if not contestant.is_alive():
 			continue
 		if rule.has("enter_heal"):
@@ -922,7 +978,7 @@ func _enter_room() -> Array[Dictionary]:
 func _pick_closeup() -> Array[Dictionary]:
 	var last := closeup
 	closeup = null
-	if not _closeups or room < _closeup_from:
+	if not _closeups or room < _closeup_from or twist_has("no_closeup"):
 		return []
 	var open := alive().filter(func(contestant: Contestant) -> bool: return not contestant.on_segment and not contestant.hidden)
 	if open.size() > 1:
@@ -959,7 +1015,7 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 		var low := int(data["min"])
 		var high := int(data["max"])
 		if str(data["target"]) == "one":
-			high += int(room_data(room_index).get("single_max", 0))
+			high += int(room_data(room_index).get("single_max", 0)) + int(twist_sum("single_max"))
 		if low != high and (data.has("extremes") or is_terrified(target)):
 			rolls.append(low)
 			rolls.append(high)

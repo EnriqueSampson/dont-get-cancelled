@@ -28,7 +28,8 @@ extends SubViewport
 ## much; "turn" (degrees about upright) and "tilt" (degrees, x y z) turn
 ## it; "across" makes a shape that share of the room's width; "glow" lights
 ## a shape from within; "alpha" makes it see-through; "tint" darkens or
-## colours a model.
+## colours a model; "shades" darkens a shape's copies by those amounts in
+## turn, so copies that cross can be told apart.
 ## How it moves: "move", one of {"kind": "swing", "by": degrees, "speed"},
 ## "spin" ("axis", "speed"), "bob" ("by" metres, "speed"), "blink"
 ## ("speed", "on": the share of the time it shows), "drip" ("by" metres,
@@ -89,9 +90,12 @@ const SETS := {
 		{"model": "kenney_mini_arena/weapon-rack", "tall": 1.3, "at": 0.14, "back": 3.0, "copies": 2, "step": 0.72},
 		{"model": "kenney_platformer_kit/trap-spikes", "tall": 0.4, "at": 0.1, "back": 2.6, "copies": 9, "step": 0.1},
 		{"model": "kenney_platformer_kit/saw", "tall": 1.5, "centre": true, "at": 0.4, "up": 0.6, "back": 2.2, "copies": 2, "step": 0.2, "move": {"kind": "spin", "axis": "z", "speed": 7.0}},
-		{"shape": "cyl", "size": Vector3(0.06, 2.6, 0.06), "colour": STEEL, "at": 0.23, "up": 2.1, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
-		{"shape": "cone", "size": Vector3(1.3, 0.95, 0.07), "colour": Color("aab2c2"), "tilt": Vector3(180, 0, 0), "centre": true, "at": 0.23, "up": 1.75, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
-		{"shape": "box", "size": Vector3(1.34, 0.12, 0.1), "colour": Color("4a4f5c"), "centre": true, "at": 0.23, "up": 2.2, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
+		# Four pendulums. Each hangs a little further back than the last and in
+		# its own shade, with a dark edge, so they read apart when they cross.
+		{"shape": "cyl", "size": Vector3(0.06, 2.6, 0.06), "colour": STEEL, "at": 0.23, "up": 2.1, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
+		{"shape": "cone", "size": Vector3(1.42, 1.04, 0.05), "colour": Color("23262e"), "tilt": Vector3(180, 0, 0), "centre": true, "at": 0.23, "up": 1.75, "pivot": 4.7, "back": 0.53, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
+		{"shape": "cone", "size": Vector3(1.3, 0.95, 0.07), "colour": Color("aab2c2"), "shades": [0.0, 0.22, 0.1, 0.32], "tilt": Vector3(180, 0, 0), "centre": true, "at": 0.23, "up": 1.75, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
+		{"shape": "box", "size": Vector3(1.34, 0.12, 0.1), "colour": Color("4a4f5c"), "centre": true, "at": 0.23, "up": 2.2, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
 	]},
 	# Water over the floor, and more coming.
 	"splash": {"light": {"ambient": 0.5, "colour": Color(0.75, 0.88, 1.0), "key": 0.7}, "props": [
@@ -455,17 +459,21 @@ func _dress() -> void:
 				for seat in range(int(prop["crowd"])):
 					_seat(place + Vector3(seat * float(prop.get("step", 0.07)) * _width, 0.0, 0.0), seat + roundi(place.y * 10.0))
 				break
-			var node := _make(prop)
+			var node := _make(prop, copy)
 			if node != null:
 				_put(node, prop, place, copy)
 
 
 ## Builds one prop: a model, a shape, a sign or a light.
-func _make(prop: Dictionary) -> Node3D:
+func _make(prop: Dictionary, copy := 0) -> Node3D:
 	if prop.has("model"):
 		return _model(prop)
 	if prop.has("shape"):
-		return _shape(str(prop["shape"]), prop.get("size", Vector3.ONE), prop.get("colour", Color.WHITE), prop)
+		var colour: Color = prop.get("colour", Color.WHITE)
+		var shades: Array = prop.get("shades", [])
+		if not shades.is_empty():
+			colour = colour.darkened(float(shades[copy % shades.size()]))
+		return _shape(str(prop["shape"]), prop.get("size", Vector3.ONE), colour, prop)
 	if prop.has("sign"):
 		var words := Label3D.new()
 		words.text = str(prop["sign"])

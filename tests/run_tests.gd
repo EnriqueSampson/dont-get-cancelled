@@ -295,7 +295,7 @@ func _test_new_sponsors() -> void:
 	season.group[1].hp = 0
 	for contestant in season.group:
 		contestant.spectacle = 50.0
-	var budget_from_viewers := roundi(season.episode.results()["total"] / 1000.0 * Content.BUDGET_PER_K_VIEWERS)
+	var budget_from_viewers := Content.budget_for(int(season.episode.results()["total"]))
 	var results := season.end_episode()
 	_check(season.group[0].hp == 1 + ceili(season.group[0].max_hp * 0.6) and int(results["budget_earned"]) == budget_from_viewers + 15 and season.budget == budget_from_viewers + 15, "Second Wind Gym heals survivors 60%; the Daily Obituary pays $15 a death")
 	var shopper := Season.new(12)
@@ -442,7 +442,7 @@ func _test_defiance() -> void:
 	var plain := _contestant("plain", 20)
 	var reasons := _episode([plain], ["flame", "wrecking", "laser"], [], [], 9, {"order": "nogroups"})
 	reasons.airtime = 1
-	_check(reasons.blocked_reason(reasons.hand.find("flame")) == "BANNED BY ORDER" and reasons.blocked_reason(reasons.hand.find("wrecking")) == "NEEDS 2 AIRTIME" and reasons.blocked_reason(reasons.hand.find("laser")) == "", "a card that can't be played says why")
+	_check(reasons.blocked_reason(reasons.hand.find("flame")) == "BANNED TONIGHT" and reasons.blocked_reason(reasons.hand.find("wrecking")) == "NEEDS 2 AIRTIME" and reasons.blocked_reason(reasons.hand.find("laser")) == "", "a card that can't be played says why")
 	var notes := Episode.new([plain] as Array[Contestant], [] as Array[String], ["intern"], RandomNumberGenerator.new(), ["lounge"] as Array[String], {"order": "cuts"})
 	_check(notes.airtime == Content.AIRTIME_PER_ROOM + 1 and notes.airtime_notes == PackedStringArray(["+1 Unpaid Intern", "+1 The Sponsor Lounge", "-1 Budget Cuts"]), "the room's airtime explains itself")
 	_finished = true
@@ -709,7 +709,7 @@ func _test_demands() -> void:
 		contestant.hp = 5
 	var viewers := int(season.episode.results()["total"])
 	var results := season.end_episode()
-	_check(not season.episode.demand_sponsor.is_empty() and results["demand_met"] and int(results["budget_earned"]) == roundi(viewers / 1000.0) + 20, "a season's sponsor asks for something each episode and pays for it")
+	_check(not season.episode.demand_sponsor.is_empty() and results["demand_met"] and int(results["budget_earned"]) == Content.budget_for(viewers) + 20, "a season's sponsor asks for something each episode and pays for it")
 	_check(Season.new(102).begin_episode().demand.is_empty(), "no sponsors, no demand")
 	_finished = true
 
@@ -1403,7 +1403,7 @@ func _test_new_orders_and_demands() -> void:
 	var patient := _contestant("plain", 20)
 	var other := _contestant("plain", 20)
 	var dry := _episode([patient, other], ["bandage", "laser"], [], [], 9, {"order": "nomedics"})
-	_check(not dry.playable(dry.hand.find("bandage")) and dry.blocked_reason(dry.hand.find("bandage")) == "BANNED BY ORDER" and dry.playable(dry.hand.find("laser")), "No Medics on Set forbids heal cards")
+	_check(not dry.playable(dry.hand.find("bandage")) and dry.blocked_reason(dry.hand.find("bandage")) == "BANNED TONIGHT" and dry.playable(dry.hand.find("laser")), "No Medics on Set forbids heal cards")
 	var everybody := _episode([patient, other], ["laser", "laser"], [], [], 9, {"order": "everybody"})
 	_play(everybody, "laser", 0)
 	_check(is_equal_approx(everybody.order_factor(), 0.8), "Everybody Plays costs viewers while anyone is untouched")
@@ -2009,7 +2009,7 @@ func _test_overexposure_and_worth() -> void:
 		holds = holds and dealt.hand.has(card_id)
 	_check(holds and dealt.hand.size() == Content.OPENING_HAND and dealt.hand.size() + dealt.draw_pile.size() == Content.STARTING_DECK.size(), "an episode can be dealt a hand named in advance")
 	var season := Season.new(3)
-	_check(season.budget_from(40000) == roundi(40.0 * Content.BUDGET_PER_K_VIEWERS), "every thousand viewers is budget for the shop")
+	_check(season.budget_from(40000) == roundi(Content.BUDGET_RATE * sqrt(40.0)) and season.budget_from(100000) == 40 and season.budget_from(400000) == 80, "viewers are budget for the shop, and every extra thousand is worth a little less")
 	# The close-up: the cameras pick someone each room.
 	var trio: Array = [_contestant("", 20), _contestant("", 20), _contestant("", 20)]
 	var filmed := _episode(trio, ["laser", "laser"], [], [], 9, {"closeup": true})
@@ -2057,6 +2057,67 @@ func _test_overexposure_and_worth() -> void:
 	_check(first.rooms == Content.FIRST_DAY_ROOMS and first.order.is_empty() and first.encounters == Content.FIRST_DAY_ENCOUNTERS and first.cut_in.is_empty() and first.favourite == null and first.closeup == null, "its first episode is laid out in advance, with nothing to distract")
 	first.play(first.hand.find("pit"), 1)
 	_check(first.contestants[1].hp == first.contestants[1].max_hp and first.next_room().size() > 0 and first.closeup != null, "the Lucky one dodges on cue, and the close-ups start in the second room")
+	# The season finale has a rule of its own.
+	var run := Season.new(31, Profile.new())
+	_check(Content.FINALES.has(run.finale) and Season.new(31, Profile.new()).finale == run.finale and Content.FINALES.size() == 8 and Season.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())), Profile.new()).finale == run.finale, "a season knows its finale from the start, and keeps it through a save")
+	var names_ok := true
+	for id: String in Content.FINALES.keys() + Content.THEMES.keys():
+		var data: Dictionary = Content.FINALES.get(id, Content.THEMES.get(id, {}))
+		names_ok = names_ok and data.has("name") and not str(data["text"]).is_empty() and data.size() > (3 if Content.THEMES.has(id) else 2)
+	_check(names_ok and Content.themes_of(1).size() >= 3 and Content.themes_of(2).size() >= 3 and Content.themes_of(0).is_empty(), "every finale and theme has a name, some words and a rule")
+	run.episode_index = run.episode_count() - 1
+	run.sponsors = ["splat"]
+	run.finale = "walkout"
+	var last := run.begin_episode()
+	_check(last.order == "walkout" and last.is_finale_rule() and last.sponsors.is_empty() and last.demand.is_empty() and run.sponsors.size() == 1 and run.routes().size() == 1, "the finale is played by its rule: The Walkout leaves the sponsors out, and there is one way through")
+	# What the finales and themes do, one rule at a time.
+	var pair: Array[Contestant] = [_contestant("", 20), _contestant("", 20)]
+	var walk := _episode(pair, ["laser", "blade", "bandage"], [], ["green", "boiler", "green", "finale"], 9, {"order": "longwalk"})
+	_check(walk.entry_damage(0) == 0 and walk.entry_damage(1) == 3 and walk.entry_damage(2) == 2, "The Long Walk hurts on the way into every room after the first, on top of the room's own rule")
+	walk.next_room()
+	_check(pair[0].hp == 17 and pair[1].hp == 17, "and it lands")
+	var cheap := _episode(pair, ["laser"], [], [], 9, {"order": "accountant", "theme": "skeleton"})
+	cheap.airtime = 0
+	cheap.next_room()
+	_check(cheap.airtime == Content.AIRTIME_PER_ROOM - 2 and cheap.airtime_notes.size() == 2, "The Accountant and a skeleton crew each take an airtime, and the desk says why")
+	var known := _contestant("", 20)
+	known.fame = 3
+	var forgotten := _episode([known], [], [], [], 9, {"order": "reboot"})
+	_check(is_equal_approx(forgotten.spectacle_weight(known), 1.0) and _episode([known], [], [], []).spectacle_weight(known) > 1.5, "The Reboot makes being known count for nothing")
+	var jaded := _episode(pair, [], [], [], 9, {"theme": "jaded", "closeup": true, "order": "focusgroup"})
+	pair[0].hits_here = 1
+	_check(jaded.closeup == null and is_equal_approx(jaded.exposure(pair[0]), Content.OVEREXPOSURE_FLOOR) and jaded.is_finale_rule(), "The Focus Group has no close-ups, and with a jaded crowd on top the audience tires at once")
+	pair[0].hits_here = 0
+	var insured := _episode([_contestant("", 3), _contestant("", 20)], ["wrecking"], [], [], 9, {"order": "insurers"})
+	insured.contestants[0].hp = 0
+	insured.deaths_here = 1
+	_check(is_equal_approx(insured.order_factor(), 0.75), "The Insurers take a quarter of the viewers for a death")
+	var dark := _episode(pair, [], [], [], 9, {"order": "blackout", "closeup": true})
+	var lit: bool = not pair[0].hidden
+	dark.next_room()
+	var down: bool = pair[0].hidden and pair[1].hidden and dark.closeup == null
+	dark.next_room()
+	dark.next_room()
+	_check(lit and down and not pair[0].hidden and dark.closeup != null, "The Blackout covers every camera in the second and third rooms, and they come back for the last")
+	var razor := _episode([_contestant("", 30)], ["laser", "bandage"], [], [], 9, {"theme": "razor"})
+	_check(razor.damage_range("laser", razor.contestants[0]) == Vector2i(2, 4), "Razor's Edge lets single-target hits roll 2 higher")
+	var nonet := _episode(pair, ["bandage"], [], [], 9, {"theme": "nonet"})
+	_check(not nonet.playable(0) and nonet.blocked_reason(0) == "BANNED TONIGHT", "No Safety Net forbids heals")
+	var grudge := _episode([_contestant("", 20)], [], [], [], 9, {"theme": "grudge"})
+	_check(grudge.contestants[0].defiance == 1, "Grudge Night sends everyone in angry")
+	var quick := _episode(pair, ["laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser", "laser"], [], [], 9, {"theme": "lightning"})
+	var held := quick.hand.size()
+	quick.next_room()
+	_check(quick.hand.size() == held + Content.DRAW_PER_ROOM - 1, "The Lightning Round draws one fewer card a room")
+	# Routes: tonight's episode, from three.
+	var choice := Season.new(44, Profile.new())
+	var nights := choice.routes()
+	_check(nights.size() == 3 and str(nights[0]["theme"]).is_empty() and int(nights[0]["head_start"]) == 0 and int(Content.THEMES[nights[1]["theme"]]["danger"]) == 1 and int(Content.THEMES[nights[2]["theme"]]["danger"]) == 2 and int(nights[2]["head_start"]) == roundi(choice.target() * Content.ROUTE_HEAD_START[2] / 1000.0) * 1000 and choice.routes() == nights, "before an episode there are three to pick from: a regular one, a risky one and a dangerous one, the same each time it is asked")
+	_check(choice.choose_route(2) and not choice.choose_route(3), "one of them can be picked")
+	var risky := choice.begin_episode()
+	_check(risky.theme == str(nights[2]["theme"]) and risky.rooms == nights[2]["rooms"] and risky.head_start == int(nights[2]["head_start"]) and int(risky.results()["head_start"]) == risky.head_start and choice.route == 0, "the dangerous one is played with its theme and its rooms, and opens with viewers already watching")
+	var plain_night := Season.new(44, Profile.new()).begin_episode()
+	_check(plain_night.theme.is_empty() and plain_night.head_start == 0 and plain_night.rooms == nights[0]["rooms"], "left alone, tonight is a regular episode")
 	_finished = true
 
 

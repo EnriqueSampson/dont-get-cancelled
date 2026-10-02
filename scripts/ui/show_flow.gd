@@ -366,7 +366,9 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 		system.say("A new showrunner at Desk 03. Dot will hold your hand. I will be watching the numbers.")
 	elif not episode.order.is_empty():
 		var order := episode.order_data()
-		system.say("Executive order: %s. %s" % [str(order["name"]).capitalize(), order["text"]])
+		system.say("%s: %s. %s" % ["The season finale" if episode.is_finale_rule() else "Executive order", str(order["name"]).capitalize(), order["text"]])
+	elif not episode.theme.is_empty():
+		system.say("Tonight: %s. %s %s already watching. Don't waste them." % [str(episode.theme_data()["name"]).capitalize(), episode.theme_data()["text"], LiveBadge.format_count(episode.head_start)])
 	elif announce:
 		system.say(SystemVoice.line("episode_start", [season.episode_index + 1, LiveBadge.format_count(season.target())], _rng))
 	programme.idle(episode)

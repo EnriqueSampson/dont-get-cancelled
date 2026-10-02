@@ -88,6 +88,57 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## Slower money, a finale with a rule, and a choice of episode (October 2, 2026)
+
+From the developer, after playing the first day.
+
+**Fixed:**
+
+- Dot says "I've got six other desks to mind" and "You've got 2 left", and her title is LEAD PRODUCER.
+- **Speech bubbles could be unreadable** where they met the room's rule on the programme monitor: the rule was drawn over them. Bubbles are now on a layer above anything a screen writes across the stage, with a thin outline, so a bubble covers the words under it while it is up.
+- **Blade Hall's pendulums merged into one shape** when they crossed: four copies, one colour, one depth. Each now hangs a little further back than the last, in its own shade of steel, with a dark edge behind it.
+
+**Money comes slower.** An episode used to pay $1 per thousand viewers, so a 200,000-viewer first episode paid $200 against cards that cost $15 to $45: the whole shop, every time. It now pays four times the square root of the thousands watching (`Content.BUDGET_RATE`, `Content.budget_for`): 50,000 viewers is $28, 200,000 is $57, 500,000 is $89. That is one or two cards a shop, or a sponsor. Four times the viewers is twice the money, so a huge night still pays more, and the ratings monitor still counts it up as you play. Prices are unchanged.
+
+**The season finale has a rule of its own.** Episode 5 used to get an ordinary executive order. It now gets one of eight finales (`Content.FINALES`), picked when the season starts and named on every page where you choose an episode, so there are four episodes to get ready for it:
+
+| Finale | What it does |
+|---|---|
+| The Accountant | 1 less airtime in every room |
+| The Walkout | your sponsors do nothing tonight |
+| The Blackout | every camera is covered in the second and third rooms |
+| The Reboot | being known counts for nothing |
+| The Insurers | every death costs a quarter of the viewers |
+| The Focus Group | no close-ups, and repeat hits in a room count 50% less each |
+| The Record | the target is 30% higher |
+| The Long Walk | everyone takes 2 damage on the way into every room |
+
+Executive orders are now on episode 3 only. A finale is made of the same kind of keys as an order, plus new ones (the comment over `ORDER_EPISODES` in `content.gd` lists them), so a ninth is one line.
+
+**A choice of episode.** After the casting call there is a new page, TONIGHT'S EPISODE, with three to pick from (`Season.routes`):
+
+- **A regular episode:** no theme.
+- **A risky episode:** a theme that makes the night harder, and 15% of the target already watching when it opens.
+- **A dangerous episode:** a nastier theme, and 30%.
+
+Each has its own pair of middle rooms, where the season has enough rooms to differ. There are ten themes (`Content.THEMES`): Grudge Night, Razor's Edge, The Lightning Round, Endurance Night and Camera Crew Strike are risky; The Marathon, Skeleton Crew, No Safety Net, A Jaded Crowd and Live from the Dark are dangerous. The night's theme is on the ratings monitor, and the System announces it. The finale has no choice: its page is the finale's rule, in full. The first day's first episode has none either. Dot has a last note on this page instead of on the casting call.
+
+**Sim, 200 seasons.** Renewed seasons, cautious bot and gambler:
+
+| | regular | always risky | always dangerous |
+|---|---|---|---|
+| A new showrunner | 44 and 35 | 39 and 44 | 46 and 51 |
+| Everything unlocked | 88 and 69 | | 108 and 74 |
+
+Before today's changes those were 46 and 44, and 105 and 81. So the game is a little harder on the regular route, mostly from the finale.
+
+**What the sim can't tell us:**
+
+- **Whether money is tight enough.** The bots only ever buy the sponsor and the cards that hurt, and finish a season with about $170 unspent either way. A person is the test: one or two things a shop is the aim.
+- **Whether the dangerous route is priced right.** The bots do better on it, but half the dangerous themes cost a bot nothing: it sees through covered cameras, it never heals, and damage on the way into a room is spectacle to it. The head start was 25% and 50% and is already down to 15% and 30% because of this. If a person also finds the dangerous night a free lunch, the themes need teeth before the head start needs cutting again.
+
+**Not built:** a finale *room* with its own set and rule. The finale's rule covers the whole episode, and it ends on the Finale Stage as before.
+
 ## The first outside playtest, and what it changed (October 2, 2026)
 
 A tester who had never seen the game played it cold. What they said, in the order they said it:

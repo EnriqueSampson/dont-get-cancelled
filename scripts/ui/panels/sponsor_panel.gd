@@ -64,6 +64,10 @@ func show_season(season: Season) -> void:
 		_demand.text = "%s WANTS: %s  +$%d  %s" % [episode.demand_sponsor.to_upper(), Content.DEMANDS[episode.demand]["text"], episode.demand_pays(), "(SO FAR, YES)" if met else "(NOT YET)"]
 		_demand.add_theme_color_override("font_color", BroadcastTheme.SAFE if met else BroadcastTheme.GOLD)
 	_header.text = "SPONSORS %d/%d  ·  BUDGET $%d" % [season.sponsors.size(), season.sponsor_slots, season.budget]
+	# A finale the sponsors have walked out of: they are listed, and greyed.
+	var walked := episode != null and episode.twist_has("no_sponsors") and season.state == Season.State.PLAYING
+	if walked:
+		_header.text = "SPONSORS: SITTING THIS ONE OUT  ·  $%d" % season.budget
 	_more.visible = not season.everything and season.sponsor_slots < Content.MAX_SPONSOR_SLOTS - 1
 	# A fourth sponsor fills the monitor: everything gets a little smaller so
 	# the demand still fits under them.
@@ -76,7 +80,7 @@ func show_season(season: Season) -> void:
 		var data: Dictionary = Content.SPONSORS[season.sponsors[slot]] if signed else {}
 		label.text = str(data["name"]) if signed else "open slot"
 		label.tooltip_text = str(data["text"]) if signed else ""
-		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed else BroadcastTheme.MUTED.darkened(0.2))
+		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed and not walked else BroadcastTheme.MUTED.darkened(0.2))
 		label.add_theme_font_size_override("font_size", 12 if crowded else 13)
 		if slot < _texts.size():
 			_texts[slot].visible = label.visible and signed

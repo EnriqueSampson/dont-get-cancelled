@@ -537,7 +537,13 @@ func _run_first_day(path: String) -> void:
 	_flow.overlay.call("_show_casting")
 	await process_frame
 	_check(_flow.overlay.producer_notes.has("casting") and _flow.season.open_slots() + _flow.season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive()).size() == 3, "and one on the casting call, for a group of three")
+	_flow.overlay.call("_show_routes")
+	await process_frame
+	_flow.overlay.call("_pick_route", 2)
+	var night: Dictionary = _flow.season.routes()[2]
+	_check(_flow.overlay.producer_notes.has("routes") and _flow.season.routes().size() == 3 and _flow.season.route == 2, "then tonight's episode is picked from three")
 	_flow.call("_start_episode", false)
+	_check(_flow.episode.theme == str(night["theme"]) and _flow.episode.head_start == int(night["head_start"]) and _flow.episode.head_start > 0, "and the dangerous one opens with its theme and viewers already watching")
 	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3 and _flow.episode.closeup != null, "after that she is gone for good, and the season carries on")
 	# Sent away.
 	_flow.profile.seen.erase(ShowFlow.ORIENTATION_SEEN)

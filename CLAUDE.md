@@ -36,12 +36,12 @@ After adding a `class_name` script while the editor is open, restart the editor 
 ## Layout
 
 - `scripts/game/` holds the rules, with no UI:
-  - `content.gd`: every card, sponsor, room, perk, type of contestant (`TYPES`), prop (`GEAR`), encounter, backstage event and number. A new card effect is a field here plus its handling in `episode.gd`;
+  - `content.gd`: every card, sponsor, room, perk, type of contestant (`TYPES`), prop (`GEAR`), encounter, backstage event, executive order, season finale (`FINALES`), route theme (`THEMES`) and number. Orders, finales and themes are made of the same keys (listed over `ORDER_EPISODES`); `Episode.twist_has()` and `twist_sum()` read them. A new card effect is a field here plus its handling in `episode.gd`;
   - `contestant.gd`: `has_trait()` is how to ask whether someone has a perk, because a prop (`gear`) can make them count as having a second one;
   - `wardrobe.gd`: what a contestant looks like (`look`): the tables of hats, glasses, tops and so on, what each type of contestant leans toward, the rare arrivals, and the roll. It deals in ids only. A look comes from the contestant's name and the season's seed, never from the season's dice. It has no `class_name`: reach it as `CastGenerator.Wardrobe`;
   - `cast_generator.gd`: the 100-contestant cast (names, quirks, and perks from the ones the season can use);
   - `episode.gd`: rooms, hand, airtime, hits, encounters and executive orders. Actions return event dictionaries for the UI.
-  - `season.gd`: episodes, targets, casting, the rival desks, budget, shop and backstage events;
+  - `season.gd`: episodes, targets, casting, the routes on offer before each episode (`routes()`, from dice of their own, so they are the same however often they are asked), the season's finale, the rival desks, budget, shop and backstage events;
   - `network.gd`: the five trees (`TREES`: the Network, the Backlot, the Talent Agency, Your Desk, the resistance), their nodes and the season formats. A node unlocks content by id, adds perks to every season (once per rank, for a node with `"ranks"`), changes the starting deck, or opens a format;
   - `story.gd`: the story beats, endings, Channel 13's transmissions (`CHANNEL`, watched on the set in your corner) and what colleagues and contestants say, all as data keyed to the profile's record;
   - `profile.gd`: what carries over between seasons (royalties, nodes owned, the back catalogue of reruns), saved to `user://profile.json`. A `Season` made without a profile has every card, sponsor and room; made with one, only what the tree has unlocked;

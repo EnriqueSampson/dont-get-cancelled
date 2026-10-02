@@ -11,7 +11,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh] [chairs4|chairs5]
 ## With "fresh", every season is a new showrunner's: only the starting pool,
 ## no Network perks, and a group of three ("chairs4" and "chairs5" give that
-## profile the Talent Agency's chairs). Without it, everything is unlocked. With "plug", every
+## profile the Talent Agency's chairs). With "risky" or "dangerous", the
+## bots always take that route to an episode, not the regular one. Without it, everything is unlocked. With "plug", every
 ## season has the resistance's kill switch: the cautious bot pulls the plug
 ## on every death it can, the gambler only to save someone already known,
 ## and the butcher never.
@@ -28,6 +29,8 @@ var _fresh := false
 var _plug := false
 ## The Talent Agency's chairs the fresh profile has bought.
 var _chairs: Array[String] = []
+## Which of the routes on offer the bots take.
+var _route := 0
 
 
 func _initialize() -> void:
@@ -35,6 +38,7 @@ func _initialize() -> void:
 	var seasons := int(args[0]) if not args.is_empty() else 200
 	_fresh = args.has("fresh")
 	_plug = args.has("plug")
+	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
 	if args.has("chairs4") or args.has("chairs5"):
 		_chairs.append_array(["agency", "chair4"])
 	if args.has("chairs5"):
@@ -62,6 +66,7 @@ func _run(bot: String, seasons: int) -> void:
 		smashes.append(0)
 		targets.append(0)
 	var deaths := 0
+	var left_over := 0
 	var plugs := 0
 	var episodes := 0
 	for seed_value in range(1, seasons + 1):
@@ -77,6 +82,7 @@ func _run(bot: String, seasons: int) -> void:
 			var index := season.episode_index
 			reached[index] += 1
 			episodes += 1
+			season.choose_route(_route)
 			var episode := season.begin_episode()
 			_episodes_left = season.episode_count() - 1 - season.episode_index
 			_play_episode(episode, bot)
@@ -95,6 +101,7 @@ func _run(bot: String, seasons: int) -> void:
 			_backstage(season, bot)
 		deaths += season.deaths
 		plugs += season.plugs_pulled
+		left_over += season.budget
 		if season.state == Season.State.RENEWED:
 			renewed += 1
 	print("== %s ==" % bot)
@@ -103,7 +110,7 @@ func _run(bot: String, seasons: int) -> void:
 		list.sort()
 		var median := int(list[list.size() / 2]) if not list.is_empty() else 0
 		print("episode %d  target %6d  reached %3d  median %6d  passed %3d  hit %3d  smash %3d" % [index + 1, targets[index], reached[index], median, passed[index], hits[index], smashes[index]])
-	print("renewed %d of %d seasons  ·  %.1f deaths per episode%s" % [renewed, seasons, deaths / float(maxi(1, episodes)), "  ·  %.2f plugs pulled per episode" % (plugs / float(maxi(1, episodes))) if _plug else ""])
+	print("renewed %d of %d seasons  ·  %.1f deaths per episode  ·  $%d unspent a season%s" % [renewed, seasons, deaths / float(maxi(1, episodes)), left_over / maxi(1, seasons), "  ·  %.2f plugs pulled per episode" % (plugs / float(maxi(1, episodes))) if _plug else ""])
 
 
 func _play_episode(episode: Episode, bot: String) -> void:
@@ -218,11 +225,11 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 func _doom(episode: Episode, contestant: Contestant) -> int:
 	var doom := 0
 	for index in range(episode.room + 1, episode.room_count()):
-		doom += contestant.bleed + int(episode.room_data(index).get("enter_damage", 0))
+		doom += contestant.bleed + episode.entry_damage(index)
 	if episode.cut_in_room() >= 0:
 		# cut_in_worst() counts that room's bleeding and entry damage, as the
 		# loop above already has.
-		doom += episode.cut_in_worst(contestant) - contestant.bleed - int(episode.room_data(episode.cut_in_room()).get("enter_damage", 0))
+		doom += episode.cut_in_worst(contestant) - contestant.bleed - episode.entry_damage(episode.cut_in_room())
 	return doom
 
 
