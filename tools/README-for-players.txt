@@ -19,15 +19,16 @@ STARTING IT
 PLAYING
   Click a card, then a contestant (their monitor or their figure).
   Right-click puts a card back.
-  H         the handbook: every rule, on six pages
-  Esc       the menu: sound, full screen, save and quit
+  H         the handbook: every rule, and the credits
+  Esc       the menu: sound, full screen, save and quit. SOUND DESK there
+            lets you change any sound in the game.
   A / D     look around the control room
   S         your corner, behind the chair
 
 The game saves by itself. There are three save slots on the title screen.
 
 KNOWN ROUGH EDGES
-  The sounds are placeholders and there is no music.
+  The sounds and music are a first pass, chosen without much listening.
   The contestants are drawn from boxes, on purpose. The rooms are new:
   if one looks wrong, ROOMS in the menu switches them to the old drawings.
   Balance is a first pass: a first season is meant to be hard.

@@ -75,6 +75,20 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 - **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
 - `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
+## Sound and music (October 2, 2026)
+
+Every sound was a synthesised placeholder and there was no music. Now every moment has a real sound, there is music, and there is a page for choosing between them, because the one thing Claude can't do is listen.
+
+- **A sound for every moment.** 28 cues, from picking up a card to the show being cancelled: card sounds for the desk, a punch for a hit (lower for a big one), a cheer and a sax sting for exactly 1 HP, applause when the target is met, an announcer ("Ready", "Final round", "Congratulations", "Game over"), and stings for a death, a renewal, a cancellation and another desk cutting in.
+- **Music,** fading from one track to the next: one for the title screen and the Network, one during an episode (it drops while the reel holds its breath), one between episodes.
+- **The sound desk** (Esc, then SOUND DESK). Every cue is listed with what it is for. ◀ and ▶ step through everything it could be, each one playing as you land on it; a pick is saved at once and the game uses it from then on. ★ goes back to the game's pick. Any cue can be silence, and the old synthesised sounds are still on the list to compare.
+- **Where the sounds come from.** Five of Kenney's sound packs in whole (about 470 sounds, so there is plenty to step through), sixteen crowd and drum-roll recordings from BigSoundBank cut to a few seconds each, three from OpenGameArt, and six tracks by Kevin MacLeod. All public domain except the music, which needs a credit: it is on a new last page of the handbook, and in `CREDITS.md`.
+- **How the picks were made.** By file name, and by measurement: a script decoded each jingle and measured its length and whether its pitch rises or falls, so a rising one is the fanfare and a falling one is the death. Each cue's volume was set the same way, from its measured loudness. Nobody has heard any of it.
+- **Still missing: a real gasp.** No free crowd gasp or boo turned up without a login. The gasp is still the synthesised one, with two stand-ins on its list.
+- **Cost:** about 35 MB more in the project and in each build, 29 MB of it the six music tracks. Three of them will go once three are picked.
+
+What the developer does next: open the sound desk, step through, and pick. The picks are saved in `settings.json` under `sound_picks`; Claude then makes them the game's picks in `SoundLibrary.CUES` and removes what wasn't chosen.
+
 ## Every room is a set (October 1, 2026)
 
 The developer liked flat contestants in a 3D room "for sure", so all fifteen rooms have a 3D set now. Each shows its rule, as the drawn rooms did.

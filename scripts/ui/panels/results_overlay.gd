@@ -237,6 +237,7 @@ func _build_shop() -> void:
 		button.disabled = _bought.has(index) or _season.budget < _season.card_price(card_id)
 		button.pressed.connect(func() -> void:
 			if _season.buy_card(card_id):
+				SoundBoard.cue("buy")
 				_bought.append(index)
 				_build_shop())
 	var sponsor_id := str(_offers["sponsor"])
@@ -252,6 +253,7 @@ func _build_shop() -> void:
 			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Buy Regional Sales, National Sales and A Fourth Ad Slot on the Network's tree for more." if not _season.everything else ""]
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
+				SoundBoard.cue("buy")
 				_build_shop())
 	var gear_id := str(_offers.get("gear", ""))
 	if not gear_id.is_empty():
@@ -274,6 +276,7 @@ func _build_shop() -> void:
 	reroll.disabled = _season.budget < _season.reroll_price()
 	reroll.pressed.connect(func() -> void:
 		if _season.reroll():
+			SoundBoard.cue("deal")
 			_roll_offers()
 			_build_shop())
 	if not _gear_pick.is_empty():
@@ -300,6 +303,7 @@ func _build_gear_picker() -> void:
 		chip.tooltip_text = refusal if not refusal.is_empty() else str(data["text"])
 		chip.pressed.connect(func() -> void:
 			if _season.buy_gear(_gear_pick, contestant):
+				SoundBoard.cue("buy")
 				_gear_bought = true
 			_gear_pick = ""
 			_build_shop())

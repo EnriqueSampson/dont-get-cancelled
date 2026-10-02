@@ -1,27 +1,69 @@
 class_name SoundBoard
 extends Node
 
-## Placeholder sounds for the roll, synthesised at start-up so the prototype
-## ships no audio files. play("hit") fires a one-shot; start_roll() and
-## stop_roll() run the drumroll under a roll that could kill.
+## Every sound the game makes. play("hit") fires the sound picked for that
+## moment (a cue: see SoundLibrary.CUES); start_roll() and stop_roll() run
+## the drumroll under a roll that could kill; music("music_show") changes
+## the music, fading from one track to the next.
 ##
-## Sounds: "tick", "click", "hit", "miss", "heal", "gasp", "death", "fanfare".
+## What each cue sounds like is the game's pick (SoundLibrary) unless the
+## player has picked another on the sound desk (GameSettings.sound_picks).
+## A pick can be a file, one of a family of files, silence, or one of the
+## sounds this node synthesises at start-up: the placeholders the game had
+## before it had any audio files, kept as something to fall back on and
+## compare against.
+
+const SoundLibrary := preload("res://scripts/ui/sound_library.gd")
+const GameSettings := preload("res://scripts/ui/game_settings.gd")
 
 const MIX_RATE := 22050
 const VOLUME_DB := -10.0
-const VOICES := 6
+const VOICES := 8
 const ROLL_STROKES_PER_SECOND := 22
+const MUSIC_FADE_SECONDS := 1.2
+## How far the music drops while the reel holds its breath.
+const DUCK_DB := -14.0
+const SILENT_DB := -60.0
 
+## The board the game is using, for the places that have no other way to
+## reach it: see cue().
+static var current: SoundBoard
+
+var _synth := {}
 var _streams := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next_voice := 0
 var _roll: AudioStreamPlayer
+## Two music players, to fade between: the one playing, and the one fading out.
+var _music: Array[AudioStreamPlayer] = []
+## The volume slide each music player is in the middle of, if any.
+var _fades := {}
+var _music_cue := ""
+var _music_sound := ""
+var _ducked := false
 var _rng := RandomNumberGenerator.new()
 
 
+## Plays a cue on the game's board, if it has one. For panels that aren't
+## handed the board.
+static func cue(sound: String) -> void:
+	if current != null and is_instance_valid(current):
+		current.play(sound)
+
+
 func _ready() -> void:
+	_build()
+	current = self
+
+
+## Synthesises the placeholder sounds and makes the players. It runs when
+## the board joins the tree, or the first time it is asked to play if that
+## comes sooner.
+func _build() -> void:
+	if not _voices.is_empty():
+		return
 	_rng.seed = 1977
-	_streams = {
+	_synth = {
 		"tick": _stream(_tone(0.025, 1400.0, 1400.0, 120.0, 0.22, 0.6)),
 		"click": _stream(_tone(0.03, 700.0, 500.0, 110.0, 0.3)),
 		"hit": _stream(_mix(_tone(0.26, 150.0, 40.0, 14.0, 0.9), _noise(0.08, 0.002, 60.0, 0.5, 0.45))),
@@ -30,27 +72,145 @@ func _ready() -> void:
 		"gasp": _stream(_mix(_noise(0.8, 0.12, 5.0, 0.93, 0.5), _noise(0.6, 0.1, 7.0, 0.8, 0.18))),
 		"death": _stream(_mix(_tone(1.0, 220.0, 45.0, 3.5, 0.55, 0.5), _noise(0.5, 0.005, 8.0, 0.85, 0.35))),
 		"fanfare": _stream(_sequence([_tone(0.09, 523.0, 523.0, 10.0, 0.35, 0.4), _tone(0.09, 659.0, 659.0, 10.0, 0.35, 0.4), _tone(0.09, 784.0, 784.0, 10.0, 0.35, 0.4), _tone(0.42, 1047.0, 1047.0, 5.0, 0.4, 0.4)])),
+		"roll": _stream(_drumroll(), true),
 	}
 	for index in range(VOICES):
 		_voices.append(_player())
 	_roll = _player()
-	_roll.stream = _stream(_drumroll(), true)
+	for index in range(2):
+		var player := _player()
+		player.volume_db = SILENT_DB
+		_music.append(player)
 
 
-func play(sound: String, pitch := 1.0) -> void:
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## The sound a cue plays: the player's pick if it still exists, else the
+## game's.
+static func pick(sound_cue: String) -> String:
+	var chosen := str(GameSettings.sound_picks.get(sound_cue, ""))
+	if not chosen.is_empty() and SoundLibrary.exists(chosen):
+		return chosen
+	return str(SoundLibrary.CUES[sound_cue]["pick"]) if SoundLibrary.CUES.has(sound_cue) else "none"
+
+
+## Plays the sound picked for a cue. `pitch` raises or lowers it.
+func play(sound_cue: String, pitch := 1.0) -> void:
+	if not SoundLibrary.CUES.has(sound_cue):
+		push_warning("SoundBoard: no cue called %s" % sound_cue)
+		return
+	audition(pick(sound_cue), float(SoundLibrary.CUES[sound_cue]["db"]), pitch)
+
+
+## Plays one sound by name (see SoundLibrary), `db` louder or quieter than
+## the rest.
+func audition(sound: String, db := 0.0, pitch := 1.0) -> void:
+	_build()
+	var stream := _stream_for(sound)
+	if stream == null:
+		return
 	var voice := _voices[_next_voice]
 	_next_voice = (_next_voice + 1) % VOICES
-	voice.stream = _streams[sound]
+	voice.stream = stream
 	voice.pitch_scale = pitch
+	voice.volume_db = VOLUME_DB + db
 	voice.play()
 
 
+## The stream for a sound: synthesised, or loaded from its file (one of
+## them at random, for a family). null for silence.
+func _stream_for(sound: String) -> AudioStream:
+	if sound.begins_with("synth/"):
+		return _synth.get(sound.trim_prefix("synth/"))
+	var files := SoundLibrary.files(sound)
+	if files.is_empty():
+		return null
+	var file := files[_rng.randi_range(0, files.size() - 1)]
+	if not _streams.has(file):
+		_streams[file] = load(file)
+	return _streams[file]
+
+
 func start_roll() -> void:
-	_roll.play()
+	_build()
+	var stream := _stream_for(pick("roll"))
+	_roll.stream = stream
+	_roll.volume_db = VOLUME_DB + float(SoundLibrary.CUES["roll"]["db"])
+	if stream != null:
+		_roll.play()
+	_duck(true)
 
 
 func stop_roll() -> void:
+	_build()
 	_roll.stop()
+	_duck(false)
+
+
+## Changes the music to a music cue's track ("music_menu", "music_show",
+## "music_shop"), or stops it with "". Asking for what is already playing
+## does nothing.
+func music(music_cue: String) -> void:
+	_build()
+	var sound := pick(music_cue) if not music_cue.is_empty() else "none"
+	_music_cue = music_cue
+	if sound == _music_sound:
+		return
+	_music_sound = sound
+	# The player that was playing fades out; the other one fades in.
+	_music.reverse()
+	var incoming := _music[0]
+	var outgoing := _music[1]
+	_fade(outgoing, SILENT_DB, MUSIC_FADE_SECONDS, true)
+	var files := SoundLibrary.files(sound)
+	if files.is_empty():
+		return
+	var stream: AudioStream = load(files[0])
+	if stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = true
+	elif stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	incoming.stream = stream
+	incoming.volume_db = SILENT_DB
+	incoming.play()
+	_fade(incoming, _music_db(), MUSIC_FADE_SECONDS, false)
+
+
+## Slides a music player's volume to `db`, in place of whatever slide it
+## was in the middle of, and stops it at the end if asked.
+func _fade(player: AudioStreamPlayer, db: float, seconds: float, then_stop: bool) -> void:
+	if _fades.has(player) and (_fades[player] as Tween).is_valid():
+		(_fades[player] as Tween).kill()
+	var fade := create_tween()
+	fade.tween_property(player, "volume_db", db, seconds)
+	if then_stop:
+		fade.tween_callback(player.stop)
+	_fades[player] = fade
+
+
+## Plays the music cue's current pick again from the settings: the sound
+## desk calls it when the pick changes.
+func refresh_music() -> void:
+	var playing := _music_cue
+	_music_sound = ""
+	music(playing)
+
+
+## How loud the music should be just now.
+func _music_db() -> float:
+	if _music_cue.is_empty():
+		return SILENT_DB
+	return VOLUME_DB + float(SoundLibrary.CUES[_music_cue]["db"]) + (DUCK_DB if _ducked else 0.0)
+
+
+## Drops the music while a roll holds its breath, and brings it back.
+func _duck(down: bool) -> void:
+	_ducked = down
+	if _music[0].playing:
+		_fade(_music[0], _music_db(), 0.25, false)
 
 
 func _player() -> AudioStreamPlayer:

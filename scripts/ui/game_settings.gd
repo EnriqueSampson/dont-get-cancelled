@@ -16,6 +16,9 @@ static var last_slot := 0
 ## Whether a room that has a 3D set shows it behind the contestants, or
 ## the drawn room.
 static var stage_3d := true
+## The sounds the player has picked on the sound desk, by cue (see
+## SoundLibrary): {cue: sound}. A cue that isn't here plays the game's pick.
+static var sound_picks := {}
 
 
 static func load_settings() -> void:
@@ -29,6 +32,8 @@ static func load_settings() -> void:
 	fullscreen = bool(data.get("fullscreen", false))
 	last_slot = int(data.get("last_slot", 0))
 	stage_3d = bool(data.get("stage_3d", true))
+	var picks: Variant = data.get("sound_picks", {})
+	sound_picks = picks if picks is Dictionary else {}
 
 
 static func save_settings() -> void:
@@ -36,7 +41,7 @@ static func save_settings() -> void:
 		return
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"volume": volume, "fullscreen": fullscreen, "last_slot": last_slot, "stage_3d": stage_3d}, "\t"))
+		file.store_string(JSON.stringify({"volume": volume, "fullscreen": fullscreen, "last_slot": last_slot, "stage_3d": stage_3d, "sound_picks": sound_picks}, "\t"))
 
 
 ## Makes the volume and the window match the settings. It leaves the window

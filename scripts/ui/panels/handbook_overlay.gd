@@ -220,4 +220,21 @@ static func pages() -> Array[Dictionary]:
 				"A season is saved as each episode starts. Close the game mid-episode and you pick that episode up again from its casting call.",
 			]},
 		]},
+		{"title": "CREDITS", "sections": [
+			{"heading": "MUSIC", "lines": [
+				"\"Happy Happy Game Show\", \"Hot Swing\", \"Sneaky Snitch\", \"Investigations\", \"Local Forecast - Elevator\" and \"Lobby Time\" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/",
+			]},
+			{"heading": "SOUND", "lines": [
+				"Interface Sounds, Impact Sounds, Casino Audio, Music Jingles and Voiceover Pack by Kenney (kenney.nl). Public domain (CC0).",
+				"Applause, cheers and drum rolls from BigSoundBank.com by Joseph Sardin. Public domain (CC0).",
+				"More applause and crowd from OpenGameArt.org, including \"OoOoOoOoOoOoOo\" by AuraVoice. Public domain (CC0).",
+				"Every sound can be changed on the sound desk: Esc, then SOUND DESK.",
+			]},
+			{"heading": "THE ROOMS", "lines": [
+				"Models from Kenney's Furniture Kit, Platformer Kit, Food Kit, Graveyard Kit, Factory Kit, Space Station Kit, Blaster Kit and Mini Arena. Public domain (CC0).",
+			]},
+			{"heading": "TYPE", "lines": [
+				"Anton by Vernon Adams. SIL Open Font License.",
+			]},
+		]},
 	]

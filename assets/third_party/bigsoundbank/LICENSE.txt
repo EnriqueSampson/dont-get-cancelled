@@ -1,0 +1,9 @@
+Recordings from BigSoundBank.com by Joseph SARDIN, released under Creative
+Commons CC0 1.0 Universal (public domain): https://bigsoundbank.com/licenses.html
+
+Each file here is a mono, 22.05 kHz cut of the recording with that number:
+applause_small 2363, applause_bar 2479, applause_short 2482,
+applause_150_people 0019, applause_600_people 0021, applause_40_people 3523,
+applause_outdoors 0814, cheer_yeah_1 0236, cheer_yeah_2 0237,
+drumroll_1_short 2400, drumroll_1_long 2402, drumroll_2_short 2403,
+drumroll_3_short 2406, surprise_exclamation 3534, rimshot_1 0433, rimshot_2 2410.

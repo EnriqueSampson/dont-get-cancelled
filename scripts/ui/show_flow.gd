@@ -155,6 +155,7 @@ func _open_title() -> void:
 	for panel: Control in [overlay, encounter, network, story, handbook]:
 		panel.visible = false
 	menu.show_title(save_dir, GameSettings.last_slot)
+	sound.music("music_menu")
 
 
 ## The player picked a save slot: load it (an empty one is a new game) and
@@ -207,6 +208,7 @@ func _open_network(report: Dictionary) -> void:
 	encounter.visible = false
 	var idle := profile.collect(int(Time.get_unix_time_from_system()))
 	network.show_network(profile, {"idle": idle, "season": report})
+	sound.music("music_menu")
 	profile_changed.emit()
 	_show_next_beat()
 
@@ -307,6 +309,7 @@ func _resume_season() -> void:
 	season = Season.from_dict(profile.season_in_progress, profile)
 	system.say("Where were we. Episode %d. The contestants were hoping you'd forgotten." % (season.episode_index + 1))
 	overlay.show_between(season, Story.shop_note(profile, season, _rng) if season.shop_pending else "")
+	sound.music("music_shop")
 
 
 ## Gives up the season that was left between episodes: it is filed with
@@ -337,6 +340,9 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	programme.stage.show_episode(episode)
 	ratings.set_viewers(int(episode.results()["total"]), season.target(), false)
 	_refresh()
+	sound.music("music_show")
+	sound.play("deal")
+	sound.play("say_start")
 	episode_started.emit()
 
 
@@ -345,6 +351,7 @@ func _on_card_pressed(hand_index: int) -> void:
 		return
 	if _selected_card == hand_index:
 		_selected_card = -1
+		sound.play("card_back")
 		_refresh()
 		return
 	var data := episode.card(hand_index)
@@ -352,7 +359,7 @@ func _on_card_pressed(hand_index: int) -> void:
 		return
 	if str(data["target"]) == "one":
 		_selected_card = hand_index
-		sound.play("click")
+		sound.play("card_pick")
 		_refresh()
 	else:
 		_play(hand_index, -1)
@@ -415,6 +422,9 @@ func _enter_next_room() -> void:
 	var events := episode.next_room(true)
 	programme.idle(episode)
 	programme.stage.enter_room(episode)
+	sound.play("deal")
+	if episode.is_last_room():
+		sound.play("say_finale")
 	_style = "slash"
 	_begin_line()
 	for event in events:
@@ -450,7 +460,7 @@ func _cut_in() -> void:
 	_refresh_desk()
 	system.say(SystemVoice.line("cutin", [desk], _rng))
 	programme.stage.shout("DESK %s CUTS IN" % desk)
-	sound.play("gasp")
+	sound.play("cut_in")
 	await _wait(CUT_IN_SECONDS)
 	var seconds := SPIN_SECONDS + (RISK_SECONDS if risk > 0.0 else 0.0)
 	programme.spin("DESK %s  ▶  %s  ▶  %s" % [desk, str(data["name"]).to_upper(), target.display_name.to_upper()], values, risk, seconds)
@@ -476,13 +486,17 @@ func _wrap_episode() -> void:
 	match season.state:
 		Season.State.CANCELLED:
 			system.say(SystemVoice.line("cancelled", [LiveBadge.format_count(total)], _rng))
-			sound.play("death")
+			sound.play("cancelled")
+			sound.play("say_cancelled")
 		Season.State.RENEWED:
 			system.say(SystemVoice.line("renewed", [], _rng))
-			sound.play("fanfare")
+			sound.play("renewed")
+			sound.play("applause")
+			sound.play("say_renewed")
 		_:
 			system.say(SystemVoice.line("passed", [LiveBadge.format_count(total)], _rng))
-			sound.play("fanfare")
+			sound.play("target_met")
+			sound.play("applause")
 			for contestant in season.group:
 				if contestant.is_alive() and contestant.fame == Content.STAR_FAME:
 					system.say(SystemVoice.line("star", [contestant.display_name], _rng))
@@ -497,6 +511,7 @@ func _wrap_episode() -> void:
 		profile.season_in_progress = season.to_dict()
 		profile.save()
 	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng))
+	sound.music("music_shop")
 	if not _season_report.is_empty():
 		profile_changed.emit()
 	episode_ended.emit()
@@ -526,6 +541,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif cancel and _selected_card >= 0 and not _busy and _mid_episode():
 		_selected_card = -1
+		sound.play("card_back")
 		_refresh()
 	elif escape:
 		_pause()
@@ -556,6 +572,7 @@ func _play(hand_index: int, target: int) -> void:
 			if not values.has(int(outcome["damage"])):
 				values.append(int(outcome["damage"]))
 	var events := episode.play(hand_index, target)
+	sound.play("card_play")
 	_selected_card = -1
 	_hovered_card = -1
 	_busy = true
@@ -719,6 +736,7 @@ func _show_event(event: Dictionary) -> void:
 			sound.play("hit", clampf(1.25 - int(event["amount"]) * 0.05, 0.7, 1.25))
 			if who.hp == 1:
 				sound.play("fanfare")
+				sound.play("cheer")
 				_offer_line(4, "one_hp", [who.display_name])
 			elif who.is_alive() and float(who.hp) / who.max_hp <= 0.15:
 				_offer_line(1, "low", [who.display_name])
@@ -743,6 +761,7 @@ func _show_event(event: Dictionary) -> void:
 		"death":
 			_flash(slot, "DEAD", BroadcastTheme.DANGER)
 			sound.play("death")
+			sound.play("crowd_death")
 			_offer_line(5, "death", [who.display_name])
 		"bleed":
 			_flash(slot, "BLEEDS -%d" % int(event["amount"]), BroadcastTheme.DANGER)

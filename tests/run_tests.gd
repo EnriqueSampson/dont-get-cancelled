@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1936,6 +1936,37 @@ func _test_barks() -> void:
 		_check(Story.EGG_BARKS.has(egg), "the rare arrival \"%s\" has a line" % egg)
 	for perk_id: String in Story.PERK_BARKS:
 		_check(Content.PERKS.has(perk_id), "the lines for \"%s\" belong to a perk that exists" % perk_id)
+	_finished = true
+
+
+func _test_sounds() -> void:
+	var Library := SoundBoard.SoundLibrary
+	var Settings := SoundBoard.GameSettings
+	Settings.path = ""
+	Settings.sound_picks = {}
+	for cue: String in Library.CUES:
+		var data: Dictionary = Library.CUES[cue]
+		var ours := str(data["pick"])
+		_check(Library.exists(ours) and Library.options(cue).has(ours), "the sound picked for \"%s\" is there to be played (%s)" % [cue, ours])
+		_check(int(data["group"]) >= 0 and int(data["group"]) < Library.GROUPS.size() and not str(data["name"]).is_empty(), "\"%s\" has a name and a place on the sound desk" % cue)
+		for bank: String in data["banks"]:
+			_check(not Library.names(bank).is_empty(), "\"%s\" can be picked from a bank with something in it (%s)" % [cue, bank])
+	_check(Library.files("cards/card-slide").size() == 8 and Library.files("interface/click_001").size() == 1, "a family is all its takes, and a plain sound is one file")
+	_check(Library.files("none").is_empty() and Library.files("synth/hit").is_empty() and Library.files("cards/no-such-thing").is_empty() and not Library.exists("cards/no-such-thing"), "silence, a synthesised sound and a name that isn't there have no files")
+	_check(Library.label("none") == "Silence" and Library.label("cards/card-slide").contains("8 takes"), "a sound has a name a person can read")
+	_check(SoundBoard.pick("hit") == "impacts/impactPunch_heavy", "a cue plays the game's pick")
+	Settings.sound_picks["hit"] = "synth/hit"
+	_check(SoundBoard.pick("hit") == "synth/hit", "unless the player has picked another")
+	Settings.sound_picks["hit"] = "impacts/gone"
+	_check(SoundBoard.pick("hit") == "impacts/impactPunch_heavy", "and a pick that no longer exists falls back to the game's")
+	Settings.sound_picks = {}
+	# The board can find a stream for every cue's pick.
+	var board := SoundBoard.new()
+	board.call("_build")
+	for cue: String in Library.CUES:
+		var chosen := SoundBoard.pick(cue)
+		_check(chosen == "none" or board.call("_stream_for", chosen) is AudioStream, "the board can play \"%s\"" % cue)
+	board.free()
 	_finished = true
 
 

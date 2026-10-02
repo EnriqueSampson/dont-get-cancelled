@@ -21,6 +21,10 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := str(args[0]) if args.size() > 0 else "user://shots"
 	DirAccess.make_dir_recursive_absolute(folder)
+	# The screens are run for their pictures: keep them quiet.
+	ShowFlow.GameSettings.path = ""
+	ShowFlow.GameSettings.volume = 0.0
+	AudioServer.set_bus_mute(0, true)
 	await _figures(folder)
 	if args.size() > 1 and str(args[1]) == "figures":
 		quit()
@@ -49,6 +53,10 @@ func _run() -> void:
 	var pause_viewport := _viewport(SIZE, pause)
 	pause.show_pause("Leaving now restarts this episode from its casting call.")
 	await _save(pause_viewport, "%s/pause.png" % folder)
+	var desk: ColorRect = ShowFlow.MenuOverlay.SoundOverlay.new()
+	var desk_viewport := _viewport(SIZE, desk)
+	desk.call("open")
+	await _save(desk_viewport, "%s/sound_desk.png" % folder)
 	for file in DirAccess.get_files_at(saves):
 		DirAccess.remove_absolute("%s/%s" % [saves, file])
 	DirAccess.remove_absolute(saves)

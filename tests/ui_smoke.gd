@@ -285,7 +285,7 @@ func _run(path: String) -> void:
 		_flow.handbook.call("_show_page", page)
 		filled = filled and (_flow.handbook.get("_body") as Control).get_child_count() > 2
 	await process_frame
-	_check(_flow.handbook.visible and filled and HandbookOverlay.pages().size() == 6, "the handbook opens, and every page has something on it")
+	_check(_flow.handbook.visible and filled and HandbookOverlay.pages().size() == 7, "the handbook opens, and every page has something on it")
 	_flow.handbook.toggle()
 	_check(not _flow.handbook.visible, "and closes")
 	# The flat screen's episode is made to pass and the room's is left to

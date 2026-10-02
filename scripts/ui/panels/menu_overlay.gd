@@ -11,6 +11,7 @@ extends ColorRect
 ## a fresh copy of the project needs no import step to find it.
 
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
+const SoundOverlay := preload("res://scripts/ui/panels/sound_overlay.gd")
 
 ## The player picked a save slot: continue it, or start a new game in it.
 signal slot_chosen(slot: int)
@@ -34,6 +35,8 @@ var _deleting := 0
 var _pause_warning := ""
 var _center: CenterContainer
 var _box: VBoxContainer
+## The sound desk, which opens over the menu.
+var _sound_desk: ColorRect
 
 
 func _init() -> void:
@@ -46,6 +49,12 @@ func _init() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
 	_center.add_child(_box)
+	_sound_desk = SoundOverlay.new()
+	add_child(_sound_desk)
+	# Whatever closes the menu closes the sound desk with it.
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			_sound_desk.call("close"))
 
 
 ## Opens the title screen on the save slots in `folder`. `last_slot` is the
@@ -239,6 +248,7 @@ func _options_row(paused: bool) -> Control:
 		GameSettings.toggle_stage()
 		stage.text = GameSettings.stage_label())
 	row.add_child(stage)
+	row.add_child(_button("SOUND DESK", 15, func() -> void: _sound_desk.call("open")))
 	if not paused:
 		row.add_child(_button("QUIT", 15, func() -> void: quit_requested.emit()))
 	return row

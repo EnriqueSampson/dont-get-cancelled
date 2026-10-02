@@ -1,6 +1,6 @@
 # Credits
 
-Third-party assets in the game, with the licence each came under. The files are in `assets/third_party/<pack>/`, each with its own licence file. Only the models the rooms use are copied in (74 in all, under 2 MB).
+Third-party assets in the game, with the licence each came under. The files are in `assets/third_party/<pack>/`, each with its own licence file. Only the models the rooms use are copied in (74 in all, under 2 MB). The sound packs are in whole, so any of their sounds can be picked on the sound desk; the music is six tracks, about 29 MB.
 
 | Asset | By | Licence | Used for |
 |---|---|---|---|
@@ -12,6 +12,14 @@ Third-party assets in the game, with the licence each came under. The files are 
 | [Space Station Kit 1.0](https://kenney.nl/assets/space-station-kit) | Kenney | CC0 | The containers in the Service Lift |
 | [Blaster Kit 2.1](https://kenney.nl/assets/blaster-kit) | Kenney | CC0 | The Prop Armoury's blasters, targets and crates |
 | [Mini Arena 1.1](https://kenney.nl/assets/mini-arena) | Kenney | CC0 | Weapon racks, a statue, columns and the Finale Stage's trophy |
+| [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds), [Casino Audio](https://kenney.nl/assets/casino-audio), [Music Jingles](https://kenney.nl/assets/music-jingles), [Voiceover Pack](https://kenney.nl/assets/voiceover-pack) | Kenney | CC0 | Buttons, cards, hits, stings and the announcer |
+| Applause, cheers, drum rolls and rimshots (recordings 0019, 0021, 0236, 0237, 0433, 0814, 2363, 2400, 2402, 2403, 2406, 2410, 2479, 2482, 3523, 3534) | [BigSoundBank.com](https://bigsoundbank.com), Joseph Sardin | CC0 | The crowd |
+| ["Applause in a large hall or church"](https://opengameart.org/content/applause-in-a-large-hall-or-church), ["OoOoOoOoOoOoOo"](https://opengameart.org/content/oooooooooooooo) by AuraVoice, ["Crowd Shouting/Speaking Ambience"](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | OpenGameArt.org | CC0 | More crowd |
+| "Happy Happy Game Show", "Hot Swing", "Sneaky Snitch", "Investigations", "Local Forecast - Elevator", "Lobby Time" | Kevin MacLeod ([incompetech.com](https://incompetech.com)) | **CC BY 4.0: credit required** | Music |
 | [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams | SIL Open Font License | Headline typeface (`assets/fonts/`) |
 
-CC0 needs no credit; Kenney is credited anyway. An asset under an attribution licence (CC BY) must be added here before it goes in, and needs a credits page in the game's handbook before the next release.
+CC0 needs no credit; those makers are credited anyway. The music is under an attribution licence, and its credit is on the last page of the game's handbook (H), worded as the licence asks:
+
+> Music by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/
+
+Any other asset under an attribution licence must be added here and to that page before it goes in. If a track is dropped, drop its title from both.

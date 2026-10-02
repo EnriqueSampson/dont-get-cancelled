@@ -64,31 +64,15 @@ A television camera on a dolly, studio spotlights and rigging, a boom microphone
 
 ## Sound and music
 
-Every sound in the game is a synthesised placeholder, and there is no music. None of this is in yet.
+In the game since October 2, 2026. `CREDITS.md` has the full list.
 
-### Sound
+![The sound desk: a list of moments, each with the sound picked for it and buttons to step through the others](images/sound-desk.png)
 
-| Pack | Source | Licence | What for |
-|---|---|---|---|
-| Kenney Casino Audio | [kenney.nl](https://kenney.nl/assets/casino-audio) | CC0 | The desk: cards sliding, placed, fanned, shuffled; chips for the budget |
-| Kenney Interface Sounds, UI Audio | [kenney.nl](https://kenney.nl/assets/interface-sounds) | CC0 | Buttons, the shop, the Network tree |
-| Kenney Impact Sounds | [kenney.nl](https://kenney.nl/assets/impact-sounds) | CC0 | Hits: punch, metal, glass, plank, a heavy bell |
-| Kenney Digital Audio, Sci-fi Sounds | [kenney.nl](https://kenney.nl/assets/digital-audio) | CC0 | The System, static, a cut-in, a hijacked feed |
-| Kenney Music Jingles | [kenney.nl](https://kenney.nl/assets/music-jingles) | CC0 | 85 stings in five sets (steel drum, pizzicato, sax, 8-bit, hit): the 1 HP fanfare, target met, cancelled, a sponsor's ident |
-| Kenney Voiceover Pack | [kenney.nl](https://kenney.nl/assets/voiceover-pack) | CC0 | An announcer, male and female: "final round", "congratulations", "game over", "you win", "you lose", "correct", "wrong", "hurry up", "time over", and 1 to 10 |
-| BigSoundBank | [bigsoundbank.com](https://bigsoundbank.com) | CC0 | **The crowd,** which Kenney doesn't have: applause from 150 and 600 people, cheers, drum rolls |
-| OpenGameArt, CC0 only | [opengameart.org](https://opengameart.org) | CC0 | Spare applause ("Applause in a large hall or church") |
-
-Still missing after all of that: **a crowd gasp and a crowd boo.** The game's central sound is the gasp. Freesound has them under CC0 but downloads need an account.
-
-### Music
-
-| Source | Licence | What for |
-|---|---|---|
-| Kevin MacLeod, [incompetech.com](https://incompetech.com) | CC BY (credit required) | Named tracks with a known character. Candidates: *Happy Happy Game Show* (title screen, the Network), *Local Forecast – Elevator* (the shop: hold music), *Lobby Time* (casting, backstage), *Sneaky Snitch* or *Scheming Weasel* (corridors), *Hidden Agenda*, *Covert Affair* or *Spy Glass* (the resistance), *Deadly Roulette* (Finale Stage), *Volatile Reaction* (cut-in, showdown) |
-| Tallbeard Studios, [Music Loop Bundle](https://tallbeard.itch.io/music-loop-bundle) | CC0 (per its page) | Over 200 seamless loops, in eleven zips of 28 to 152 MB. For episode beds that loop for minutes without a credit line |
-
-The tracks were chosen by title and reputation. Nobody listened to them. Each is 2 to 10 MB as MP3; eight of them add about 50 MB to the build, so pick four or five.
+- **In whole:** Kenney's Interface Sounds, Impact Sounds, Casino Audio, Music Jingles and Voiceover Pack (CC0), so any of their sounds can be picked on the sound desk.
+- **The crowd:** sixteen recordings from BigSoundBank (CC0), cut to a few seconds: applause from small rooms to 600 people, cheers, drum rolls, rimshots. Three more from OpenGameArt (CC0).
+- **Music:** six tracks by Kevin MacLeod (CC BY 4.0, credited in the handbook): *Happy Happy Game Show* and *Hot Swing* for the menu, *Sneaky Snitch* and *Investigations* for an episode, *Local Forecast - Elevator* and *Lobby Time* for between episodes. The first of each pair is the game's pick.
+- **Still wanted: a crowd gasp and a crowd boo.** Freesound has both under CC0 but its downloads need a login. Drop a `.wav` or `.ogg` into `assets/third_party/opengameart/` (or any bank's folder) and it appears on the sound desk's lists.
+- **Not yet used:** Kenney's Digital Audio, UI Audio and Sci-fi Sounds; the Tallbeard loop bundle (CC0, 200 loops) if the MacLeod tracks don't suit.
 
 ## Cards, icons and the screen
 
@@ -106,7 +90,7 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 ## What needs the developer
 
 - **A look at the fifteen rooms in play.** Each was checked as a still picture, not in motion. Say which rooms look wrong or empty.
-- **Ears.** Claude can't hear. The plan for sound is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP), and you pick.
+- **Ears.** Claude can't hear, and picked every sound by its file name and by measuring it. Open the sound desk (Esc, then SOUND DESK), step through each moment, and pick. Say when you're done and Claude makes your picks the game's.
 - **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 
 ## Rules for anything from outside
@@ -119,10 +103,10 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 1. **The rooms: done.** All fifteen have sets. The corridor is still drawn.
 2. **Hazards on the stage:** when a card is played, the thing it names could appear in the room (a wrecking ball, a falling anvil). Not started.
-3. **Sound:** the Kenney packs, the crowd, and the listening page.
+3. **Sound: in.** Waiting on the developer's picks at the sound desk, and a real gasp.
 4. **Card art,** if the cue cards want pictures.
 5. **The control room:** furniture, then the studio props.
-6. **Music,** last.
+6. **Music: in,** two candidates for each of three places.
 
 ## Looked at and left out
 

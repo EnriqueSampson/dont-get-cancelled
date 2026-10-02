@@ -1,0 +1,8 @@
+From OpenGameArt.org, each released under Creative Commons CC0 1.0 (public domain):
+
+applause_church.wav   a mono 5-second cut of "Applause in a large hall or church"
+                      https://opengameart.org/content/applause-in-a-large-hall-or-church
+voice_ooo.ogg         "OoOoOoOoOoOoOo" by AuraVoice
+                      https://opengameart.org/content/oooooooooooooo
+crowd_shouting.ogg    "Crowd Shouting/Speaking Ambience"
+                      https://opengameart.org/content/crowd-shoutingspeaking-ambience
