@@ -75,6 +75,23 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 - **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
 - `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
+## Index cards, and the sound notes (October 2, 2026)
+
+**The cards are index cards,** the kind a writers' room pins to a board. The developer asked for hand-written cards in marker, with colour for the kind of card.
+
+- A red line under the heading and blue rules below it. The name is in marker (Permanent Marker), what the card does is in pen (Patrick Hand), on the lines. Cost is dots in the top left, the card's mark in the top right. A card that can't be played has the reason in red marker; in the control room it is on a strip of tape.
+- **The colour of the stock is the kind of card:** cream for a plain hit, blue for exact damage, violet for a wide roll, orange for hit-everyone, mint for a heal, yellow for shock, aqua for water, salmon for bleed, pink for defiance, tan for a card that changes the room. There are no rarities in the game, so colour means kind only.
+- The same cards are on both desks, and the shop's offers and the deck's chips are in the same colours and hand, so a deck can be read at a glance.
+
+**Sound notes from the developer's first listen,** all done:
+
+- Buying on the Network's trees has its own, quieter sound (12 dB under a shop purchase).
+- The music drops by 9 dB on the casting call.
+- The episode's music starts the moment the episode does. It wasn't silence in the file: the tracks cross-faded over 1.2 seconds, which is silent for most of it. A new track now comes in at once, a little under its level, and the old one slips out. *Lobby Time* does open with 1.3 seconds of silence, which is skipped.
+- The receipt note "in five different hands" now says what it meant: five people have each written "still here" in their own handwriting.
+
+`tests/ui_shots.gd` no longer needs its window to be in front: Godot stops drawing a window hidden behind others, so the test keeps a small one on top in a corner and draws everything into viewports.
+
 ## Sound and music (October 2, 2026)
 
 Every sound was a synthesised placeholder and there was no music. Now every moment has a real sound, there is music, and there is a page for choosing between them, because the one thing Claude can't do is listen.

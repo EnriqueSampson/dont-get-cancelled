@@ -158,7 +158,7 @@ static func bark(situation: String, contestant: Contestant, rng: RandomNumberGen
 ## What's written on the shop's receipts, by how much they trust you.
 const SHOP_NOTES := {
 	1: ["Someone has written on the back of the receipt: \"thank you for the bandage\".", "There's a doodle on the invoice. It's you, with a halo. The halo is crossed out, then drawn back in."],
-	6: ["A note is folded into the change: \"We told the new ones you're the decent desk.\"", "On the receipt, in five different hands: \"still here\"."],
+	6: ["A note is folded into the change: \"We told the new ones you're the decent desk.\"", "Five people have written the same two words on the receipt, each in their own handwriting: \"still here\"."],
 	14: ["The receipt just says: \"Soon.\"", "Someone has drawn a floor plan on the receipt. One of the doors isn't on yours."],
 }
 

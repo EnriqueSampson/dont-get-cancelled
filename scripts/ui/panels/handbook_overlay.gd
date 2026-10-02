@@ -236,6 +236,8 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "TYPE", "lines": [
 				"Anton by Vernon Adams. SIL Open Font License.",
+				"Permanent Marker by Font Diner. Apache License 2.0.",
+				"Patrick Hand by Patrick Wagesreiter. SIL Open Font License.",
 			]},
 		]},
 	]

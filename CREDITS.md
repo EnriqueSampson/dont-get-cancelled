@@ -18,6 +18,8 @@ Third-party assets in the game, with the licence each came under. The files are 
 | 26 crowd reactions: gasps, boos, groans, an "aww" (each listed in `assets/third_party/freesound/LICENSE.txt`) | [Freesound.org](https://freesound.org): Dvideoguy, laft2k, dr_skitz, RadioCounseling, jayfrosting, CaptainVideo890, HowardV, valeriebbb96, mrrap4food, phmiller42, WhisperPotato, ShangusBurger and two deleted accounts | CC0 | The gasp, the crowd at a death, the boo |
 | "Lobby Time" (title screen and Network), "Happy Happy Game Show" (episodes), "Local Forecast - Elevator" (between episodes) | Kevin MacLeod ([incompetech.com](https://incompetech.com)) | **CC BY 4.0: credit required** | Music |
 | [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams | SIL Open Font License | Headline typeface (`assets/fonts/`) |
+| [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) | Font Diner | Apache License 2.0 | The names on the index cards |
+| [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) | Patrick Wagesreiter | SIL Open Font License | The handwriting on the index cards |
 
 CC0 needs no credit; those makers are credited anyway. The music is under an attribution licence, and its credit is on the last page of the game's handbook (H), worded as the licence asks:
 

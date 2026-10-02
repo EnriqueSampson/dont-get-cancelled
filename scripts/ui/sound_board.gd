@@ -20,7 +20,13 @@ const MIX_RATE := 22050
 const VOLUME_DB := -10.0
 const VOICES := 8
 const ROLL_STROKES_PER_SECOND := 22
-const MUSIC_FADE_SECONDS := 1.2
+## One track gives way to the next quickly: the new one is there at once,
+## a little under its level, and the old one slips out from under it.
+const MUSIC_IN_SECONDS := 0.35
+const MUSIC_OUT_SECONDS := 0.8
+const MUSIC_IN_FROM_DB := -14.0
+## How far the music drops on a page for reading (the casting call).
+const HUSH_DB := -9.0
 ## How far the music drops while the reel holds its breath.
 const DUCK_DB := -14.0
 const SILENT_DB := -60.0
@@ -41,6 +47,7 @@ var _fades := {}
 var _music_cue := ""
 var _music_sound := ""
 var _ducked := false
+var _hushed := false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -156,6 +163,9 @@ func stop_roll() -> void:
 func music(music_cue: String) -> void:
 	_build()
 	var sound := pick(music_cue) if not music_cue.is_empty() else "none"
+	# A hush belongs to the page that asked for it, not to the next track.
+	if music_cue != _music_cue:
+		_hushed = false
 	_music_cue = music_cue
 	if sound == _music_sound:
 		return
@@ -164,7 +174,7 @@ func music(music_cue: String) -> void:
 	_music.reverse()
 	var incoming := _music[0]
 	var outgoing := _music[1]
-	_fade(outgoing, SILENT_DB, MUSIC_FADE_SECONDS, true)
+	_fade(outgoing, SILENT_DB, MUSIC_OUT_SECONDS, true)
 	var files := SoundLibrary.files(sound)
 	if files.is_empty():
 		return
@@ -174,9 +184,9 @@ func music(music_cue: String) -> void:
 	elif stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = true
 	incoming.stream = stream
-	incoming.volume_db = SILENT_DB
-	incoming.play()
-	_fade(incoming, _music_db(), MUSIC_FADE_SECONDS, false)
+	incoming.volume_db = _music_db() + MUSIC_IN_FROM_DB
+	incoming.play(float(SoundLibrary.CUES[music_cue].get("from", 0.0)))
+	_fade(incoming, _music_db(), MUSIC_IN_SECONDS, false)
 
 
 ## Slides a music player's volume to `db`, in place of whatever slide it
@@ -203,7 +213,22 @@ func refresh_music() -> void:
 func _music_db() -> float:
 	if _music_cue.is_empty():
 		return SILENT_DB
-	return VOLUME_DB + float(SoundLibrary.CUES[_music_cue]["db"]) + (DUCK_DB if _ducked else 0.0)
+	return VOLUME_DB + float(SoundLibrary.CUES[_music_cue]["db"]) + (DUCK_DB if _ducked else 0.0) + (HUSH_DB if _hushed else 0.0)
+
+
+## Turns the music down for a page that wants reading, or back up. It
+## lasts until it is turned off or the music changes.
+func hush(down: bool) -> void:
+	_build()
+	_hushed = down
+	if _music[0].playing:
+		_fade(_music[0], _music_db(), 0.6, false)
+
+
+## hush(), on the game's board if it has one: for panels.
+static func hush_music(down: bool) -> void:
+	if current != null and is_instance_valid(current):
+		current.hush(down)
 
 
 ## Drops the music while a roll holds its breath, and brings it back.

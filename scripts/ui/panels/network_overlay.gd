@@ -382,7 +382,7 @@ func _rebuild_formats() -> void:
 
 func _buy(node_id: String) -> void:
 	if _profile.buy(node_id):
-		SoundBoard.cue("buy")
+		SoundBoard.cue("upgrade")
 		_refresh()
 		_describe(node_id)
 		bought.emit(node_id)

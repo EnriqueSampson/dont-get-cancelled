@@ -31,6 +31,8 @@ const GROUPS: Array[String] = ["THE DESK", "THE ROLL", "THE CROWD", "STINGS", "T
 ## Every cue: {group (an index into GROUPS), name, about (when it plays),
 ## banks (what it can be picked from), pick (the game's choice), db (how
 ## loud, against the rest), synth (whether SoundBoard can synthesise it)}.
+## A music cue also has "from": the seconds of silence at the start of its
+## track to skip, so the music is there the moment it is asked for.
 ## The picks are the developer's, made by ear on the sound desk (October
 ## 2, 2026). The db values were set by measuring each pick, not by ear: a hit is the
 ## loudest thing, stings and the announcer a little under it, the crowd
@@ -42,7 +44,8 @@ const CUES := {
 	"card_play": {"group": 0, "name": "Playing a card", "about": "The card goes down, before the reel spins.", "banks": ["cards", "interface"], "pick": "cards/card-place", "db": 3.0},
 	"card_back": {"group": 0, "name": "Putting a card back", "about": "Right-click or Esc with a card in hand.", "banks": ["cards", "interface"], "pick": "cards/card-shove", "db": 0.0},
 	"deal": {"group": 0, "name": "A new hand", "about": "The group walks into a room and cards are dealt.", "banks": ["cards", "interface"], "pick": "cards/card-fan", "db": -2.0},
-	"buy": {"group": 0, "name": "Buying something", "about": "A card, a sponsor or a prop in the shop; a node on the Network.", "banks": ["cards", "interface"], "pick": "cards/chips-stack", "db": 2.0},
+	"buy": {"group": 0, "name": "Buying something", "about": "A card, a sponsor or a prop in the shop.", "banks": ["cards", "interface"], "pick": "cards/chips-stack", "db": 2.0},
+	"upgrade": {"group": 0, "name": "Buying on the Network's trees", "about": "A node on any tree. Quieter: you may buy several in a row.", "banks": ["cards", "interface"], "pick": "cards/chips-stack", "db": -10.0},
 	"tick": {"group": 1, "name": "The reel ticking", "about": "Each number the reel passes while it spins.", "banks": ["interface"], "pick": "interface/tick_002", "db": -11.0, "synth": true},
 	"roll": {"group": 1, "name": "The drumroll", "about": "Under a roll that could kill someone.", "banks": ["crowd"], "pick": "crowd/drumroll_1_long", "db": 2.0, "synth": true},
 	"hit": {"group": 1, "name": "A hit lands", "about": "Lower for a big hit, higher for a small one.", "banks": ["impacts"], "pick": "impacts/impactPlate_medium", "db": 6.0, "synth": true},
@@ -63,9 +66,9 @@ const CUES := {
 	"say_finale": {"group": 4, "name": "The Finale Stage", "about": "The group walks into the last room.", "banks": ["voice"], "pick": "voice/female_final_round", "db": -4.0},
 	"say_renewed": {"group": 4, "name": "Renewed", "about": "With the renewal sting.", "banks": ["voice"], "pick": "voice/female_congratulations", "db": -1.0},
 	"say_cancelled": {"group": 4, "name": "Cancelled", "about": "With the cancellation sting.", "banks": ["voice"], "pick": "voice/female_game_over", "db": -4.0},
-	"music_menu": {"group": 5, "name": "The title screen and the Network", "about": "Between seasons.", "banks": ["music"], "pick": "music/lobby_time", "db": -15.0, "music": true},
+	"music_menu": {"group": 5, "name": "The title screen and the Network", "about": "Between seasons.", "banks": ["music"], "pick": "music/lobby_time", "db": -15.0, "music": true, "from": 1.2},
 	"music_show": {"group": 5, "name": "During an episode", "about": "It drops while the reel holds its breath.", "banks": ["music"], "pick": "music/happy_happy_game_show", "db": -22.0, "music": true},
-	"music_shop": {"group": 5, "name": "Between episodes", "about": "The ratings, the shop, backstage and the casting call.", "banks": ["music"], "pick": "music/local_forecast_elevator", "db": -8.0, "music": true},
+	"music_shop": {"group": 5, "name": "Between episodes", "about": "The ratings, the shop, backstage and the casting call.", "banks": ["music"], "pick": "music/local_forecast_elevator", "db": -8.0, "music": true, "from": 0.3},
 }
 
 ## The names in each bank, read from its folder once.

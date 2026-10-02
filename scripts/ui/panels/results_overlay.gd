@@ -235,6 +235,7 @@ func _build_shop() -> void:
 		if _bought.has(index):
 			button.text = "BOUGHT\n" + str(data["name"])
 		button.disabled = _bought.has(index) or _season.budget < _season.card_price(card_id)
+		DeskPanel.dress(button, data)
 		button.pressed.connect(func() -> void:
 			if _season.buy_card(card_id):
 				SoundBoard.cue("buy")
@@ -371,9 +372,9 @@ func _build_deck() -> void:
 		var chip := Button.new()
 		chip.text = str(data["name"])
 		chip.tooltip_text = str(data["text"])
-		chip.add_theme_font_size_override("font_size", 12)
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.disabled = not can_pay
+		DeskPanel.dress(chip, data, 13)
 		if _deck_mode == "stitch" and can_pay:
 			# Why a card can't be picked is its tooltip; what a card would add
 			# is written on it.
@@ -491,6 +492,8 @@ func _on_backstage(option: int) -> void:
 ## The second page: who comes back, and who joins.
 func _show_casting() -> void:
 	_season.shop_pending = false
+	# A page for reading and choosing: the music steps back.
+	SoundBoard.hush_music(true)
 	_clear()
 	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.CYAN)
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())

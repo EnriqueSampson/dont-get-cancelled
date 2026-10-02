@@ -27,9 +27,19 @@ const BUTTON_X := 0.605
 const AIRTIME_X := -0.655
 const LIFT := 0.014
 const TEXT_PIXEL := 0.00042
+## An index card's ruling: how far down the card the red line is, as a
+## share of its height, and how many blue lines there are below it.
+const HEADING := 0.37
+const RULES := 7
+
+## The ruling, drawn once and laid over every card.
+static var _ruled: StandardMaterial3D
 
 var _cards: Array[Node3D] = []
 var _rims: Array[StandardMaterial3D] = []
+## Each card's stock, and the colour it is when nothing is pointing at it.
+var _stocks: Array[StandardMaterial3D] = []
+var _papers: Array[Color] = []
 var _enabled: Array[bool] = []
 var _airtime: Label3D
 ## What has changed this room's airtime: a stolen mic, a sponsor, an order.
@@ -82,6 +92,8 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		card.queue_free()
 	_cards.clear()
 	_rims.clear()
+	_stocks.clear()
+	_papers.clear()
 	_enabled.clear()
 	var count := episode.hand.size()
 	var step := CARD_SIZE.x + CARD_GAP
@@ -94,37 +106,44 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		_face(card)
 		add_child(card)
 		var rim := _flat(Color.BLACK)
-		card.add_child(_slab(CARD_SIZE + Vector2(0.008, 0.008), -0.003, rim))
-		var body := BroadcastTheme.STUDIO_LIGHT if enabled else BroadcastTheme.STUDIO
-		card.add_child(_slab(CARD_SIZE, 0.0, _flat(BroadcastTheme.MAGENTA.darkened(0.25) if hand_index == selected else body)))
-		# The name under the band, and what it does in the rest of the card.
-		var ink := BroadcastTheme.TEXT if enabled else BroadcastTheme.MUTED.darkened(0.3)
-		var title := _text(str(data["name"]).to_upper(), 32, (BroadcastTheme.GOLD if enabled else ink) if hand_index != selected else BroadcastTheme.TEXT, CARD_SIZE.x * 0.92)
-		title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		title.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.019, 0.0035)
-		card.add_child(title)
-		var label := _text(str(data["text"]), 25, ink, CARD_SIZE.x * 0.88)
-		label.position = Vector3(0.0, -0.022, 0.0035)
-		# A band along the top in the colour of the card's kind, with its glyph.
-		var mark := DeskPanel.mark(data)
-		var kind: Color = mark["color"]
-		card.add_child(_slab(Vector2(CARD_SIZE.x, 0.013), 0.003, _flat(kind if enabled else kind.darkened(0.6)), CARD_SIZE.y * 0.5 - 0.0065))
-		var glyph := _text(str(mark["glyph"]), 26, Color("07060c"), CARD_SIZE.x)
-		glyph.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.0065, 0.006)
-		card.add_child(glyph)
-		# What it costs, at the left end of the band: a pip for each airtime.
-		var price := _text("●".repeat(cost) if cost > 0 else "FREE", 22, Color("07060c"), CARD_SIZE.x)
-		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		price.position = Vector3(0.006, CARD_SIZE.y * 0.5 - 0.0065, 0.006)
+		card.add_child(_slab(CARD_SIZE + Vector2(0.006, 0.006), -0.003, rim))
+		# An index card: coloured stock for the kind of card it is, ruled, and
+		# written on by hand. No two are propped quite straight.
+		card.rotation.z += (((hand_index * 37) % 5) - 2) * 0.012
+		var paper := DeskPanel.stock(data, enabled)
+		var stock := _flat(paper)
+		card.add_child(_slab(CARD_SIZE, 0.0, stock))
+		card.add_child(_ruling())
+		var ink := DeskPanel.INK if enabled else DeskPanel.INK.lerp(DeskPanel.SPENT, 0.55)
+		# What it costs and its mark across the top, the name in marker under
+		# them, and what it does in the rest of the card.
+		var price := _text("●".repeat(cost) if cost > 0 else "FREE", 24, ink, CARD_SIZE.x * 0.5, DeskPanel.HAND_FONT)
+		price.position = Vector3(-CARD_SIZE.x * 0.5 + 0.019, CARD_SIZE.y * 0.5 - 0.009, 0.0035)
 		card.add_child(price)
+		var glyph := _text(str(DeskPanel.mark(data)["glyph"]), 24, ink, CARD_SIZE.x * 0.3, DeskPanel.HAND_FONT)
+		glyph.position = Vector3(CARD_SIZE.x * 0.5 - 0.012, CARD_SIZE.y * 0.5 - 0.009, 0.0035)
+		card.add_child(glyph)
+		var title := _text(str(data["name"]).to_upper(), 29, ink, CARD_SIZE.x * 0.94, DeskPanel.MARKER_FONT)
+		# The name sits on the red line, however many lines it takes.
+		title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		title.line_spacing = -8.0
+		title.position = Vector3(0.0, CARD_SIZE.y * (0.5 - HEADING) + 0.001, 0.0035)
+		card.add_child(title)
+		var label := _text(str(data["text"]), 27, ink, CARD_SIZE.x * 0.9, DeskPanel.HAND_FONT)
+		label.line_spacing = -6.0
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		label.position = Vector3(0.0, CARD_SIZE.y * (0.5 - HEADING) - 0.003, 0.0035)
 		card.add_child(label)
-		# A card that can't be played says why, in a band along its foot.
+		# A card that can't be played says why on a strip of tape along its
+		# foot, in red.
 		var reason := episode.blocked_reason(hand_index)
 		if not reason.is_empty():
-			card.add_child(_slab(Vector2(CARD_SIZE.x, 0.022), 0.003, _flat(BroadcastTheme.DANGER.darkened(0.55)), -CARD_SIZE.y * 0.5 + 0.011))
-			var why := _text(reason, 22, BroadcastTheme.TEXT, CARD_SIZE.x * 0.96)
-			why.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.011, 0.006)
+			card.add_child(_slab(Vector2(CARD_SIZE.x * 1.04, 0.02), 0.003, _flat(Color("efe2b0")), -CARD_SIZE.y * 0.5 + 0.012))
+			var why := _text(reason, 19, DeskPanel.RED_INK, CARD_SIZE.x, DeskPanel.MARKER_FONT)
+			why.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.012, 0.006)
 			card.add_child(why)
+		_stocks.append(stock)
+		_papers.append(paper)
 		_cards.append(card)
 		_rims.append(rim)
 		_enabled.append(enabled)
@@ -186,12 +205,12 @@ func _restyle() -> void:
 	for index in range(_cards.size()):
 		var raised := index == _selected or (index == _hovered and _enabled[index])
 		_cards[index].position.y = CARD_SIZE.y * 0.5 + (LIFT if raised else 0.0)
+		# The card in hand has a gold edge; the one under the pointer brightens.
+		_stocks[index].albedo_color = _papers[index].lightened(0.35) if raised else _papers[index]
 		if index == _selected:
 			_rims[index].albedo_color = BroadcastTheme.GOLD
-		elif index == _hovered and _enabled[index]:
-			_rims[index].albedo_color = Color.WHITE
 		else:
-			_rims[index].albedo_color = BroadcastTheme.GOLD.darkened(0.25) if _enabled[index] else BroadcastTheme.PANEL_EDGE.darkened(0.3)
+			_rims[index].albedo_color = Color("07060c")
 	_button_body.albedo_color = BroadcastTheme.STUDIO if _locked else (BroadcastTheme.GOLD.darkened(0.45) if _button_hot else BroadcastTheme.STUDIO_LIGHT)
 	_button_label.modulate = BroadcastTheme.MUTED.darkened(0.3) if _locked else BroadcastTheme.TEXT
 
@@ -200,6 +219,32 @@ func _restyle() -> void:
 ## cards, so text near the ends of the desk isn't seen at a slant.
 func _face(thing: Node3D) -> void:
 	thing.rotation = Vector3(TILT, -atan2(thing.position.x, REACH) * FAN, 0.0)
+
+
+## The lines of an index card, as a sheet just in front of its stock.
+func _ruling() -> MeshInstance3D:
+	if _ruled == null:
+		var image := Image.create(256, 312, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0, 0, 0, 0))
+		var red := roundi(image.get_height() * HEADING)
+		var gap := (image.get_height() - red - 8.0) / (RULES + 1.0)
+		for x in range(6, image.get_width() - 6):
+			for thick in range(3):
+				image.set_pixel(x, red + thick, DeskPanel.RED_RULE)
+			for rule in range(1, RULES + 1):
+				for thick in range(2):
+					image.set_pixel(x, red + roundi(rule * gap) + thick, DeskPanel.BLUE_RULE)
+		_ruled = StandardMaterial3D.new()
+		_ruled.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ruled.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ruled.albedo_texture = ImageTexture.create_from_image(image)
+	var sheet := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = CARD_SIZE
+	sheet.mesh = quad
+	sheet.material_override = _ruled
+	sheet.position.z = 0.0024
+	return sheet
 
 
 func _flat(color: Color) -> StandardMaterial3D:
@@ -219,10 +264,11 @@ func _slab(extent: Vector2, depth: float, material: Material, height := 0.0) -> 
 	return slab
 
 
-## Headline text `width` metres wide, wrapped and centred.
-func _text(text: String, font_size: int, color: Color, width: float) -> Label3D:
+## Text `width` metres wide, wrapped and centred, in the headline font
+## unless another is given.
+func _text(text: String, font_size: int, color: Color, width: float, font: Font = BroadcastTheme.HEADLINE_FONT) -> Label3D:
 	var label := Label3D.new()
-	label.font = BroadcastTheme.HEADLINE_FONT
+	label.font = font
 	label.font_size = font_size
 	label.pixel_size = TEXT_PIXEL
 	label.width = width / TEXT_PIXEL

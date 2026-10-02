@@ -10,6 +10,9 @@ extends SceneTree
 const ContestantFigure := preload("res://scripts/models/contestant_figure.gd")
 
 const SIZE := Vector2i(1280, 800)
+
+## The viewport the game screen being photographed is in.
+var _screen: SubViewport
 const ROOM_SIZE := Vector2(735, 250)
 
 
@@ -21,6 +24,14 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := str(args[0]) if args.size() > 0 else "user://shots"
 	DirAccess.make_dir_recursive_absolute(folder)
+	# Godot stops drawing a window that is hidden behind others, which it
+	# will be if someone is using the machine. So the window is made small,
+	# kept on top in a corner, and everything is drawn into viewports of its
+	# own size instead.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	DisplayServer.window_set_size(Vector2i(220, 60))
+	DisplayServer.window_set_position(DisplayServer.screen_get_usable_rect().position + Vector2i(8, 8))
+	DisplayServer.window_set_title("Taking pictures of Don't Get Cancelled...")
 	# The screens are run for their pictures: keep them quiet.
 	ShowFlow.GameSettings.path = ""
 	ShowFlow.GameSettings.volume = 0.0
@@ -110,14 +121,18 @@ func _run() -> void:
 			stage.sync_all()
 		await _save(viewport, "%s/rooms_%d.png" % [folder, sheet + 1])
 	# Both game screens, a few rooms into a seeded episode, and the pages
-	# that come up over them. These are drawn in the window itself.
+	# that come up over them, each in a viewport the size of the game's window.
 	ShowFlow.save_dir = ""
 	ShowFlow.test_seed = 7
 	for scene_path: String in ["res://scenes/ControlRoom.tscn", "res://scenes/Main.tscn"]:
 		var tag := scene_path.get_file().get_basename().to_lower()
 		var scene: PackedScene = load(scene_path)
 		var screen := scene.instantiate()
-		root.add_child(screen)
+		_screen = SubViewport.new()
+		_screen.size = SIZE
+		_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(_screen)
+		_screen.add_child(screen)
 		await process_frame
 		var flow: ShowFlow = screen.get("flow")
 		# A new showrunner's corner, behind the chair: moving boxes.
@@ -226,14 +241,14 @@ func _run() -> void:
 						# The door the rest of the way open.
 						for settle in range(30 if ending == "rebel" else 0):
 							await process_frame
-						root.get_texture().get_image().save_png("%s/controlroom_walk_%s.png" % [folder, ending])
+						_screen.get_texture().get_image().save_png("%s/controlroom_walk_%s.png" % [folder, ending])
 						break
 				flow.set("_skip", true)
 				while walk.playing:
 					await process_frame
 				flow.set("_skip", false)
 				flow.ending_over.emit()
-		screen.free()
+		_screen.free()
 		await process_frame
 	print("saved to %s" % ProjectSettings.globalize_path(folder))
 	quit()
@@ -380,7 +395,7 @@ func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
 func _shoot(path: String) -> void:
 	for frame in range(20):
 		await process_frame
-	root.get_texture().get_image().save_png(path)
+	_screen.get_texture().get_image().save_png(path)
 
 
 func _viewport(extent: Vector2i, content: Control) -> SubViewport:

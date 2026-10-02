@@ -156,6 +156,7 @@ func _open_title() -> void:
 		panel.visible = false
 	menu.show_title(save_dir, GameSettings.last_slot)
 	sound.music("music_menu")
+	sound.hush(false)
 
 
 ## The player picked a save slot: load it (an empty one is a new game) and
@@ -209,6 +210,7 @@ func _open_network(report: Dictionary) -> void:
 	var idle := profile.collect(int(Time.get_unix_time_from_system()))
 	network.show_network(profile, {"idle": idle, "season": report})
 	sound.music("music_menu")
+	sound.hush(false)
 	profile_changed.emit()
 	_show_next_beat()
 
@@ -324,6 +326,8 @@ func _abandon_season() -> void:
 ## none, whoever is first in line). The season is saved first, so closing
 ## the game mid-episode costs that episode and no more.
 func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
+	# The show's music is there the moment the episode is.
+	sound.music("music_show")
 	profile.season_in_progress = season.to_dict()
 	profile.save()
 	episode = season.begin_episode(picks)
@@ -340,7 +344,6 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	programme.stage.show_episode(episode)
 	ratings.set_viewers(int(episode.results()["total"]), season.target(), false)
 	_refresh()
-	sound.music("music_show")
 	sound.play("deal")
 	sound.play("say_start")
 	episode_started.emit()
