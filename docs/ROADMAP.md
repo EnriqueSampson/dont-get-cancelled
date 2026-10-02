@@ -79,14 +79,43 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 
 Asked for by the developer and not built yet, in no fixed order:
 
-- **Card rarity.** Cards have no rarity today: every card the season can use is as likely as any other to turn up in the shop, and price is the only measure of strength. A first shape for it:
-  - Three tiers (say common, uncommon, rare) as a field on each card in `content.gd`, set from what the card does, not from its price alone.
-  - The shop draws by tier (most offers common, a rare now and then), and tier feeds the price. Network nodes can shift the odds or guarantee a rare. A SMASH (double the target) guarantees one too: today it only adds a card to the shop.
-  - On the index card the stock colour stays the kind of card. Rarity is a second mark: a foil corner, a star count beside the cost, or a coloured edge.
-  - It needs a sim run: rarity changes what a deck looks like by episode 5.
 - **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
+
+## Card rarity, and the Writers' Room (October 2, 2026)
+
+Every card now has a rarity: common, uncommon, rare or a showstopper (`"rarity"` on each card, names and shop weights in `Content.RARITIES`).
+
+- **On the card:** stars between the cost and the kind (★ uncommon, ★★ rare, ★★★ showstopper, written in the rarity's colour), and an edge in that colour: blue, amber, magenta. Common cards are as they were. Both desks, the shop and the deck wall show it, and the tooltip and the deck wall's close-up name it.
+- **In the shop:** an offer picks a rarity first (common 60, uncommon 28, rare 10, showstopper 2, among the rarities the season has), then a card of it. Prices are each card's own: the new rares are $50-55 and the showstoppers $85-100. A SMASH's extra card is now rare or better, or the best the season has. That finishes what A SMASH was meant to be.
+- **The existing 53 cards:** 19 common, 30 uncommon, and 4 rare (The Finishing Touch, Cue Cards, Overtime, Encore). Nothing that used to be unlocked is locked away by its rarity: rarity only decides how often a card turns up and how it is marked.
+
+**The Writers' Room,** a sixth tree (nine nodes, 122 in all). Its root (40 royalties) unlocks an uncommon card; then three columns:
+
+| Second drafts (rare) | Showstoppers | The pitch (the shop's odds) |
+|---|---|---|
+| Second Drafts (60): Keyhole Surgery, A Word from Our Sponsors | The Season Arc (130): The Stunt Double, Nothing Can Go Wrong | A Better Slush Pile (60, two ranks): rare cards and showstoppers turn up 50% more often |
+| The Punch-Up (80): A Close Shave | Sweeps Week Stunts (170): The Big Red Button, Standing Ovation | A First-Look Deal (110): the first card in every shop is uncommon or better |
+| | The Twist Ending (210): It Was All a Stunt | The Headliner (180): a SMASH's extra card is a showstopper |
+
+**The new cards:**
+
+- **Camera Two** (uncommon, free): the close-up moves to someone.
+- **Keyhole Surgery** (rare, 1 airtime): exactly 4 damage.
+- **A Close Shave** (rare, 2): 4-10 damage, but it never takes the last point, so it can't kill.
+- **A Word from Our Sponsors** (rare, free): +1 airtime, and nobody is overexposed any more.
+- **The Stunt Double** (showstopper, 3): anyone drops to exactly 1 HP, whatever they had, and every point of it is spectacle.
+- **Nothing Can Go Wrong** (showstopper, 1): for the rest of the room nobody can die; a hit that would kill leaves them at 1 HP, so every big roll is safe.
+- **The Big Red Button** (showstopper, 3): everyone standing is left at exactly 1 HP four times in five, and dies the fifth; whoever lives gets the gasp for it.
+- **Standing Ovation** (showstopper, 2): every living contestant pays double at the end of the episode. Their monitor says "ovation +100%".
+- **It Was All a Stunt** (showstopper, 2): the last contestant to die tonight gets up at 5 HP, with all their spectacle. It can't be played until someone has died.
+
+To the screens these are new effects: a revival brings the monitor and the figure back, the ratings page shows "x 2 ovation", the preview says "80%: LEFT AT 1 HP" for the button and "THE CLOSE-UP MOVES HERE" for Camera Two. The handbook has a rarity line, and a line for the new tree.
+
+The tree tabs lost their "THE" and got a little smaller, and the royalties too, to fit six.
+
+**Sim, 200 seasons** (with bribing): a new showrunner is renewed in 46 seasons (cautious) and 41 (gambler), from 55 and 39; with everything unlocked, 81 and 55, from 98 and 66. The drop is the shop: the useful uncommon cards (Precision Laser, Frost Vent, Surgical Strike) used to turn up as often as Paper Cut Storm, and now turn up half as often. The bots never buy or play a showstopper (they only buy cards that roll damage), so the unlocked numbers say nothing about what the new cards do for a person. Whether the showstoppers are too strong for their price is a playtest question: The Stunt Double and Standing Ovation can each win an episode on their own, which is the brief.
 
 ## A title screen with a menu (October 2, 2026)
 

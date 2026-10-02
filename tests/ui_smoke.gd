@@ -258,6 +258,39 @@ func _run(path: String) -> void:
 	target.bleed = 0
 	_check(await _play("scapegoat", 0) and target.defiance >= 3, "a card that moves defiance plays out")
 	target.defiance = 0
+	# The rarer cards.
+	target.perk = "plain"
+	target.shielded = false
+	target.hp = 20
+	_check(await _play("surgeon", 0) and target.hp == 16, "an exact rare card plays out")
+	_check(await _play("cameratwo", 0) and episode.closeup == target, "moving the close-up plays out")
+	target.hits_here = 3
+	_check(await _play("intermission", -1) and target.hits_here == 0, "a card that clears overexposure plays out")
+	_check(await _play("stuntdouble", 0) and target.hp == 1, "a showstopper that takes someone to 1 HP plays out")
+	target.hp = 4
+	_check(await _play("safetynet", -1) and episode.safety_net and await _play("anvil", 0) and target.hp == 1 and target.is_alive(), "a room where nobody can die plays out")
+	episode.safety_net = false
+	target.gasp = 0.0
+	var paid := episode.payout(target)
+	_check(await _play("ovation", -1) and absi(episode.payout(target) - paid * 2) <= 2 and _flow.vitals[0].get("_next").text.contains("ovation"), "a standing ovation plays out, and the monitor says so")
+	var doomed := episode.contestants[4]
+	var plugs := episode.plugs_left
+	episode.plugs_left = 0
+	doomed.perk = "plain"
+	doomed.shielded = false
+	doomed.hp = 2
+	_check(await _play("anvil", 4) and not doomed.is_alive() and await _play("revive", -1) and doomed.is_alive() and doomed.hp == mini(5, doomed.max_hp) and _flow.vitals[4].get("_hp").text.begins_with("HP"), "a revival plays out, and their monitor comes back")
+	var standing := episode.standing().size()
+	_check(await _play("bigredbutton", -1) and episode.alive().all(func(contestant: Contestant) -> bool: return contestant.hp == 1 or not episode.standing().has(contestant)) and standing > 0, "the big red button plays out")
+	episode.plugs_left = plugs
+	# Put things back as the rest of this run expects to find them.
+	for contestant in episode.contestants:
+		contestant.hp = contestant.max_hp
+		contestant.hype = 0.0
+		contestant.gasp = 0.0
+		contestant.spectacle = 0.0
+		contestant.defiance = 0
+	episode.deaths_here = 0
 	target.perk = "fainter"
 	target.hp = 5
 	_check(await _play("laser", 0) and target.fainted, "a faint plays out")

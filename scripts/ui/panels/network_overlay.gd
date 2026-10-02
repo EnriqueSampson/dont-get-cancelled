@@ -89,7 +89,7 @@ func _init() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_tabs)
 	_royalties = Label.new()
-	BroadcastTheme.headline(_royalties, 30, BroadcastTheme.SAFE)
+	BroadcastTheme.headline(_royalties, 24, BroadcastTheme.SAFE)
 	header.add_child(_royalties)
 	var menu := Button.new()
 	menu.text = "MENU  (ESC)"
@@ -242,11 +242,12 @@ func _refresh() -> void:
 		var nodes := Network.nodes_on(tab)
 		var owned := nodes.filter(func(node_id: String) -> bool: return _profile.owns(node_id)).size()
 		var button := Button.new()
-		button.text = "%s  %d/%d" % [Network.TREES[tab]["tab"], owned, nodes.size()]
+		# Six tabs to a row: each goes by its name without the "THE".
+		button.text = "%s  %d/%d" % [str(Network.TREES[tab]["tab"]).trim_prefix("THE "), owned, nodes.size()]
 		button.toggle_mode = true
 		button.button_pressed = tab == _tab
 		button.custom_minimum_size.y = 40
-		button.add_theme_font_size_override("font_size", 20 if tab == _tab else 15)
+		button.add_theme_font_size_override("font_size", 18 if tab == _tab else 14)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(func() -> void:
 			_tab = tab

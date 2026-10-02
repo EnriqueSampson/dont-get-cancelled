@@ -297,6 +297,9 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, text, BroadcastTheme.CYAN)
 		"closeup":
 			_float(slot, "CLOSE-UP", BroadcastTheme.GOLD)
+		"revived":
+			actor.dead_for = -1.0
+			_float(slot, "BACK!", BroadcastTheme.GOLD)
 		"death":
 			actor.knock = 1.4
 			# Somebody else saw that.

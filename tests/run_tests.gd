@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2187,6 +2187,112 @@ func _test_overexposure_and_worth() -> void:
 	_check(risky.themes == nights[2]["themes"] and risky.twists().size() == 2 and risky.rooms == nights[2]["rooms"] and risky.head_start == int(nights[2]["head_start"]) and int(risky.results()["head_start"]) == risky.head_start and choice.route == 0, "the dangerous one is played with both its themes and its rooms, and opens with viewers already watching")
 	var plain_night := Season.new(44, Profile.new()).begin_episode()
 	_check(plain_night.themes.is_empty() and plain_night.head_start == 0 and plain_night.rooms == nights[0]["rooms"], "left alone, tonight is a regular episode")
+	_finished = true
+
+
+func _test_rarity() -> void:
+	# Every card has a rarity, and the dearest are the rarest.
+	var sound := true
+	var counts: Array[int] = [0, 0, 0, 0]
+	for card_id: String in Content.CARDS:
+		sound = sound and Content.CARDS[card_id].has("rarity")
+		counts[Content.rarity(card_id)] += 1
+	_check(sound and Content.RARITIES.size() == 4 and counts[0] >= 15 and counts[1] >= 20 and counts[2] >= 6 and counts[3] == 5, "every card is common, uncommon, rare or a showstopper (%s)" % str(counts))
+	_check(Content.rarity("pit") == 0 and Content.rarity("laser") == 1 and Content.rarity("finisher") == 2 and Content.rarity("revive") == 3, "and a stitched card keeps its host's")
+	# The shop offers by rarity.
+	var shopper := Season.new(3)
+	var seen: Array[int] = [0, 0, 0, 0]
+	for visit in range(400):
+		for card_id: String in shopper.shop_offers()["cards"]:
+			seen[Content.rarity(card_id)] += 1
+	_check(seen[0] > seen[1] and seen[1] > seen[2] and seen[2] > seen[3] and seen[3] > 0, "the shop offers commoner cards more often, and a showstopper now and then (%s)" % str(seen))
+	var new_shop := Season.new(3, Profile.new())
+	var kinds := {}
+	for visit in range(200):
+		for card_id: String in new_shop.shop_offers()["cards"]:
+			kinds[Content.rarity(card_id)] = true
+	_check(not kinds.has(2) and not kinds.has(3), "a new showrunner's shop has nothing rare in it yet")
+	# The Writers' Room.
+	var writer := Profile.new()
+	writer.royalties = 5000
+	for node_id: String in ["writers", "draft1", "draft2", "stopper1", "stopper2", "stopper3", "pitch1", "pitch1", "pitch2", "pitch3"]:
+		_check(writer.buy(node_id), "buying %s" % node_id)
+	var staffed := Season.new(4, writer)
+	_check(Network.tree_of("stopper3") == "writers" and staffed.pool_ids(Content.CARDS).has("revive") and staffed.pool_ids(Content.CARDS).has("cameratwo") and is_equal_approx(staffed.rarity_odds, 1.0) and staffed.shop_floor == 1 and staffed.smash_showstopper, "the Writers' Room unlocks rarer cards and shifts the shop's odds")
+	var firsts_ok := true
+	for visit in range(60):
+		firsts_ok = firsts_ok and Content.rarity(str(staffed.shop_offers()["cards"][0])) >= 1
+	staffed.tier = "smash"
+	var headliner: Array = staffed.shop_offers()["cards"]
+	_check(firsts_ok and headliner.size() == staffed.shop_cards + 1 and Content.rarity(str(headliner[headliner.size() - 1])) == 3, "a first-look deal keeps the first offer uncommon or better, and the headliner makes a smash's extra card a showstopper")
+	new_shop.tier = "smash"
+	var modest: Array = new_shop.shop_offers()["cards"]
+	_check(modest.size() == new_shop.shop_cards + 1 and Content.rarity(str(modest[modest.size() - 1])) == 1, "with nothing rare unlocked, a smash's extra card is the best there is")
+	# What the new cards do.
+	var one := _contestant("", 20)
+	var two := _contestant("", 20)
+	var exact := _episode([one, two], ["surgeon", "shave", "cameratwo", "intermission"], [], [], 9, {"closeup": true})
+	_check(exact.damage_range("surgeon", one) == Vector2i(4, 4), "Keyhole Surgery is exactly 4")
+	one.hp = 3
+	_check(exact.damage_range("shave", one) == Vector2i(2, 2) and exact.kill_chance("shave", one) == 0.0, "A Close Shave never takes the last point")
+	_play(exact, "shave", 0)
+	_check(one.hp == 1 and one.is_alive(), "and it lands them on 1")
+	exact.airtime = 0
+	one.hits_here = 2
+	var other: Contestant = two if exact.closeup == one else one
+	_play(exact, "cameratwo", exact.contestants.find(other))
+	_check(exact.closeup == other, "Camera Two moves the close-up")
+	_play(exact, "intermission", -1)
+	_check(exact.airtime == 1 and one.hits_here == 0 and is_equal_approx(exact.exposure(one), 1.0), "A Word from Our Sponsors adds an airtime and clears the overexposure")
+	var tall := _contestant("", 30)
+	var double := _episode([tall], ["stuntdouble"], [], [])
+	_check(double.damage_range("stuntdouble", tall) == Vector2i(29, 29) and double.kill_chance("stuntdouble", tall) == 0.0, "The Stunt Double takes anyone to exactly 1 HP")
+	_play(double, "stuntdouble", 0)
+	_check(tall.hp == 1 and is_equal_approx(tall.spectacle, 29.0), "and every point of it is spectacle")
+	var netted := _contestant("", 4)
+	var net := _episode([netted], ["safetynet", "wrecking", "wrecking"], [], [])
+	var risky := net.kill_chance("wrecking", netted)
+	_play(net, "safetynet", -1)
+	_check(risky > 0.9 and net.safety_net and net.kill_chance("wrecking", netted) == 0.0, "Nothing Can Go Wrong takes the kill chance out of the room")
+	_play(net, "wrecking", 0)
+	_check(netted.hp == 1 and netted.is_alive() and netted.gasp == 0.0, "a hit that would kill leaves them at 1 HP, with nothing to gasp at")
+	net.next_room()
+	_check(not net.safety_net and net.kill_chance("wrecking", netted) > 0.9, "and the net is gone in the next room")
+	var lived := 0
+	var died := 0
+	var brink := 0
+	for seed_value in range(1, 121):
+		var crowd: Array = [_contestant("", 20), _contestant("", 12), _contestant("", 1)]
+		var button := _episode(crowd, ["bigredbutton"], [], [], seed_value)
+		if seed_value == 1:
+			_check(is_equal_approx(button.kill_chance("bigredbutton", crowd[0]), 0.2) and button.damage_range("bigredbutton", crowd[0]) == Vector2i(19, 20), "The Big Red Button is a one in five chance of dying, for everyone")
+		_play(button, "bigredbutton", -1)
+		for contestant: Contestant in crowd:
+			if contestant.is_alive():
+				lived += 1
+				brink += 1 if contestant.hp == 1 and contestant.gasp > 0.0 else 0
+			else:
+				died += 1
+	_check(lived == brink and died > 40 and died < 105, "whoever lives is at exactly 1 HP with a gasp, and about one in five doesn't (%d of %d died)" % [died, lived + died])
+	var loud := _contestant("", 20)
+	var quiet := _contestant("", 20)
+	var hall := _episode([loud, quiet], ["ovation", "laser"], [], [])
+	loud.spectacle = 10.0
+	quiet.hp = 0
+	var before := hall.payout(loud)
+	_play(hall, "ovation", -1)
+	_check(hall.payout(loud) == before * 2 and is_equal_approx(loud.hype, 1.0) and quiet.hype == 0.0 and is_equal_approx(float(hall.results()["rows"][0]["hype"]), 1.0), "a Standing Ovation doubles what everyone still standing pays")
+	var mortal := _contestant("", 20)
+	mortal.hp = 3
+	var witness := _contestant("", 20)
+	var stunt := _episode([mortal, witness], ["revive", "wrecking", "revive"], [], [])
+	_check(not stunt.playable(stunt.hand.find("revive")) and stunt.blocked_reason(stunt.hand.find("revive")) == "NOBODY TO BRING BACK", "It Was All a Stunt needs someone to bring back")
+	_play(stunt, "wrecking", 0)
+	var spectacle := mortal.spectacle
+	_check(not mortal.is_alive() and stunt.last_dead() == mortal and stunt.playable(stunt.hand.find("revive")), "once someone has died it can be played")
+	var back := _play(stunt, "revive", -1)
+	_check(mortal.is_alive() and mortal.hp == 5 and is_equal_approx(mortal.spectacle, spectacle) and back.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "revived") and stunt.last_dead() == null and stunt.deaths_here == 1, "and they get up, with everything that was done to them still counting")
+	_check(Content.close_call_multiplier(mortal.hp, mortal.max_hp, []) > 1.0 and stunt.payout(mortal) > 0, "alive again, they pay by how close to death they are")
 	_finished = true
 
 

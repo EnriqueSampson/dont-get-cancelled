@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
-## "mutiny", "cutin", "plug", "closeup", "sulk", "incite".
+## "mutiny", "cutin", "plug", "closeup", "sulk", "incite", "revived".
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -119,6 +119,12 @@ var plugs_pulled := 0
 ## it changed so pull_plug() can take it back: {target, damage, earned,
 ## last_hit, hurt, biggest, grief, witnesses, events}. {} if there is none.
 var _doomed := {}
+## Who has died this episode, in order: the last of them is who a revival
+## brings back.
+var _dead: Array[Contestant] = []
+## Nothing Can Go Wrong: for this room a hit that would kill leaves them at
+## 1 HP.
+var safety_net := false
 var _rng: RandomNumberGenerator
 
 
@@ -289,7 +295,18 @@ func playable(hand_index: int) -> bool:
 	var data := card(hand_index)
 	if data.is_empty() or int(data["cost"]) > airtime:
 		return false
+	if data.has("revive") and last_dead() == null:
+		return false
 	return not _banned(data)
+
+
+## The last contestant to die this episode who is still on the floor to be
+## brought back, or null.
+func last_dead() -> Contestant:
+	for index in range(_dead.size() - 1, -1, -1):
+		if contestants.has(_dead[index]) and not _dead[index].is_alive() and not _dead[index].escaped:
+			return _dead[index]
+	return null
 
 
 ## Whether the executive order forbids a card.
@@ -308,6 +325,8 @@ func blocked_reason(hand_index: int) -> String:
 		return ""
 	if _banned(data):
 		return "BANNED TONIGHT"
+	if int(data["cost"]) <= airtime and data.has("revive"):
+		return "NOBODY TO BRING BACK"
 	return "NEEDS %d AIRTIME" % int(data["cost"])
 
 
@@ -346,6 +365,27 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		for contestant in alive():
 			contestant.defiance += int(data["rile_all"])
 		events.append({"kind": "unrest", "who": null, "amount": int(data["rile_all"]), "text": "%s: everyone's defiance rises" % data["name"]})
+	if data.has("refresh"):
+		for contestant in contestants:
+			contestant.hits_here = 0
+		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: the audience has forgotten who it has seen" % data["name"]})
+	if data.has("safety_net"):
+		safety_net = true
+		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: nobody can die in this room" % data["name"]})
+	if data.has("hype"):
+		for contestant in alive():
+			contestant.hype += float(data["hype"])
+			events.append({"kind": "status", "who": contestant, "amount": 0, "text": "OVATION"})
+		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: everyone still standing pays +%d%%" % [data["name"], roundi(float(data["hype"]) * 100.0)]})
+	if data.has("revive"):
+		var back := last_dead()
+		if back != null:
+			back.hp = mini(back.max_hp, int(data["revive"]))
+			back.fainted = false
+			back.running = false
+			back.shock_scale = 1.0
+			_dead.erase(back)
+			events.append({"kind": "revived", "who": back, "amount": back.hp, "text": "%s gets up. It was all part of the show." % back.display_name})
 	var targets: Array[Contestant] = []
 	match str(data["target"]):
 		"one":
@@ -367,6 +407,9 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: deaths pay +%d%% this room" % [data["name"], roundi(float(data["death_bonus"]) * 100.0)]})
 	for index in range(targets.size()):
 		var target := targets[index]
+		if data.has("closeup"):
+			closeup = target
+			events.append({"kind": "closeup", "who": target, "amount": 0, "text": "The cameras close in on %s" % target.display_name})
 		if data.has("spotlight"):
 			target.spotlight += float(data["spotlight"])
 			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s is in the spotlight" % target.display_name})
@@ -458,7 +501,7 @@ func hit_outcomes(card_id: String, target: Contestant) -> Array[Dictionary]:
 ## first lethal hit of an episode, so while it's unused a hit-everyone card
 ## can only kill someone after an earlier contestant's hit was lethal.
 func kill_chance(card_id: String, target: Contestant) -> float:
-	if target.refuses_death():
+	if target.refuses_death() or safety_net:
 		return 0.0
 	var own := _lethal_chance(card_id, target)
 	if own <= 0.0 or not sponsors.has("ogre") or _ogre_used:
@@ -507,9 +550,9 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 	for outcome in hit_outcomes(card_id, target):
 		var damage := int(outcome["damage"])
 		var hp := maxi(0, target.hp - damage)
-		if damage >= target.hp and target.refuses_death():
+		if damage >= target.hp and (target.refuses_death() or safety_net):
 			hp = 1
-		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, gasp if damage > 0 else target.gasp, sponsors) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
+		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, (gasp if damage > 0 else target.gasp) + target.hype, sponsors) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
 		if hp == 1:
 			after = roundi(after * (1.0 + _brink_pay))
 		least = after - now if first else mini(least, after - now)
@@ -838,7 +881,7 @@ func results() -> Dictionary:
 			label = Content.close_call_label(multiplier)
 		var viewers := payout(contestant)
 		total += viewers
-		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
+		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "hype": contestant.hype if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
 	var bonus := 0
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
@@ -908,7 +951,7 @@ func order_factor() -> float:
 func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
 		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
-	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, sponsors, contestant.shock_scale)
+	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale)
 	return roundi(viewers * brink_factor(contestant))
 
 
@@ -927,6 +970,7 @@ func _enter_room() -> Array[Dictionary]:
 	gasp_bonus = float(rule.get("gasp_bonus", 0.0))
 	death_bonus = float(rule.get("death_bonus", 0.0))
 	airtime_notes.clear()
+	safety_net = false
 	airtime = Content.AIRTIME_PER_ROOM
 	if sponsors.has("intern"):
 		_shift_airtime(1, "Unpaid Intern")
@@ -1016,6 +1060,11 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 		rolls.append(floori(target.hp / 2.0))
 	elif data.has("finish"):
 		rolls.append(target.hp - 1 if target.hp > 1 and target.hp <= int(data["finish"]) else 0)
+	elif data.has("brink"):
+		# Ten rolls: so many leave them at exactly 1 HP, the rest take it all.
+		var spared := clampi(roundi(float(data["brink"]) * 10.0), 0, 10)
+		for roll in range(10):
+			rolls.append(target.hp - 1 if roll < spared else target.hp)
 	elif data.has("per_bleed"):
 		rolls.append(target.bleed * int(data["per_bleed"]))
 	elif data.has("coin"):
@@ -1038,7 +1087,7 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 ## A roll after chill, sponsors, perks and water. A hit always does at least
 ## 1. "half" cards ignore all of it.
 func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
-	if data.has("half") or data.has("finish"):
+	if data.has("half") or data.has("finish") or data.has("brink"):
 		return rolled
 	var damage := rolled + target.chill + (1 if sponsors.has("splat") else 0)
 	if str(data["target"]) == "all":
@@ -1053,7 +1102,10 @@ func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
 	damage = maxi(1, damage)
 	if target.has_trait("brittle") and damage >= Content.BRITTLE_FROM:
 		damage += Content.BRITTLE_EXTRA
-	return damage * 2 if data.has("shock") and target.wet else damage
+	if data.has("shock") and target.wet:
+		damage *= 2
+	# An insured hit never takes the last point.
+	return mini(damage, maxi(0, target.hp - 1)) if data.has("insured") else damage
 
 
 ## Chance one hit from `card_id` would take `target` to 0, before Ogre-Shield.
@@ -1081,7 +1133,9 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 		target.spectacle += _modified(rolled, target, data) * Content.LUCKY_DODGE_SPECTACLE * spectacle_weight(target)
 		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky) The crowd loved it."}]
 	var damage := _modified(rolled, target, data)
-	if not data.has("half") and not data.has("finish"):
+	if damage <= 0:
+		return [{"kind": "dodge", "who": target, "amount": 0, "text": "%s: nothing left to take. The audience boos." % data["name"]}]
+	if not data.has("half") and not data.has("finish") and not data.has("brink"):
 		target.chill = 0
 	if data.has("shock"):
 		target.wet = false
@@ -1104,6 +1158,9 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		_ogre_used = true
 		damage = target.hp - 1
 		events.append({"kind": "saved", "who": target, "amount": 0, "text": "Ogre-Shield Insurance: left at 1 HP"})
+	elif damage >= target.hp and safety_net and kind == "hit":
+		damage = target.hp - 1
+		events.append({"kind": "saved", "who": target, "amount": 0, "text": "Nothing can go wrong: left at 1 HP"})
 	if damage <= 0:
 		return events
 	# What this hit changes, in case the plug is pulled on it.
@@ -1125,6 +1182,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		var beloved := target.has_trait("beloved")
 		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if beloved else 1.0)
 		deaths_here += 1
+		_dead.append(target)
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
 		undo["grief"] = Content.BELOVED_GRIEF if beloved else 1
 		# Everyone else saw it.

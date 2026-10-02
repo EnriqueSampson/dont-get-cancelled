@@ -21,6 +21,15 @@ const RED_INK := Color("c4281c")
 ## A card that can't be played, or a price that can't be paid: the card
 ## stock goes this far toward grey.
 const SPENT := Color("77757d")
+## How a card's rarity shows, by Content.RARITIES index: the colour of its
+## edge (none for a common card), the ink its stars are written in on the
+## card's stock, and how many stars.
+const RARITY_MARKS: Array[Dictionary] = [
+	{"edge": Color(0, 0, 0, 0.35), "ink": Color("17161d"), "stars": 0},
+	{"edge": Color("6aa8ff"), "ink": Color("2a5ab0"), "stars": 1},
+	{"edge": Color("f0a020"), "ink": Color("a86200"), "stars": 2},
+	{"edge": Color("ff3d8b"), "ink": Color("c4186a"), "stars": 3},
+]
 const RED_RULE := Color(0.86, 0.26, 0.26, 0.75)
 const BLUE_RULE := Color(0.25, 0.42, 0.8, 0.3)
 ## A card in the hand, in pixels. Narrow enough for a full hand of eight to
@@ -70,6 +79,14 @@ static func mark(data: Dictionary) -> Dictionary:
 	return {"glyph": "▲", "color": BroadcastTheme.TEXT, "stock": Color("f6f1e3"), "kind": "A plain hit"}
 
 
+## A card's rarity marks, from RARITY_MARKS, with the rarity's "name".
+static func rarity_mark(data: Dictionary) -> Dictionary:
+	var index := clampi(int(data.get("rarity", 0)), 0, RARITY_MARKS.size() - 1)
+	var out: Dictionary = RARITY_MARKS[index].duplicate()
+	out["name"] = str(Content.RARITIES[index]["name"]).capitalize()
+	return out
+
+
 ## The colour of a card's stock as it is shown: greyer when it can't be
 ## used, a little brighter under the pointer.
 static func stock(data: Dictionary, usable: bool, lit := false) -> Color:
@@ -87,8 +104,11 @@ static func dress(button: Button, data: Dictionary, font_size := 14) -> void:
 		var style := StyleBoxFlat.new()
 		style.bg_color = stock(data, state != "disabled", state.begins_with("hover"))
 		style.set_corner_radius_all(3)
-		style.set_border_width_all(3 if state.contains("pressed") else 1)
-		style.border_color = BroadcastTheme.GOLD if state.contains("pressed") else Color(0, 0, 0, 0.35)
+		# A rarer card has a coloured edge; the one in hand has a gold one.
+		var rare := int(rarity_mark(data)["stars"]) > 0
+		style.set_border_width_all(4 if state.contains("pressed") else (3 if rare else 1))
+		var edge: Color = rarity_mark(data)["edge"]
+		style.border_color = BroadcastTheme.GOLD if state.contains("pressed") else (edge if state != "disabled" else edge.lerp(SPENT, 0.5))
 		style.set_content_margin_all(7)
 		style.shadow_color = Color(0, 0, 0, 0.35)
 		style.shadow_size = 3
@@ -114,7 +134,7 @@ static func card(data: Dictionary, options := {}) -> Button:
 	button.custom_minimum_size = CARD_SIZE * zoom
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not usable
-	button.tooltip_text = "%s.  %s" % [mark(data)["kind"], data["text"]]
+	button.tooltip_text = "%s.  %s.  %s" % [rarity_mark(data)["name"], mark(data)["kind"], data["text"]]
 	dress(button, data)
 	button.add_child(_face(data, reason, usable, zoom, str(options.get("tag", ""))))
 	return button
@@ -215,6 +235,16 @@ static func _face(data: Dictionary, reason: String, usable: bool, zoom: float, t
 	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	top.add_child(price)
+	# Its rarity in stars, between what it costs and its kind.
+	var rarity := rarity_mark(data)
+	if int(rarity["stars"]) > 0:
+		var stars := _written("★".repeat(int(rarity["stars"])), HAND_FONT, roundi(12 * zoom), (rarity["ink"] as Color) if usable else ink)
+		stars.autowrap_mode = TextServer.AUTOWRAP_OFF
+		top.add_child(stars)
+		var even := Control.new()
+		even.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		even.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(even)
 	top.add_child(_written(str(mark(data)["glyph"]), HAND_FONT, roundi(12 * zoom), ink))
 	# The heading sits on the red line, however many lines the name takes.
 	var title := _written(str(data["name"]).to_upper(), MARKER_FONT, roundi(11 * zoom), ink)

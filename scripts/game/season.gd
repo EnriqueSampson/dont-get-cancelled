@@ -122,6 +122,12 @@ var free_rerolls := 0
 ## Cuts still free this season (The Blue Pencil), the share off the first
 ## card bought in each shop (A Bulk Order), and off sponsors (Loyalty Card).
 var free_cuts := 0
+## The Writers' Room: how much likelier the shop is to offer a rare card or
+## a showstopper, the least rarity the shop's first card can be, and
+## whether a smash's extra card is a showstopper when there is one.
+var rarity_odds := 0.0
+var shop_floor := 0
+var smash_showstopper := false
 var first_card_discount := 0.0
 var sponsor_discount := 0.0
 var _cards_bought := 0
@@ -202,6 +208,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		free_rerolls = int(profile.perk("free_reroll"))
 		free_cuts = int(profile.perk("free_cuts"))
 		first_card_discount = profile.perk("first_card_discount")
+		rarity_odds = profile.perk("rarity_odds")
+		shop_floor = int(profile.perk("shop_floor"))
+		smash_showstopper = profile.perk("smash_showstopper") > 0.0
 		sponsor_discount = profile.perk("sponsor_discount")
 		soft_launch = profile.perk("soft_launch")
 		rival_drag = profile.perk("rival_drag")
@@ -843,13 +852,47 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 func shop_offers() -> Dictionary:
 	var card_ids := pool_ids(Content.CARDS)
 	var cards: Array[String] = []
-	for index in range(shop_cards + int(tier_data().get("cards", 0))):
-		cards.append(card_ids[rng.randi_range(0, card_ids.size() - 1)])
+	for index in range(shop_cards):
+		cards.append(_roll_card(card_ids, shop_floor if index == 0 else 0))
+	# What a smash adds is worth having: a rare card, or better.
+	for extra in range(int(tier_data().get("cards", 0))):
+		cards.append(_roll_card(card_ids, Content.RARITIES.size() - 1 if smash_showstopper else Content.SMASH_RARITY))
 	var open_sponsors: Array = pool_ids(Content.SPONSORS).filter(func(sponsor_id: String) -> bool: return not sponsors.has(sponsor_id))
 	var sponsor := str(open_sponsors[rng.randi_range(0, open_sponsors.size() - 1)]) if not open_sponsors.is_empty() else ""
 	var gear_ids := pool_ids(Content.GEAR)
 	var gear := gear_ids[rng.randi_range(0, gear_ids.size() - 1)] if not gear_ids.is_empty() else ""
 	return {"cards": cards, "sponsor": sponsor, "gear": gear}
+
+
+## A card for the shop from `card_ids`, picked by rarity first (commoner
+## ones turn up more often: Content.RARITIES) and then evenly among the
+## cards of that rarity. `least` is the lowest rarity it can be; if the
+## season has nothing that rare, the next best it has.
+func _roll_card(card_ids: Array[String], least := 0) -> String:
+	var by_rarity := {}
+	for card_id in card_ids:
+		var rarity := Content.rarity(card_id)
+		if not by_rarity.has(rarity):
+			by_rarity[rarity] = []
+		(by_rarity[rarity] as Array).append(card_id)
+	var floor_at := least
+	while floor_at > 0 and not by_rarity.keys().any(func(rarity: int) -> bool: return rarity >= floor_at):
+		floor_at -= 1
+	var total := 0.0
+	var weights := {}
+	for rarity: int in by_rarity:
+		if rarity < floor_at:
+			continue
+		weights[rarity] = float(Content.RARITIES[rarity]["weight"]) * (1.0 + rarity_odds if rarity >= Content.SMASH_RARITY else 1.0)
+		total += float(weights[rarity])
+	var roll := rng.randf() * total
+	var picked: Array = []
+	for rarity: int in weights:
+		picked = by_rarity[rarity]
+		roll -= float(weights[rarity])
+		if roll <= 0.0:
+			break
+	return str(picked[rng.randi_range(0, picked.size() - 1)])
 
 
 ## The ratings tier the last episode reached, from Content.RATINGS_TIERS,

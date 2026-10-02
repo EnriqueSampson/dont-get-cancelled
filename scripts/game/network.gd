@@ -22,7 +22,7 @@ extends RefCounted
 ## with: {"add": [card ids], "remove": [card ids]}. A node is revealed once everything it requires is owned; until
 ## then the tree shows only that something is there.
 ##
-## There are four trees (TREES). A node belongs to the one named by its
+## There are six trees (TREES). A node belongs to the one named by its
 ## "tree", or to the Network if it names none. The Backlot and the Talent
 ## Agency are bought into with royalties, from their roots. The resistance
 ## is paid for in trust, which the contestants give for mercy, and stays
@@ -62,6 +62,7 @@ const TREES := {
 	"network": {"tab": "THE NETWORK", "name": "THE NETWORK", "columns": COLUMNS, "currency": "royalties", "about": ""},
 	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["PRECISION", "CHAOS", "FIRST AID", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
 	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS", "OPEN CALLS", "STREET CASTING", "PROPS", "THE STAGE"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
+	"writers": {"tab": "THE WRITERS' ROOM", "name": "THE WRITERS' ROOM", "columns": ["SECOND DRAFTS", "SHOWSTOPPERS", "THE PITCH"], "currency": "royalties", "about": "The Writers' Room is where better cards come from. Rare cards change how a room is played, and a showstopper changes how an episode is played. The shop offers them less often than the rest, and they cost more."},
 	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE DESK", "THE ROLL", "THE BOOKS", "THE DECK", "THE SAFETY NET", "PROCUREMENT"], "currency": "royalties", "about": "Your desk is how you play: airtime, what a close call pays, what the shop charges, the deck you start with, and what happens when you fall just short. Some of it can be bought more than once."},
 	"resistance": {"tab": "THE OTHER LEDGER", "name": "THE RESISTANCE", "columns": [], "currency": "trust", "about": "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."},
 }
@@ -130,6 +131,16 @@ const NODES := {
 	"canteen": {"tree": "backlot", "name": "THE STAFF CANTEEN", "cost": 60, "requires": ["passages2"], "at": Vector2i(6, 3), "unlocks": ["audit", "visit", "merch", "stunts"]},
 	"classifieds": {"tree": "backlot", "name": "THE CLASSIFIEDS", "cost": 50, "requires": ["backlot"], "at": Vector2i(7, 1), "unlocks": ["pharma", "swimwear", "earlybird"]},
 	"primetime": {"tree": "backlot", "name": "PRIME TIME", "cost": 80, "requires": ["classifieds"], "at": Vector2i(7, 2), "unlocks": ["tabloid", "stopwatch", "bookies", "fanclub"]},
+	# The Writers' Room: rarer cards, and how often the shop has them.
+	"writers": {"tree": "writers", "name": "THE WRITERS' ROOM", "text": "A room with a whiteboard, no windows and a card for every idea anyone has had.", "cost": 40, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "unlocks": ["cameratwo"]},
+	"draft1": {"tree": "writers", "name": "SECOND DRAFTS", "text": "Rare cards.", "cost": 60, "requires": ["writers"], "at": Vector2i(0, 1), "unlocks": ["surgeon", "intermission"]},
+	"draft2": {"tree": "writers", "name": "THE PUNCH-UP", "text": "A rare card.", "cost": 80, "requires": ["draft1"], "at": Vector2i(0, 2), "unlocks": ["shave"]},
+	"stopper1": {"tree": "writers", "name": "THE SEASON ARC", "text": "Showstoppers.", "cost": 130, "requires": ["writers"], "at": Vector2i(1, 1), "unlocks": ["stuntdouble", "safetynet"]},
+	"stopper2": {"tree": "writers", "name": "SWEEPS WEEK STUNTS", "text": "Showstoppers.", "cost": 170, "requires": ["stopper1"], "at": Vector2i(1, 2), "unlocks": ["bigredbutton", "ovation"]},
+	"stopper3": {"tree": "writers", "name": "THE TWIST ENDING", "text": "A showstopper.", "cost": 210, "requires": ["stopper2"], "at": Vector2i(1, 3), "unlocks": ["revive"]},
+	"pitch1": {"tree": "writers", "name": "A BETTER SLUSH PILE", "text": "The shop offers rare cards and showstoppers 50% more often.", "ranks": 2, "cost": 60, "requires": ["writers"], "at": Vector2i(2, 1), "perks": {"rarity_odds": 0.5}},
+	"pitch2": {"tree": "writers", "name": "A FIRST-LOOK DEAL", "text": "The first card in every shop is uncommon or better.", "cost": 110, "requires": ["pitch1"], "at": Vector2i(2, 2), "perks": {"shop_floor": 1}},
+	"pitch3": {"tree": "writers", "name": "THE HEADLINER", "text": "The extra card a SMASH puts in the shop is a showstopper, if you have unlocked one.", "cost": 180, "requires": ["pitch2"], "at": Vector2i(2, 3), "perks": {"smash_showstopper": 1}},
 	# The Talent Agency: who turns up, and in what state.
 	"agency": {"tree": "talent", "name": "THE TALENT AGENCY", "text": "A small office with a big rolodex. They know everyone who would sign anything.", "cost": 30, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "prop": "phone"},
 	"scout1": {"tree": "talent", "name": "OPEN MIC NIGHTS", "cost": 30, "requires": ["agency"], "at": Vector2i(0, 1), "unlocks": ["ham", "hothead"]},

@@ -834,6 +834,13 @@ func _show_event(event: Dictionary) -> void:
 		"status":
 			_flash(slot, str(event["text"]), BroadcastTheme.CYAN)
 			sound.play("click")
+		"revived":
+			_flash(slot, "BACK!", BroadcastTheme.GOLD)
+			sound.play("fanfare")
+			sound.play("cheer")
+			if _line_priority < 5:
+				_line = "%s is back. I never doubted it. Legal had the other paperwork ready, that's all." % who.display_name
+				_line_priority = 5
 		"closeup":
 			_flash(slot, "CLOSE-UP", BroadcastTheme.GOLD)
 			_notices.append(str(event["text"]))

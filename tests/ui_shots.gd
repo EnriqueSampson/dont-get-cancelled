@@ -212,7 +212,7 @@ func _run() -> void:
 		episode.contestants[1].spectacle = 9.0
 		episode.contestants[2].hp = 0
 		episode.contestants[3].on_segment = true
-		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "bandage", "scapegoat"])
+		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "bandage", "bigredbutton"])
 		flow.call("_refresh")
 		# Someone speaking, over the room's rule.
 		flow.programme.stage.say(1, "Can I phone a friend?")

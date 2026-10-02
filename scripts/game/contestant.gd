@@ -45,6 +45,9 @@ var spectacle := 0.0
 ## Share added to their payout this episode for surviving hits that could
 ## have killed them (0.8 = +80%).
 var gasp := 0.0
+## Share added to their payout this episode by a card that works the crowd
+## up (a Standing Ovation): 1.0 = double.
+var hype := 0.0
 ## What their death pays, as a share of the full shock: set when they die,
 ## from shock fatigue and anything raising the stakes in that room.
 var shock_scale := 1.0
@@ -136,6 +139,7 @@ func reset_for_episode() -> void:
 	shielded = false
 	spectacle = 0.0
 	gasp = 0.0
+	hype = 0.0
 	shock_scale = 1.0
 	hidden = false
 	protected = false

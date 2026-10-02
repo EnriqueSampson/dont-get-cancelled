@@ -194,6 +194,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		_next.text = "next: x%s at %d HP" % [number(Content.close_call_multiplier(next_hp, contestant.max_hp, sponsors)), next_hp] if next_hp > 0 else "as close as it gets"
 		if contestant.gasp > 0.0:
 			_next.text += "  ·  gasp +%d%%" % roundi(contestant.gasp * 100.0)
+		if contestant.hype > 0.0:
+			_next.text += "  ·  ovation +%d%%" % roundi(contestant.hype * 100.0)
 	else:
 		_outlook.text = "GOT AWAY" if contestant.escaped else "DIED ON AIR"
 		_next.text = "no close call for an escape" if contestant.escaped else "the shock of it, once"
@@ -326,10 +328,12 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 			effects.append("GETS WET")
 		if data.has("fear"):
 			effects.append("TERRIFIED THIS ROOM")
+		if data.has("closeup"):
+			effects.append("THE CLOSE-UP MOVES HERE" if episode.closeup != _contestant else "ALREADY IN CLOSE-UP")
 		# Or a card that needs something they haven't got.
 		var nothing := "NO EFFECT"
 		if data.has("finish"):
-			nothing = "NEEDS %d HP OR LESS" % int(data["finish"])
+			nothing = "NEEDS %d HP OR LESS" % int(data["finish"]) if _contestant.hp > 1 else "ALREADY AT 1 HP"
 		elif data.has("per_bleed"):
 			nothing = "NOT BLEEDING: NOTHING HAPPENS"
 		_set_preview("  ·  ".join(effects) if not effects.is_empty() else nothing, BroadcastTheme.CYAN if not effects.is_empty() else BroadcastTheme.MUTED)
@@ -339,6 +343,8 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		takes = "TAKES %d OR %d" % [damage.x, damage.y]
 	if data.has("coin"):
 		takes = "50%%: TAKES %d" % damage.y
+	if data.has("brink"):
+		takes = "%d%%: LEFT AT 1 HP" % roundi(float(data["brink"]) * 100.0)
 	var risk := episode.kill_chance(card_id, _contestant)
 	# The second line is the answer to "why this card, on them?": what the
 	# hit would add to (or take from) tonight's viewers.

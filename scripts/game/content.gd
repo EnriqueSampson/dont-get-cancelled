@@ -188,69 +188,102 @@ const PPV_VIEWERS := 40000
 ## perks; otherwise nothing), "per_bleed" (that much for each point of
 ## bleeding). And the rest: "replay" (the last hit they took counts for
 ## spectacle again, times that), "draw" (cards drawn), "airtime" (added to
-## this room), "recall" (the last card played comes back to the hand).
+## this room), "recall" (the last card played comes back to the hand),
+## "closeup" (the room's close-up moves to the target), "insured" (the hit
+## never takes the last point of health), "refresh" (nobody is overexposed
+## any more), "brink" (the chance each target is left at exactly 1 HP: the
+## rest of the time they die), "safety_net" (for the room, a hit that would
+## kill leaves them at 1 HP), "hype" (added to every living contestant's
+## payout, as a share) and "revive" (the last contestant to die this
+## episode gets up at that much HP).
+##
+## Every card has a "rarity", an index into RARITIES: how often the shop
+## offers it, and the mark on the card. Common and uncommon cards are the
+## stock of the show. Rare ones change how a room is played. A showstopper
+## changes how an episode is played. The Writers' Room (a tree on the
+## Network) unlocks the newest of each.
+## The rarities, commonest first: the name, and how likely the shop is to
+## offer one (against the others it could offer).
+const RARITIES: Array[Dictionary] = [
+	{"name": "COMMON", "weight": 60.0},
+	{"name": "UNCOMMON", "weight": 28.0},
+	{"name": "RARE", "weight": 10.0},
+	{"name": "SHOWSTOPPER", "weight": 2.0},
+]
+## The rarity a SMASH's extra card is at least, when there is one to offer.
+const SMASH_RARITY := 2
 const CARDS := {
-	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "price": 20, "tier": 0},
-	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "price": 15, "tier": 0},
-	"laser": {"name": "Precision Laser", "cost": 1, "min": 2, "max": 2, "target": "one", "text": "Exactly 2 damage. Surgical.", "price": 30, "tier": 0},
-	"mimic": {"name": "Snapping Mimic", "cost": 1, "min": 4, "max": 6, "target": "one", "text": "4-6 damage.", "price": 25, "tier": 0},
-	"wrecking": {"name": "Wrecking Ball", "cost": 2, "min": 6, "max": 12, "target": "one", "text": "6-12 damage. Subtle.", "price": 35, "tier": 0},
-	"frost": {"name": "Frost Vent", "cost": 1, "min": 1, "max": 3, "chill": 3, "target": "one", "text": "1-3 damage. Their next hit deals +3.", "price": 30, "tier": 0},
-	"coin": {"name": "Rigged Coin", "cost": 1, "coin": 10, "target": "one", "text": "50%: 10 damage. 50%: nothing. Fun!", "price": 25, "tier": 0},
-	"papercuts": {"name": "Paper Cut Storm", "cost": 1, "min": 1, "max": 2, "target": "all", "text": "1-2 damage to everyone.", "price": 25, "tier": 0},
-	"flame": {"name": "Flame Jet", "cost": 2, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "price": 35, "tier": 0},
-	"ceiling": {"name": "Collapsing Ceiling", "cost": 3, "min": 3, "max": 6, "target": "all", "text": "3-6 damage to everyone.", "price": 45, "tier": 0},
-	"bandage": {"name": "Bandage Drone", "cost": 1, "heal_min": 3, "heal_max": 6, "target": "one", "text": "Heal 3-6. Stops bleeding.", "price": 20, "tier": 0},
-	"medic": {"name": "Medic Intern", "cost": 2, "heal_min": 1, "heal_max": 3, "target": "all", "text": "Heal everyone 1-3. He's trying his best.", "price": 30, "tier": 0},
-	"guilt": {"name": "Guilt Trip", "cost": 0, "spotlight": 1.0, "target": "one", "text": "No damage. Their hits this room count double.", "price": 30, "tier": 0},
-	"laugh": {"name": "Laugh Track", "cost": 1, "room_bonus": 0.5, "target": "none", "text": "Every hit this room is worth +50% spectacle.", "price": 30, "tier": 0},
+	"blade": {"name": "Swinging Blade", "cost": 1, "min": 3, "max": 7, "target": "one", "text": "3-7 damage.", "rarity": 0, "price": 20, "tier": 0},
+	"pit": {"name": "Pit of Mild Regret", "cost": 1, "min": 2, "max": 4, "target": "one", "text": "2-4 damage.", "rarity": 0, "price": 15, "tier": 0},
+	"laser": {"name": "Precision Laser", "cost": 1, "min": 2, "max": 2, "target": "one", "text": "Exactly 2 damage. Surgical.", "rarity": 1, "price": 30, "tier": 0},
+	"mimic": {"name": "Snapping Mimic", "cost": 1, "min": 4, "max": 6, "target": "one", "text": "4-6 damage.", "rarity": 0, "price": 25, "tier": 0},
+	"wrecking": {"name": "Wrecking Ball", "cost": 2, "min": 6, "max": 12, "target": "one", "text": "6-12 damage. Subtle.", "rarity": 0, "price": 35, "tier": 0},
+	"frost": {"name": "Frost Vent", "cost": 1, "min": 1, "max": 3, "chill": 3, "target": "one", "text": "1-3 damage. Their next hit deals +3.", "rarity": 1, "price": 30, "tier": 0},
+	"coin": {"name": "Rigged Coin", "cost": 1, "coin": 10, "target": "one", "text": "50%: 10 damage. 50%: nothing. Fun!", "rarity": 0, "price": 25, "tier": 0},
+	"papercuts": {"name": "Paper Cut Storm", "cost": 1, "min": 1, "max": 2, "target": "all", "text": "1-2 damage to everyone.", "rarity": 0, "price": 25, "tier": 0},
+	"flame": {"name": "Flame Jet", "cost": 2, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "rarity": 0, "price": 35, "tier": 0},
+	"ceiling": {"name": "Collapsing Ceiling", "cost": 3, "min": 3, "max": 6, "target": "all", "text": "3-6 damage to everyone.", "rarity": 1, "price": 45, "tier": 0},
+	"bandage": {"name": "Bandage Drone", "cost": 1, "heal_min": 3, "heal_max": 6, "target": "one", "text": "Heal 3-6. Stops bleeding.", "rarity": 0, "price": 20, "tier": 0},
+	"medic": {"name": "Medic Intern", "cost": 2, "heal_min": 1, "heal_max": 3, "target": "all", "text": "Heal everyone 1-3. He's trying his best.", "rarity": 0, "price": 30, "tier": 0},
+	"guilt": {"name": "Guilt Trip", "cost": 0, "spotlight": 1.0, "target": "one", "text": "No damage. Their hits this room count double.", "rarity": 1, "price": 30, "tier": 0},
+	"laugh": {"name": "Laugh Track", "cost": 1, "room_bonus": 0.5, "target": "none", "text": "Every hit this room is worth +50% spectacle.", "rarity": 1, "price": 30, "tier": 0},
 	# Precision: land exactly where you mean to.
-	"tack": {"name": "Tack on the Chair", "cost": 0, "min": 1, "max": 1, "target": "one", "text": "Exactly 1 damage.", "price": 35, "tier": 1},
-	"half": {"name": "Measured Drop", "cost": 2, "half": true, "target": "one", "text": "Half their HP, rounded down. Ignores perks.", "price": 40, "tier": 1},
-	"trustfall": {"name": "Trust Fall", "cost": 1, "min": 1, "max": 1, "target": "all", "text": "Exactly 1 damage to everyone.", "price": 25, "tier": 1},
+	"tack": {"name": "Tack on the Chair", "cost": 0, "min": 1, "max": 1, "target": "one", "text": "Exactly 1 damage.", "rarity": 1, "price": 35, "tier": 1},
+	"half": {"name": "Measured Drop", "cost": 2, "half": true, "target": "one", "text": "Half their HP, rounded down. Ignores perks.", "rarity": 1, "price": 40, "tier": 1},
+	"trustfall": {"name": "Trust Fall", "cost": 1, "min": 1, "max": 1, "target": "all", "text": "Exactly 1 damage to everyone.", "rarity": 0, "price": 25, "tier": 1},
 	# Chaos: wide rolls and big gasps.
-	"mystery": {"name": "Mystery Box", "cost": 1, "min": 1, "max": 12, "target": "one", "text": "1-12 damage. Nobody knows.", "price": 25, "tier": 1},
-	"dice": {"name": "Loaded Dice", "cost": 1, "min": 1, "max": 6, "extremes": true, "target": "one", "text": "1 damage or 6. Nothing between.", "price": 25, "tier": 1},
-	"dare": {"name": "The Dare", "cost": 0, "fear": true, "target": "one", "text": "No damage. Terrified this room: hits roll lowest or highest.", "price": 25, "tier": 2},
-	"sudden": {"name": "Sudden Death Round", "cost": 1, "gasp_bonus": 1.0, "target": "none", "text": "Gasps this room pay double.", "price": 35, "tier": 2},
+	"mystery": {"name": "Mystery Box", "cost": 1, "min": 1, "max": 12, "target": "one", "text": "1-12 damage. Nobody knows.", "rarity": 0, "price": 25, "tier": 1},
+	"dice": {"name": "Loaded Dice", "cost": 1, "min": 1, "max": 6, "extremes": true, "target": "one", "text": "1 damage or 6. Nothing between.", "rarity": 0, "price": 25, "tier": 1},
+	"dare": {"name": "The Dare", "cost": 0, "fear": true, "target": "one", "text": "No damage. Terrified this room: hits roll lowest or highest.", "rarity": 1, "price": 25, "tier": 2},
+	"sudden": {"name": "Sudden Death Round", "cost": 1, "gasp_bonus": 1.0, "target": "none", "text": "Gasps this room pay double.", "rarity": 1, "price": 35, "tier": 2},
 	# Yo-yo: patch them up and hurt them again.
-	"adrenaline": {"name": "Adrenaline Shot", "cost": 1, "heal_min": 2, "heal_max": 4, "spotlight": 0.5, "target": "one", "text": "Heal 2-4. Their hits this room count +50%.", "price": 30, "tier": 1},
-	"wind": {"name": "Second Wind", "cost": 2, "heal_min": 8, "heal_max": 12, "target": "one", "text": "Heal 8-12. Back on your feet!", "price": 35, "tier": 2},
+	"adrenaline": {"name": "Adrenaline Shot", "cost": 1, "heal_min": 2, "heal_max": 4, "spotlight": 0.5, "target": "one", "text": "Heal 2-4. Their hits this room count +50%.", "rarity": 1, "price": 30, "tier": 1},
+	"wind": {"name": "Second Wind", "cost": 2, "heal_min": 8, "heal_max": 12, "target": "one", "text": "Heal 8-12. Back on your feet!", "rarity": 1, "price": 35, "tier": 2},
 	# Water and electricity.
-	"bucket": {"name": "Bucket of Water", "cost": 0, "min": 1, "max": 1, "wet": true, "target": "one", "text": "1 damage. They're wet.", "price": 25, "tier": 1},
-	"sprinklers": {"name": "Sprinkler Test", "cost": 1, "wet": true, "target": "all", "text": "No damage. Everyone is wet.", "price": 20, "tier": 1},
-	"buzzer": {"name": "Joy Buzzer", "cost": 1, "min": 2, "max": 3, "shock": true, "target": "one", "text": "2-3 shock damage. Double on the wet.", "price": 25, "tier": 1},
-	"toaster": {"name": "Bathtub Toaster", "cost": 2, "min": 4, "max": 8, "shock": true, "target": "one", "text": "4-8 shock damage. Double on the wet.", "price": 35, "tier": 2},
-	"wirefloor": {"name": "Live Wire Floor", "cost": 2, "min": 1, "max": 3, "shock": true, "target": "all", "text": "1-3 shock damage to everyone. Double on the wet.", "price": 40, "tier": 2},
+	"bucket": {"name": "Bucket of Water", "cost": 0, "min": 1, "max": 1, "wet": true, "target": "one", "text": "1 damage. They're wet.", "rarity": 0, "price": 25, "tier": 1},
+	"sprinklers": {"name": "Sprinkler Test", "cost": 1, "wet": true, "target": "all", "text": "No damage. Everyone is wet.", "rarity": 0, "price": 20, "tier": 1},
+	"buzzer": {"name": "Joy Buzzer", "cost": 1, "min": 2, "max": 3, "shock": true, "target": "one", "text": "2-3 shock damage. Double on the wet.", "rarity": 0, "price": 25, "tier": 1},
+	"toaster": {"name": "Bathtub Toaster", "cost": 2, "min": 4, "max": 8, "shock": true, "target": "one", "text": "4-8 shock damage. Double on the wet.", "rarity": 1, "price": 35, "tier": 2},
+	"wirefloor": {"name": "Live Wire Floor", "cost": 2, "min": 1, "max": 3, "shock": true, "target": "all", "text": "1-3 shock damage to everyone. Double on the wet.", "rarity": 1, "price": 40, "tier": 2},
 	# Bleed: damage that keeps coming, room after room.
-	"razor": {"name": "Razor Wire", "cost": 1, "min": 1, "max": 2, "bleed": 1, "target": "one", "text": "1-2 damage. They bleed 1 entering each room.", "price": 25, "tier": 1},
-	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "price": 30, "tier": 2},
+	"razor": {"name": "Razor Wire", "cost": 1, "min": 1, "max": 2, "bleed": 1, "target": "one", "text": "1-2 damage. They bleed 1 entering each room.", "rarity": 0, "price": 25, "tier": 1},
+	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "rarity": 1, "price": 30, "tier": 2},
 	# Shock value: deaths as a business plan.
-	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "price": 35, "tier": 2},
+	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "rarity": 1, "price": 35, "tier": 2},
 	# The Backlot's props: more of everything.
-	"scalpel": {"name": "Surgical Strike", "cost": 2, "min": 3, "max": 3, "target": "one", "text": "Exactly 3 damage.", "price": 35, "tier": 3},
-	"finisher": {"name": "The Finishing Touch", "cost": 2, "finish": 4, "target": "one", "text": "At 4 HP or less, they drop to exactly 1 HP. Otherwise nothing happens.", "price": 45, "tier": 3},
-	"replay": {"name": "Slow-Motion Replay", "cost": 1, "replay": 1.0, "target": "one", "text": "No damage. The last hit they took counts for spectacle again.", "price": 35, "tier": 3},
-	"sympathy": {"name": "Sympathy Vote", "cost": 1, "spotlight": 0.5, "calm": 1, "target": "one", "text": "No damage. Their hits this room count +50%. Their defiance falls by 1.", "price": 30, "tier": 3},
-	"doubleornothing": {"name": "Double or Nothing", "cost": 1, "min": 2, "max": 9, "extremes": true, "target": "one", "text": "2 damage or 9. Nothing between.", "price": 30, "tier": 3},
-	"confetti": {"name": "Confetti Cannon", "cost": 2, "min": 1, "max": 6, "target": "all", "text": "1-6 damage to everyone. Festive.", "price": 40, "tier": 3},
-	"anvil": {"name": "Falling Anvil", "cost": 3, "min": 10, "max": 14, "target": "one", "text": "10-14 damage. A classic.", "price": 45, "tier": 3},
-	"blindfold": {"name": "Blindfold Round", "cost": 1, "fear": true, "target": "all", "text": "No damage. Everyone is terrified this room: hits roll lowest or highest.", "price": 25, "tier": 3},
-	"spa": {"name": "Spa Day", "cost": 2, "heal_min": 3, "heal_max": 5, "target": "all", "text": "Heal everyone 3-5. Cucumber slices not included.", "price": 40, "tier": 3},
-	"cuecards": {"name": "Cue Cards", "cost": 0, "draw": 2, "target": "none", "text": "Draw 2 cards.", "price": 30, "tier": 3},
-	"overtime": {"name": "Overtime", "cost": 0, "airtime": 2, "rile_all": 1, "target": "none", "text": "+2 airtime this room. Everyone's defiance rises by 1.", "price": 35, "tier": 3},
-	"encore": {"name": "Encore", "cost": 1, "recall": true, "target": "none", "text": "The last card you played comes back to your hand.", "price": 35, "tier": 3},
-	"hose": {"name": "Fire Hose", "cost": 1, "min": 1, "max": 2, "wet": true, "target": "all", "text": "1-2 damage to everyone. Everyone is wet.", "price": 35, "tier": 3},
-	"taser": {"name": "Stage Taser", "cost": 1, "min": 3, "max": 3, "shock": true, "target": "one", "text": "Exactly 3 shock damage. Double on the wet.", "price": 35, "tier": 3},
-	"glass": {"name": "Broken Glass Floor", "cost": 2, "bleed": 1, "target": "all", "text": "No damage now. Everyone bleeds 1 entering each room.", "price": 35, "tier": 3},
-	"salt": {"name": "Salt in the Wound", "cost": 1, "per_bleed": 3, "target": "one", "text": "3 damage for each point of bleeding. Nothing if they aren't.", "price": 30, "tier": 3},
-	"pep": {"name": "Pep Talk", "cost": 1, "calm": 1, "target": "all", "text": "No damage. Everyone's defiance falls by 1.", "price": 30, "tier": 3},
-	"scapegoat": {"name": "The Scapegoat", "cost": 1, "rile": 3, "cow": 2, "target": "one", "text": "No damage. Their defiance rises by 3. Everyone else's falls by 2.", "price": 30, "tier": 3},
+	"scalpel": {"name": "Surgical Strike", "cost": 2, "min": 3, "max": 3, "target": "one", "text": "Exactly 3 damage.", "rarity": 1, "price": 35, "tier": 3},
+	"finisher": {"name": "The Finishing Touch", "cost": 2, "finish": 4, "target": "one", "text": "At 4 HP or less, they drop to exactly 1 HP. Otherwise nothing happens.", "rarity": 2, "price": 45, "tier": 3},
+	"replay": {"name": "Slow-Motion Replay", "cost": 1, "replay": 1.0, "target": "one", "text": "No damage. The last hit they took counts for spectacle again.", "rarity": 1, "price": 35, "tier": 3},
+	"sympathy": {"name": "Sympathy Vote", "cost": 1, "spotlight": 0.5, "calm": 1, "target": "one", "text": "No damage. Their hits this room count +50%. Their defiance falls by 1.", "rarity": 1, "price": 30, "tier": 3},
+	"doubleornothing": {"name": "Double or Nothing", "cost": 1, "min": 2, "max": 9, "extremes": true, "target": "one", "text": "2 damage or 9. Nothing between.", "rarity": 1, "price": 30, "tier": 3},
+	"confetti": {"name": "Confetti Cannon", "cost": 2, "min": 1, "max": 6, "target": "all", "text": "1-6 damage to everyone. Festive.", "rarity": 0, "price": 40, "tier": 3},
+	"anvil": {"name": "Falling Anvil", "cost": 3, "min": 10, "max": 14, "target": "one", "text": "10-14 damage. A classic.", "rarity": 1, "price": 45, "tier": 3},
+	"blindfold": {"name": "Blindfold Round", "cost": 1, "fear": true, "target": "all", "text": "No damage. Everyone is terrified this room: hits roll lowest or highest.", "rarity": 1, "price": 25, "tier": 3},
+	"spa": {"name": "Spa Day", "cost": 2, "heal_min": 3, "heal_max": 5, "target": "all", "text": "Heal everyone 3-5. Cucumber slices not included.", "rarity": 1, "price": 40, "tier": 3},
+	"cuecards": {"name": "Cue Cards", "cost": 0, "draw": 2, "target": "none", "text": "Draw 2 cards.", "rarity": 2, "price": 30, "tier": 3},
+	"overtime": {"name": "Overtime", "cost": 0, "airtime": 2, "rile_all": 1, "target": "none", "text": "+2 airtime this room. Everyone's defiance rises by 1.", "rarity": 2, "price": 35, "tier": 3},
+	"encore": {"name": "Encore", "cost": 1, "recall": true, "target": "none", "text": "The last card you played comes back to your hand.", "rarity": 2, "price": 35, "tier": 3},
+	"hose": {"name": "Fire Hose", "cost": 1, "min": 1, "max": 2, "wet": true, "target": "all", "text": "1-2 damage to everyone. Everyone is wet.", "rarity": 0, "price": 35, "tier": 3},
+	"taser": {"name": "Stage Taser", "cost": 1, "min": 3, "max": 3, "shock": true, "target": "one", "text": "Exactly 3 shock damage. Double on the wet.", "rarity": 1, "price": 35, "tier": 3},
+	"glass": {"name": "Broken Glass Floor", "cost": 2, "bleed": 1, "target": "all", "text": "No damage now. Everyone bleeds 1 entering each room.", "rarity": 1, "price": 35, "tier": 3},
+	"salt": {"name": "Salt in the Wound", "cost": 1, "per_bleed": 3, "target": "one", "text": "3 damage for each point of bleeding. Nothing if they aren't.", "rarity": 1, "price": 30, "tier": 3},
+	"pep": {"name": "Pep Talk", "cost": 1, "calm": 1, "target": "all", "text": "No damage. Everyone's defiance falls by 1.", "rarity": 0, "price": 30, "tier": 3},
+	"scapegoat": {"name": "The Scapegoat", "cost": 1, "rile": 3, "cow": 2, "target": "one", "text": "No damage. Their defiance rises by 3. Everyone else's falls by 2.", "rarity": 1, "price": 30, "tier": 3},
 	# Defiance: a grudge is a resource.
-	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "price": 25, "tier": 2},
-	"example": {"name": "Make an Example", "cost": 2, "min": 3, "max": 6, "cow": 1, "target": "one", "text": "3-6 damage. Everyone else's defiance falls by 1.", "price": 35, "tier": 2},
-	"openmic": {"name": "Open Mic", "cost": 0, "spotlight": 2.0, "rile": 2, "target": "one", "text": "No damage. Their hits this room count triple. Their defiance rises by 2.", "price": 30, "tier": 2},
-	"montage": {"name": "Tearful Montage", "cost": 1, "death_bonus": 1.0, "target": "none", "text": "Deaths this room pay double.", "price": 30, "tier": 2},
+	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "rarity": 1, "price": 25, "tier": 2},
+	"example": {"name": "Make an Example", "cost": 2, "min": 3, "max": 6, "cow": 1, "target": "one", "text": "3-6 damage. Everyone else's defiance falls by 1.", "rarity": 1, "price": 35, "tier": 2},
+	"openmic": {"name": "Open Mic", "cost": 0, "spotlight": 2.0, "rile": 2, "target": "one", "text": "No damage. Their hits this room count triple. Their defiance rises by 2.", "rarity": 1, "price": 30, "tier": 2},
+	"montage": {"name": "Tearful Montage", "cost": 1, "death_bonus": 1.0, "target": "none", "text": "Deaths this room pay double.", "rarity": 1, "price": 30, "tier": 2},
+	# The Writers' Room: better drafts, and the cards a season is remembered for.
+	"cameratwo": {"name": "Camera Two", "cost": 0, "closeup": true, "target": "one", "text": "No damage. The close-up moves to them: their hits count +50% this room.", "rarity": 1, "price": 30, "tier": 4},
+	"surgeon": {"name": "Keyhole Surgery", "cost": 1, "min": 4, "max": 4, "target": "one", "text": "Exactly 4 damage.", "rarity": 2, "price": 50, "tier": 4},
+	"shave": {"name": "A Close Shave", "cost": 2, "min": 4, "max": 10, "insured": true, "target": "one", "text": "4-10 damage, but never the last point: it can't kill.", "rarity": 2, "price": 55, "tier": 4},
+	"intermission": {"name": "A Word from Our Sponsors", "cost": 0, "airtime": 1, "refresh": true, "target": "none", "text": "+1 airtime this room, and the audience forgets who it has seen: nobody is overexposed.", "rarity": 2, "price": 50, "tier": 4},
+	"stuntdouble": {"name": "The Stunt Double", "cost": 3, "finish": 999, "target": "one", "text": "They drop to exactly 1 HP, whatever they had. No roll, no risk.", "rarity": 3, "price": 90, "tier": 4},
+	"safetynet": {"name": "Nothing Can Go Wrong", "cost": 1, "safety_net": true, "target": "none", "text": "For the rest of this room nobody can die: a hit that would kill leaves them at 1 HP.", "rarity": 3, "price": 85, "tier": 4},
+	"bigredbutton": {"name": "The Big Red Button", "cost": 3, "brink": 0.8, "target": "all", "text": "Everyone: 80% they are left at exactly 1 HP, 20% they die. Whoever lives gets the gasp.", "rarity": 3, "price": 100, "tier": 4},
+	"ovation": {"name": "Standing Ovation", "cost": 2, "hype": 1.0, "target": "none", "text": "Every living contestant pays double when the episode ends.", "rarity": 3, "price": 100, "tier": 4},
+	"revive": {"name": "It Was All a Stunt", "cost": 2, "revive": 5, "target": "none", "text": "The last contestant to die tonight gets up at 5 HP. It was all part of the show.", "rarity": 3, "price": 90, "tier": 4},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "pit", "laser", "laser", "flame", "papercuts", "bandage", "bandage", "frost", "guilt"]
 
@@ -666,6 +699,11 @@ static func encounter(encounter_id: String) -> Dictionary:
 ## A card's data: one of CARDS, or a stitched card.
 static func card(card_id: String) -> Dictionary:
 	return stitched[card_id] if stitched.has(card_id) else CARDS[card_id]
+
+
+## A card's rarity, as an index into RARITIES.
+static func rarity(card_id: String) -> int:
+	return clampi(int(card(card_id).get("rarity", 0)), 0, RARITIES.size() - 1)
 
 
 ## What `donor` would give `host` if they were stitched: "damage"

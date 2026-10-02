@@ -211,6 +211,7 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "MONEY", "lines": [
 				"An episode's viewers are the shop's budget, with every extra thousand worth a little less than the last: four times the viewers is twice the money. The shop sells cards and sponsors, and draws new offers for $%d and up." % Content.REROLL_PRICE,
+				"Rarity.  A card is common, uncommon (★), rare (★★) or a showstopper (★★★): its stars are on the card and its edge is coloured. The shop offers the commoner ones far more often (%s). A rare card changes how a room is played. A showstopper changes how an episode is played: bring someone back from the dead, drop anyone to exactly 1 HP, double what everyone pays. The Writers' Room unlocks the newest of them, and the extra card a SMASH puts in the shop is rare or better." % ", ".join(Content.RARITIES.map(func(rarity: Dictionary) -> String: return "%s %d" % [str(rarity["name"]).to_lower(), roundi(float(rarity["weight"]))])),
 				"Your deck.  YOUR DECK in the shop lays every card out on a wall. Click one to see it up close; cutting and stitching are buttons under it, and each says why when it can't be used.",
 				"Cutting.  The Blue Pencil, on Your Desk, cuts one card a season for free for each rank. Once the Network has The Cutting Room, the shop takes a card out of your deck for good for $%d. A thinner deck draws its best cards more often. The deck can't go below %d cards." % [Content.CUT_PRICE, Content.MIN_DECK],
 				"Stitching.  Once the Network has Wardrobe, the shop sews two of your cards into one for $%d. You pick the card to keep and the card to sew into it. The second is destroyed, and the first gains +%d damage if both deal damage, plus anything the second leaves on its target: bleeding, wet, chill, terror, shock, a spotlight. A card can be part of one stitch only." % [Content.STITCH_PRICE, Content.STITCH_DAMAGE],
@@ -224,10 +225,11 @@ static func pages() -> Array[Dictionary]:
 				"Your best seasons stay in the back catalogue and earn royalties by the hour while you are away, for up to %d hours. A rerun is remembered for its viewers and for every contestant it left at exactly 1 HP." % roundi(Network.IDLE_HOURS),
 			]},
 			{"heading": "THE TREES", "lines": [
-				"Royalties buy nodes on four trees, a tab each. You can see one step ahead of what you own. A box's colour says what it adds: an upgrade, cards, sponsors, places, or a format.",
+				"Royalties buy nodes on five trees, a tab each. You can see one step ahead of what you own. A box's colour says what it adds: an upgrade, cards, sponsors, places, or a format.",
 				"The Network.  The business: reruns, budget, the shop, ad slots, and the first cards, sponsors and rooms.",
 				"The Backlot.  What the show hasn't used yet: more cards, rooms, corridors, backstage events, sponsors and formats.",
 				"The Talent Agency.  Who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers, cheaper contracts.",
+				"The Writers' Room.  Rarer cards, and how often the shop has them.",
 				"Your Desk.  How you play: airtime, what exactly 1 HP and a gasp pay, the shop's prices, the deck you start with, and a stay of execution when you fall just short.",
 				"Your corner.  A lot of what the trees sell turns up in the control room: press S to turn round and see it. A new showrunner's sets are worn and their corner is still in boxes; Your Desk gets the sets serviced.",
 				"Ranks.  A box with pips (●●○) can be bought once for each pip. Every rank adds its effect again and costs %d%% more than the last." % roundi((Network.RANK_GROWTH - 1.0) * 100.0),

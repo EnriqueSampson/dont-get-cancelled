@@ -40,6 +40,8 @@ var _rims: Array[StandardMaterial3D] = []
 ## Each card's stock, and the colour it is when nothing is pointing at it.
 var _stocks: Array[StandardMaterial3D] = []
 var _papers: Array[Color] = []
+## Each card's edge when it isn't the one in hand: its rarity's colour.
+var _edges: Array[Color] = []
 var _enabled: Array[bool] = []
 var _airtime: Label3D
 ## Airtime as a row of dots, and behind each a soft disc that shows when a
@@ -127,6 +129,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_rims.clear()
 	_stocks.clear()
 	_papers.clear()
+	_edges.clear()
 	_enabled.clear()
 	var count := episode.hand.size()
 	var step := CARD_SIZE.x + CARD_GAP
@@ -157,6 +160,13 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		var glyph := _text(str(DeskPanel.mark(data)["glyph"]), 24, ink, CARD_SIZE.x * 0.3, DeskPanel.HAND_FONT)
 		glyph.position = Vector3(CARD_SIZE.x * 0.5 - 0.012, CARD_SIZE.y * 0.5 - 0.009, 0.0035)
 		card.add_child(glyph)
+		# Its rarity: stars across the top, and the colour of its edge.
+		var rarity := DeskPanel.rarity_mark(data)
+		if int(rarity["stars"]) > 0:
+			var stars := _text("★".repeat(int(rarity["stars"])), 24, (rarity["ink"] as Color) if enabled else ink, CARD_SIZE.x * 0.4, DeskPanel.HAND_FONT)
+			stars.position = Vector3(0.0, CARD_SIZE.y * 0.5 - 0.009, 0.0035)
+			card.add_child(stars)
+		_edges.append((rarity["edge"] as Color) if int(rarity["stars"]) > 0 else Color("07060c"))
 		var title := _text(str(data["name"]).to_upper(), 29, ink, CARD_SIZE.x * 0.94, DeskPanel.MARKER_FONT)
 		# The name sits on the red line, however many lines it takes.
 		title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -287,7 +297,7 @@ func _restyle() -> void:
 		if index == _selected:
 			_rims[index].albedo_color = BroadcastTheme.GOLD
 		else:
-			_rims[index].albedo_color = BroadcastTheme.GOLD if coach_lock and _enabled[index] else Color("07060c")
+			_rims[index].albedo_color = BroadcastTheme.GOLD if coach_lock and _enabled[index] else _edges[index]
 	var waits := _locked or (coach_lock and not coach_next)
 	_button_body.albedo_color = BroadcastTheme.STUDIO if waits else (BroadcastTheme.GOLD.darkened(0.45) if _button_hot else (BroadcastTheme.GOLD.darkened(0.2) if coach_next else BroadcastTheme.STUDIO_LIGHT))
 	_button_label.modulate = BroadcastTheme.MUTED.darkened(0.3) if waits else BroadcastTheme.TEXT

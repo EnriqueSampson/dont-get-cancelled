@@ -124,7 +124,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		var contestant: Contestant = row["contestant"]
 		var gasp := float(row["gasp"])
 		var how := "%s   ·   %s spectacle x %s" % [row["label"], VitalsPanel.number(float(row["spectacle"])), VitalsPanel.number(float(row["multiplier"]))]
-		if gasp > 0.0:
+		var hype := float(row.get("hype", 0.0))
+		if hype > 0.0:
+			how += " x %s %s" % [VitalsPanel.number(1.0 + gasp + hype), "gasp and ovation" if gasp > 0.0 else "ovation"]
+		elif gasp > 0.0:
 			how += " x %s gasp" % VitalsPanel.number(1.0 + gasp)
 		if float(row.get("brink", 1.0)) > 1.0:
 			how += " x %s money shot" % VitalsPanel.number(float(row["brink"]))
@@ -613,7 +616,7 @@ func _build_deck_side(side: VBoxContainer) -> void:
 		var data := Content.card(_season.deck[_inspected])
 		close_up.call(data)
 		var copies := _season.deck.count(_season.deck[_inspected])
-		say.call("%s.  %s to play.%s%s" % [DeskPanel.mark(data)["kind"], "Free" if int(data["cost"]) == 0 else "%d airtime" % int(data["cost"]), "  You have %d of these." % copies if copies > 1 else "", "  Stitched." if data.has("stitched") else ""], BroadcastTheme.TEXT)
+		say.call("%s.  " % DeskPanel.rarity_mark(data)["name"] + "%s.  %s to play.%s%s" % [DeskPanel.mark(data)["kind"], "Free" if int(data["cost"]) == 0 else "%d airtime" % int(data["cost"]), "  You have %d of these." % copies if copies > 1 else "", "  Stitched." if data.has("stitched") else ""], BroadcastTheme.TEXT)
 		var cut_why := "The Network's craft branch adds The Cutting Room." if not _season.cut_allowed() else thin
 		if cut_why.is_empty() and _season.budget < _season.cut_price():
 			cut_why = "Not enough budget."
