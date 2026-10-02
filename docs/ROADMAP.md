@@ -75,6 +75,31 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 - **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
 - `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
+## Up next
+
+Asked for by the developer and not built yet, in no fixed order:
+
+- **Card rarity.** Cards have no rarity today: every card the season can use is as likely as any other to turn up in the shop, and price is the only measure of strength. A first shape for it:
+  - Three tiers (say common, uncommon, rare) as a field on each card in `content.gd`, set from what the card does, not from its price alone.
+  - The shop draws by tier (most offers common, a rare now and then), and tier feeds the price. Network nodes can shift the odds or guarantee a rare.
+  - On the index card the stock colour stays the kind of card. Rarity is a second mark: a foil corner, a star count beside the cost, or a coloured edge.
+  - It needs a sim run: rarity changes what a deck looks like by episode 5.
+- **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
+- **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
+- **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
+
+## The shop shows cards, and the deck has a wall (October 2, 2026)
+
+- **The shop's card offers are the cards themselves:** the same index cards as the hand, a little larger, each with its price on a sticker. One that can't be afforded is greyed; one that has been bought says BOUGHT.
+- **The deck wall.** YOUR DECK in the shop opens a page with every card in the deck laid out in rows, sorted by kind, by name or by cost.
+  - Click a card to see it at twice the size beside the wall, with what kind it is, what it costs to play and how many copies you hold.
+  - **CUT THIS CARD** and **SEW A CARD INTO THIS** are buttons under it. When one can't be used it says why underneath: the service isn't unlocked, the budget is short, the deck is at its smallest, the card is already stitched.
+  - Sewing: every other card on the wall then carries a sticker saying what it would add, the ones with nothing to give are greyed, and picking one shows the card the two would make before anything is paid.
+  - The wall is where any later deck service goes (upgrading a card, copying one): each is a button under the close-up.
+- Cutting used to happen the moment a card's chip was clicked. It now takes a click to look and a click to cut.
+
+Not done: dragging cards about the wall. A deck has no order (it is shuffled every room), so there is nothing for a new position to mean yet; sorting is the only way they move.
+
 ## Index cards, and the sound notes (October 2, 2026)
 
 **The cards are index cards,** the kind a writers' room pins to a board. The developer asked for hand-written cards in marker, with colour for the kind of card.

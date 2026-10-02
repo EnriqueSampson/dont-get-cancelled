@@ -188,12 +188,20 @@ func _between_episodes() -> void:
 			season.buy_sponsor(str(offers["sponsor"]))
 	if _rng.randf() < 0.3 and season.reroll():
 		_note("reroll")
-	_flow.overlay.set("_deck_mode", "stitch" if _rng.randf() < 0.5 else "cut")
-	_flow.overlay.set("_stitch_host", -1)
-	_flow.overlay.set("_stitch_donor", -1)
-	for attempt in range(2):
-		if _flow.overlay.get("_shop") != null and is_instance_valid(_flow.overlay.get("_shop")):
-			_flow.overlay.call("_on_deck_card", _rng.randi_range(0, season.deck.size() - 1))
+	# The deck wall, some of the time: look at a card, then cut it, or sew
+	# another into it.
+	if _flow.overlay.get("_shop") != null and is_instance_valid(_flow.overlay.get("_shop")) and _rng.randf() < 0.6:
+		_flow.overlay.call("_show_deck")
+		_flow.overlay.call("_on_deck_card", _rng.randi_range(0, season.deck.size() - 1))
+		if _rng.randf() < 0.5:
+			_flow.overlay.call("_cut_inspected")
+		else:
+			_flow.overlay.call("_start_stitch")
+			for attempt in range(2):
+				_flow.overlay.call("_on_deck_card", _rng.randi_range(0, season.deck.size() - 1))
+			if _rng.randf() < 0.7:
+				_flow.overlay.call("_confirm_stitch")
+		_flow.overlay.call("_close_deck")
 	if season.deck.any(func(card_id: String) -> bool: return Content.stitched.has(card_id)):
 		_note("stitched card in deck")
 	for contestant: Contestant in season.group.duplicate():

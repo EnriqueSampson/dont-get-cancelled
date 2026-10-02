@@ -205,6 +205,14 @@ func _run() -> void:
 		flow.season.can_stitch = true
 		flow.overlay.call("_build_shop")
 		await _shoot("%s/%s_shop.png" % [folder, tag])
+		# The deck wall: looking at one card, then halfway through a stitch.
+		flow.overlay.call("_show_deck")
+		flow.overlay.call("_on_deck_card", 9)
+		await _shoot("%s/%s_deck.png" % [folder, tag])
+		flow.overlay.call("_start_stitch")
+		flow.overlay.call("_on_deck_card", 2)
+		await _shoot("%s/%s_deck_stitch.png" % [folder, tag])
+		flow.overlay.call("_close_deck")
 		if not flow.season.backstage_event.is_empty():
 			flow.overlay.call("_show_backstage")
 			await _shoot("%s/%s_backstage.png" % [folder, tag])

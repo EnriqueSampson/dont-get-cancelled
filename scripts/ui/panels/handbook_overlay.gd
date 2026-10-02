@@ -193,6 +193,7 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "MONEY", "lines": [
 				"An episode earns $%s for every 1,000 viewers. The shop sells cards and sponsors, and draws new offers for $%d and up." % [VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS), Content.REROLL_PRICE],
+				"Your deck.  YOUR DECK in the shop lays every card out on a wall. Click one to see it up close; cutting and stitching are buttons under it, and each says why when it can't be used.",
 				"Cutting.  Once the Network has The Cutting Room, the shop takes a card out of your deck for good for $%d. A thinner deck draws its best cards more often. The deck can't go below %d cards." % [Content.CUT_PRICE, Content.MIN_DECK],
 				"Stitching.  Once the Network has Wardrobe, the shop sews two of your cards into one for $%d. You pick the card to keep and the card to sew into it. The second is destroyed, and the first gains +%d damage if both deal damage, plus anything the second leaves on its target: bleeding, wet, chill, terror, shock, a spotlight. A card can be part of one stitch only." % [Content.STITCH_PRICE, Content.STITCH_DAMAGE],
 				"Sponsors.  A new showrunner's season holds %d, and the Network's sales branch adds ad slots, up to %d. Each sponsor changes a rule in your favour, and each episode one of them wants something from the show and pays if it gets it." % [Content.SPONSOR_SLOTS, Content.MAX_SPONSOR_SLOTS],
