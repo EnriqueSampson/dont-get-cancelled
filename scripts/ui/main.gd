@@ -88,10 +88,13 @@ func _build() -> void:
 	flow.system.custom_minimum_size.y = 44
 	column.add_child(flow.system)
 
-	flow.coach = ShowFlow.CoachOverlay.new()
-	add_child(flow.coach)
 	flow.encounter = EncounterOverlay.new()
 	add_child(flow.encounter)
+	# Over the corridor's question, under every page.
+	flow.coach = ShowFlow.CoachOverlay.new()
+	# Wide and high, to stay clear of the contestants' monitors under it.
+	flow.coach.place(8.0, 360.0)
+	add_child(flow.coach)
 	flow.overlay = ResultsOverlay.new()
 	add_child(flow.overlay)
 	flow.network = NetworkOverlay.new()

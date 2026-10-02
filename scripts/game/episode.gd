@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
-## "mutiny", "cutin", "plug".
+## "mutiny", "cutin", "plug", "closeup".
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -54,6 +54,13 @@ var _gasp_pay := 0.0
 ## The audience's favourite this episode, or null: worth more to hurt, and
 ## costly to kill.
 var favourite: Contestant
+## The contestant the cameras have picked for this room's close-up: their
+## hits count Content.CLOSEUP_BONUS more here. Null if there is none.
+var closeup: Contestant
+var _closeups := false
+var _closeup_from := 0
+## The first hit on a Lucky contestant misses, for sure (the first day).
+var _rigged_dodge := false
 ## Another desk's cut-in this episode, as {desk, room, card}: on the way into
 ## that room its showrunner plays that card on one of your contestants. {}
 ## for none.
@@ -127,7 +134,9 @@ var _rng: RandomNumberGenerator
 ## penalty that applies), "cut_in_mercy" (a cut-in passes over the nearly
 ## dead), the desk's "airtime_first", "airtime_last", "draw_bonus",
 ## "brink_pay" and "gasp_pay", and "plugs" (how often the plug can be
-## pulled this episode).
+## pulled this episode), "closeup" (whether the cameras pick someone for a
+## close-up in each room, from room "closeup_from" on) and "rigged_dodge"
+## (the first hit on a Lucky contestant is a dodge for certain).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	sponsors = sponsor_ids
@@ -152,6 +161,9 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_brink_pay = float(setup.get("brink_pay", 0.0))
 	_gasp_pay = float(setup.get("gasp_pay", 0.0))
 	plugs_left = int(setup.get("plugs", 0))
+	_closeups = bool(setup.get("closeup", false))
+	_closeup_from = int(setup.get("closeup_from", 0))
+	_rigged_dodge = bool(setup.get("rigged_dodge", false))
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -174,6 +186,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	for card_id: String in setup.get("bonus_cards", []):
 		hand.append(card_id)
 	_enter_room()
+	_pick_closeup()
 
 
 func room_count() -> int:
@@ -451,6 +464,8 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
 	var weight := (target.spotlight + room_bonus) * (1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
+	if target == closeup:
+		weight *= 1.0 + Content.CLOSEUP_BONUS
 	if target.has_trait("dramatic"):
 		weight *= 1.5
 	if target.has_trait("pleader") and target.hp <= Content.NERVE_HP:
@@ -511,6 +526,7 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
+	events.append_array(_pick_closeup())
 	# The plug is for a hit you watch land, not for the walk in.
 	_doomed = {}
 	if not cut_in.is_empty() and int(cut_in["room"]) == room:
@@ -901,6 +917,22 @@ func _enter_room() -> Array[Dictionary]:
 	return events
 
 
+## The cameras settle on someone for the room: anyone still standing, and
+## not whoever had the last room's close-up if there is anyone else.
+func _pick_closeup() -> Array[Dictionary]:
+	var last := closeup
+	closeup = null
+	if not _closeups or room < _closeup_from:
+		return []
+	var open := alive().filter(func(contestant: Contestant) -> bool: return not contestant.on_segment and not contestant.hidden)
+	if open.size() > 1:
+		open.erase(last)
+	if open.is_empty():
+		return []
+	closeup = open[_rng.randi_range(0, open.size() - 1)]
+	return [{"kind": "closeup", "who": closeup, "amount": 0, "text": "The cameras close in on %s" % closeup.display_name}]
+
+
 ## Changes this room's airtime and notes why, for the desk to show.
 func _shift_airtime(amount: int, why: String) -> void:
 	if amount == 0:
@@ -977,7 +1009,8 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	if target.shielded:
 		target.shielded = false
 		return [{"kind": "blocked", "who": target, "amount": 0, "text": "Shielded by a fellow contestant!"}]
-	if target.has_trait("lucky") and _rng.randf() < Content.LUCKY_DODGE_CHANCE:
+	if target.has_trait("lucky") and (_rigged_dodge or _rng.randf() < Content.LUCKY_DODGE_CHANCE):
+		_rigged_dodge = false
 		# The crowd loves a near miss: part of the hit counts anyway.
 		target.spectacle += _modified(rolled, target, data) * Content.LUCKY_DODGE_SPECTACLE * spectacle_weight(target)
 		return [{"kind": "dodge", "who": target, "amount": 0, "text": "Dodged! (Lucky) The crowd loved it."}]

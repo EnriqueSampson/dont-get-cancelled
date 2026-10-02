@@ -28,7 +28,7 @@ const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
 const Tutor := preload("res://scripts/ui/orientation.gd")
 const CoachOverlay := preload("res://scripts/ui/panels/coach_overlay.gd")
-## What a profile's `seen` holds once the orientation has been run or skipped.
+## What a profile's `seen` holds once its first day is over, or was skipped.
 const ORIENTATION_SEEN := "orientation"
 
 ## The folder the save slots are in (Profile.slot_path). Empty keeps the
@@ -39,8 +39,8 @@ static var legacy_save := "user://profile.json"
 ## Tests set this to make a run repeatable: every season's seed and every
 ## line the System picks then follow from it. 0 leaves both to chance.
 static var test_seed := 0
-## The orientation runs for a new showrunner with a save to keep it in.
-## Tests have no save, so they set this to see it.
+## A new showrunner's first day (scripts/ui/orientation.gd) needs a save to
+## remember it by. Tests have none, so they set this to see it.
 static var force_orientation := false
 ## How long the reel spins, the extra when the roll could kill, the silent
 ## beat before that roll lands, the gap between contestants hit by one card,
@@ -76,8 +76,8 @@ var story: StoryOverlay
 var handbook: HandbookOverlay
 ## The title screen and the pause menu.
 var menu: MenuOverlay
-## The System's note during the orientation. A screen without one has no
-## orientation.
+## The producer's note on a new showrunner's first day. A screen without
+## one has no first day.
 var coach: CoachOverlay
 var sound: SoundBoard
 ## How the screen plays an ending out before its note, called with the
@@ -103,7 +103,7 @@ var _beat := {}
 ## How the stage draws the hits of the card being played (StageView.style_of).
 var _style := "slash"
 var _rng := RandomNumberGenerator.new()
-## The orientation being run on this episode, or null.
+## The first day being run on this episode, or null.
 var _orientation: Tutor
 
 
@@ -167,7 +167,7 @@ func _open_title() -> void:
 		story.put_away()
 	_skip = true
 	_selected_card = -1
-	# An orientation left halfway starts again with the episode.
+	# A first day left halfway starts again from the top.
 	_orientation = null
 	_coach()
 	for panel: Control in [overlay, encounter, network, story, handbook]:
@@ -186,7 +186,11 @@ func _on_slot_chosen(slot: int) -> void:
 	season = null
 	episode = null
 	menu.visible = false
-	_open_network({})
+	# A brand new showrunner is on air before they have seen the Network.
+	if _first_day_due():
+		_begin_first_day()
+	else:
+		_open_network({})
 
 
 ## Opens the pause menu, saying what leaving now would cost.
@@ -224,6 +228,7 @@ func _save_where_we_are() -> void:
 ## is what Profile.add_season returned for a season just finished, or {}.
 func _open_network(report: Dictionary) -> void:
 	overlay.visible = false
+	overlay.producer_notes = {}
 	encounter.visible = false
 	var idle := profile.collect(int(Time.get_unix_time_from_system()))
 	network.show_network(profile, {"idle": idle, "season": report})
@@ -348,19 +353,17 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	sound.music("music_show")
 	profile.season_in_progress = season.to_dict()
 	profile.save()
-	# A new showrunner's first episode is the orientation: the System talks
-	# them through it, on a hand dealt for the purpose.
-	_orientation = null
-	if _wants_orientation():
-		_orientation = Tutor.new()
-		season.first_hand.assign(Content.ORIENTATION_HAND)
+	# A new showrunner's first episode is their first day: their producer
+	# talks them through it.
+	_orientation = Tutor.new() if season.first_day and season.episode_index == 0 and _first_day_due() else null
+	overlay.producer_notes = {}
 	episode = season.begin_episode(picks)
 	_selected_card = -1
 	_hovered_card = -1
 	overlay.visible = false
 	encounter.visible = false
 	if _orientation != null:
-		system.say("Orientation. Do as I say and nobody important gets hurt.")
+		system.say("A new showrunner at Desk 03. Dot will hold your hand. I will be watching the numbers.")
 	elif not episode.order.is_empty():
 		var order := episode.order_data()
 		system.say("Executive order: %s. %s" % [str(order["name"]).capitalize(), order["text"]])
@@ -428,6 +431,7 @@ func _on_next_pressed() -> void:
 		programme.stage.show_encounter(episode.pending_encounter())
 		programme.corridor(str(episode.encounter_story()["name"]))
 		encounter.show_encounter(episode)
+		_coach()
 		if episode.encounter_subject() != null:
 			system.say(SystemVoice.line("showdown", [episode.encounter_subject().display_name], _rng))
 			programme.stage.stare(2.5)
@@ -441,6 +445,8 @@ func _on_next_pressed() -> void:
 func _on_encounter_chosen(option: int) -> void:
 	var label := str(episode.encounter_options()[option]["label"])
 	var events := episode.resolve_encounter(option)
+	if _orientation != null and not _orientation.done() and _orientation.where() == "corridor":
+		_orientation.advance()
 	encounter.visible = false
 	_busy = true
 	_skip = false
@@ -518,10 +524,14 @@ func _cut_in() -> void:
 
 
 func _wrap_episode() -> void:
-	if _orientation != null:
+	# Getting through the episode is the end of the first day. Dot has a word
+	# on the pages that follow, and that is the last of her.
+	var first_day := _orientation != null
+	if first_day:
 		_finish_orientation()
 		_coach()
 	var results := season.end_episode()
+	overlay.producer_notes = Tutor.NOTES if first_day else {}
 	var total := int(results["total"])
 	match season.state:
 		Season.State.CANCELLED:
@@ -541,6 +551,8 @@ func _wrap_episode() -> void:
 			for contestant in season.group:
 				if contestant.is_alive() and contestant.fame == Content.STAR_FAME:
 					system.say(SystemVoice.line("star", [contestant.display_name], _rng))
+			if not (results["tier"] as Dictionary).is_empty():
+				sound.play("cheer")
 	# A finished season is filed with the Network at once, so quitting on the
 	# results screen can't lose it.
 	_season_report = profile.add_season(season) if season.state != Season.State.PLAYING else {}
@@ -551,7 +563,8 @@ func _wrap_episode() -> void:
 		# its shop, so closing the game now doesn't play the episode again.
 		profile.season_in_progress = season.to_dict()
 		profile.save()
-	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng))
+	# On a first day the producer does the talking: the shop's note waits.
+	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng) if not first_day else "")
 	sound.music("music_shop")
 	if not _season_report.is_empty():
 		profile_changed.emit()
@@ -815,6 +828,9 @@ func _show_event(event: Dictionary) -> void:
 		"status":
 			_flash(slot, str(event["text"]), BroadcastTheme.CYAN)
 			sound.play("click")
+		"closeup":
+			_flash(slot, "CLOSE-UP", BroadcastTheme.GOLD)
+			_notices.append(str(event["text"]))
 		"faint":
 			_flash(slot, "FAINTED", BroadcastTheme.CYAN)
 			sound.play("miss")
@@ -905,52 +921,74 @@ func _refresh_desk() -> void:
 	desk.call("show_hand", episode, _selected_card, _busy)
 
 
-# --- The orientation ----------------------------------------------------------------
+# --- The first day ------------------------------------------------------------------
 
-## Whether the episode about to start is a new showrunner's first: nothing
-## played, the note not yet seen, and not today's broadcast.
-func _wants_orientation() -> bool:
-	if coach == null or (save_dir.is_empty() and not force_orientation):
+## Whether this profile is still on its first day: nothing aired yet, and
+## Dot hasn't been through an episode with them (or been sent away).
+func _first_day_due() -> bool:
+	if coach == null or profile == null or (save_dir.is_empty() and not force_orientation):
 		return false
-	return profile.seasons_played == 0 and season.episode_index == 0 and season.daily.is_empty() and not profile.seen.has(ORIENTATION_SEEN)
+	return profile.seasons_played == 0 and not profile.seen.has(ORIENTATION_SEEN)
 
 
-## Whether the orientation is holding the desk to its step right now.
+## A new showrunner goes straight to the desk: no Network, no casting call.
+## Three contestants are waiting and their producer talks them through the
+## first episode. One left halfway starts again from the top.
+func _begin_first_day() -> void:
+	network.visible = false
+	overlay.visible = false
+	season = Season.first_day_season(profile)
+	_start_episode(false, season.candidates.duplicate())
+
+
+## Where the show is, as far as the first day's steps care: at the "desk",
+## in the "corridor", or "" while a roll is playing out or a page is up.
+func _place() -> String:
+	if episode == null or season == null or _busy or network.visible or overlay.visible or story.visible:
+		return ""
+	if encounter.visible:
+		return "" if encounter.plug else "corridor"
+	return "desk" if _mid_episode() else ""
+
+
+## Whether the first day is holding the desk to its step right now.
 func _coach_holds() -> bool:
-	return _orientation != null and episode != null and _orientation.holds(episode)
+	return _orientation != null and episode != null and _orientation.holds(episode, _place())
 
 
-## Puts the orientation's step on the coach panel, marks what it is about
-## and holds the desk to it. With no orientation, clears all of that. The
-## desk is redrawn by whoever called.
+## Puts the first day's step on the coach panel, marks what it is about and
+## holds the desk to it. With no first day, clears all of that. The desk is
+## redrawn by whoever called.
 func _coach() -> void:
 	if coach == null:
 		return
+	var place := _place()
 	if _orientation != null and episode != null:
-		_orientation.settle(episode)
-		if _orientation.done():
-			_finish_orientation()
-	var holds := _coach_holds()
-	var showing := holds and not _busy and not encounter.visible and not overlay.visible and not network.visible
-	var wants := _orientation.wants() if holds else ""
+		_orientation.settle(episode, place)
+	var showing := _orientation != null and episode != null and _orientation.showing(episode, place)
+	var holds := showing and place == "desk"
+	var wants := _orientation.wants() if showing else ""
 	var slots: Array[int] = []
 	if holds:
 		slots = _orientation.slots(episode)
 	desk.set("coach_lock", holds)
 	desk.set("coached_card", _orientation.card() if holds else "")
 	desk.set("coach_next", holds and wants == "next")
-	var point := _orientation.point() if showing else ""
+	var point := _orientation.point() if holds else ""
 	ratings.coach(point == "ratings")
 	for slot in range(vitals.size()):
-		vitals[slot].coached = showing and (slots.has(slot) if wants == "play" else point == "vitals")
+		vitals[slot].coached = holds and (slots.has(slot) if wants == "play" else point == "vitals")
 	coach.visible = showing
 	if not showing:
 		return
 	var doing := ""
-	if wants == "play":
-		doing = "▶ PLAY %s" % str(Content.card(_orientation.card())["name"]).to_upper()
-	elif wants == "next":
-		doing = "▶ PRESS NEXT ROOM"
+	match wants:
+		"play":
+			doing = "▶ PLAY %s" % str(Content.card(_orientation.card())["name"]).to_upper()
+		"next":
+			doing = "▶ PRESS NEXT ROOM"
+		"choice":
+			doing = "▶ YOUR CALL"
 	coach.show_step(_orientation.text(episode, season.target()), "%d / %d" % [_orientation.index + 1, Tutor.STEPS.size()], _orientation.button(), doing)
 
 
@@ -962,8 +1000,8 @@ func _on_coach_ok() -> void:
 	_refresh()
 
 
-## The orientation is over, by finishing it or by skipping it: the profile
-## remembers, so it isn't offered again.
+## The first day is over, by getting through the episode or by sending Dot
+## away: the profile remembers, so she doesn't come back.
 func _finish_orientation() -> void:
 	_orientation = null
 	if not profile.seen.has(ORIENTATION_SEEN):
@@ -976,7 +1014,7 @@ func _end_orientation() -> void:
 		return
 	_finish_orientation()
 	if episode != null and _mid_episode():
-		system.say("As you like. The desk is yours. Don't get cancelled.")
+		system.say("She's gone to mind the other desks. It's just us now. Don't get cancelled.")
 		_refresh()
 	else:
 		_coach()
@@ -998,3 +1036,5 @@ func _refresh_previews() -> void:
 			panel.show_preview(episode, episode.hand[hand_index], _selected_card >= 0)
 		else:
 			panel.clear_preview()
+	# The airtime the card in hand would spend lights up.
+	desk.call("show_cost", int(episode.card(hand_index)["cost"]) if hand_index >= 0 and hand_index < episode.hand.size() else 0)

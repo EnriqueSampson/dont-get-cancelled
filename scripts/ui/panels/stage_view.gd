@@ -65,6 +65,8 @@ class Actor:
 	var spotlit := false
 	var star := false
 	var favourite := false
+	## The cameras' pick for this room.
+	var closeup := false
 	## Seconds of white flash left, how hard they're being knocked about,
 	## and seconds since they died (-1 while alive).
 	var flash := 0.0
@@ -224,6 +226,7 @@ func sync(slot: int) -> void:
 	actor.spotlit = contestant.spotlight > 1.0
 	actor.star = contestant.is_star()
 	actor.favourite = contestant == _episode.favourite
+	actor.closeup = contestant == _episode.closeup
 
 
 func sync_all() -> void:
@@ -278,6 +281,8 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
 		"status":
 			_float(slot, text, BroadcastTheme.CYAN)
+		"closeup":
+			_float(slot, "CLOSE-UP", BroadcastTheme.GOLD)
 		"death":
 			actor.knock = 1.4
 			# Somebody else saw that.
@@ -770,6 +775,17 @@ func _draw_actor(slot: int) -> void:
 			# A sponsor's board in front of them: they are on an ad break.
 			draw_rect(Rect2(at.x - 21.0 * scale_by, ground - 34.0 * scale_by, 42.0 * scale_by, 24.0 * scale_by), BroadcastTheme.GOLD)
 			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x - 21.0 * scale_by, ground - 16.0 * scale_by), "AD BREAK", HORIZONTAL_ALIGNMENT_CENTER, 42.0 * scale_by, roundi(10 * scale_by), Color("07060c"))
+		if actor.closeup:
+			# A viewfinder: the corners of a frame round them, and a light.
+			var half := 27.0 * scale_by
+			var frame := Rect2(at.x - half, top + 2.0, half * 2.0, ground - top + 2.0)
+			var arm := 9.0 * scale_by
+			var tint := Color(BroadcastTheme.GOLD, 0.9)
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+				var point := frame.position + frame.size * corner
+				draw_line(point, point + Vector2(arm if corner.x < 0.5 else -arm, 0.0), tint, 2.0)
+				draw_line(point, point + Vector2(0.0, arm if corner.y < 0.5 else -arm), tint, 2.0)
+			draw_circle(frame.position + Vector2(arm * 0.6, arm * 0.6), 2.2 * scale_by, Color(BroadcastTheme.DANGER, 0.5 + 0.5 * absf(sin(_time * 3.0))))
 		if actor.favourite:
 			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(at.x + 8.0, top - 4.0), "♥", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, BroadcastTheme.MAGENTA)
 		if actor.star:

@@ -204,6 +204,15 @@ static func _hat(out: Array[Dictionary], hat: String, colour: Color) -> void:
 		"party":
 			out.append(_piece("head", "cone", Vector3(0, 17.5, 0), Vector3(12, 15, 12), colour))
 			out.append(_piece("head", "sphere", Vector3(0, 25.5, 0), Vector3(3.6, 3.6, 3.6), BIB))
+		"headset":
+			# A producer's: a band over the top, a cup on each ear, and a
+			# microphone on a boom. Not in Wardrobe.HATS: nobody is cast in one.
+			out.append(_piece("head", "box", Vector3(0, 12.4, 0), Vector3(22, 2.2, 4), INK, {"over": true}))
+			for side: float in [-1.0, 1.0]:
+				out.append(_piece("head", "box", Vector3(side * 12.2, 7.5, 0), Vector3(2.2, 10, 4), INK, {"over": true}))
+				out.append(_piece("head", "sphere", Vector3(side * 12.8, 0.5, 0), Vector3(6.5, 10, 6.5), Color("2b2a33"), {"over": true}))
+			out.append(_piece("head", "box", Vector3(-9.5, -6.4, 9), Vector3(8, 1.3, 1.3), INK, {"over": true}))
+			out.append(_piece("head", "sphere", Vector3(-5.2, -6.6, 10), Vector3(3.4, 3.4, 3.4), Color("c4281c"), {"over": true}))
 		"fez":
 			out.append(_piece("head", "cyl", Vector3(0, 13.5, 0), Vector3(15, 9, 15), Color("b8312f")))
 			out.append(_piece("head", "box", Vector3(6.5, 14, 0), Vector3(1, 8, 1), GOLD))

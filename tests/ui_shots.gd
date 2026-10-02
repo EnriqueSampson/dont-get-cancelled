@@ -138,19 +138,46 @@ func _run() -> void:
 		# A new showrunner's corner, behind the chair: moving boxes.
 		if tag == "controlroom":
 			await _shoot_corner(screen, flow, "%s/controlroom_corner_new.png" % folder)
-		# The orientation: a new showrunner's first episode. A step to read,
-		# then a card it wants played, picked up and waiting for its target.
+		# The first day: straight to the desk with Dot. A step to read; a card
+		# she wants played, pointed at (its airtime lit); the corridor; and
+		# her notes on the ratings and the casting call.
 		ShowFlow.force_orientation = true
-		flow.network.start_season.emit("standard")
-		await process_frame
-		flow.call("_start_episode")
-		await _shoot("%s/%s_orientation.png" % [folder, tag])
+		flow.call("_begin_first_day")
+		await _shoot("%s/%s_first_day.png" % [folder, tag])
 		for read in range(3):
 			flow.coach.emit_signal("ok_pressed")
 		flow.call("_on_card_pressed", flow.episode.hand.find("blade"))
-		await _shoot("%s/%s_orientation_play.png" % [folder, tag])
-		flow.call("_on_card_pressed", flow.episode.hand.find("blade"))
-		flow.coach.emit_signal("skip_pressed")
+		flow.call("_on_contestant_picked", 0)
+		await _skip_roll(flow)
+		flow.coach.emit_signal("ok_pressed")
+		flow.call("_on_card_hovered", flow.episode.hand.find("pit"))
+		await _shoot("%s/%s_first_day_play.png" % [folder, tag])
+		flow.call("_on_card_pressed", flow.episode.hand.find("pit"))
+		flow.call("_on_contestant_picked", 1)
+		await _skip_roll(flow)
+		flow.coach.emit_signal("ok_pressed")
+		flow.call("_on_card_pressed", flow.episode.hand.find("laser"))
+		flow.call("_on_contestant_picked", 2)
+		await _skip_roll(flow)
+		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
+		await _shoot("%s/%s_first_day_room.png" % [folder, tag])
+		flow.coach.emit_signal("ok_pressed")
+		flow.coach.emit_signal("ok_pressed")
+		flow.call("_on_next_pressed")
+		await _shoot("%s/%s_first_day_corridor.png" % [folder, tag])
+		flow.call("_on_encounter_chosen", 2)
+		await _skip_roll(flow)
+		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
+		await _shoot("%s/%s_first_day_last.png" % [folder, tag])
+		flow.coach.emit_signal("ok_pressed")
+		for contestant in flow.episode.alive():
+			contestant.spectacle = 30.0
+		flow.call("_on_next_pressed")
+		await _shoot("%s/%s_first_day_ratings.png" % [folder, tag])
+		flow.overlay.call("_show_casting")
+		await _shoot("%s/%s_first_day_casting.png" % [folder, tag])
 		ShowFlow.force_orientation = false
 		for node_id: String in Network.NODES:
 			if not flow.profile.bought.has(node_id):
@@ -414,6 +441,15 @@ func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
 
 
 ## Saves what the window is showing, after giving it time to settle.
+## Skips whatever roll or walk is playing out on `flow`.
+func _skip_roll(flow: ShowFlow) -> void:
+	for frame in range(240):
+		if not flow.get("_busy"):
+			return
+		flow.set("_skip", true)
+		await process_frame
+
+
 func _shoot(path: String) -> void:
 	for frame in range(20):
 		await process_frame

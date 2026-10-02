@@ -32,6 +32,7 @@ const HEADING_HEIGHT := 54.0
 const RULE_GAP := 13.0
 
 var _airtime: Label
+var _dots: Dots
 ## What has changed this room's airtime: a stolen mic, a sponsor, an order.
 var _notes: Label
 var _hand: HBoxContainer
@@ -117,6 +118,51 @@ static func card(data: Dictionary, options := {}) -> Button:
 	dress(button, data)
 	button.add_child(_face(data, reason, usable, zoom, str(options.get("tag", ""))))
 	return button
+
+
+## Airtime as a row of dots. The ones a card would spend glow and pulse;
+## if there aren't enough for it, they all go red.
+class Dots:
+	extends Control
+
+	const RADIUS := 6.0
+	const STEP := 17.0
+
+	var count := 0:
+		set(value):
+			count = value
+			custom_minimum_size = Vector2(maxf(1, count) * STEP, RADIUS * 2.0 + 10.0)
+			queue_redraw()
+	## How many of them the card in hand would spend (0 for none).
+	var spend := 0:
+		set(value):
+			spend = value
+			set_process(spend > 0)
+			queue_redraw()
+	var _time := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+
+	func _process(delta: float) -> void:
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var short := spend > count
+		var pulse := 0.5 + 0.5 * sin(_time * 6.0)
+		for index in range(count):
+			var centre := Vector2(RADIUS + 2.0 + index * STEP, size.y * 0.5)
+			# The dots that would go are the last ones.
+			var lit := spend > 0 and (short or index >= count - spend)
+			if not lit:
+				draw_circle(centre, RADIUS, BroadcastTheme.CYAN)
+				continue
+			var glow := BroadcastTheme.DANGER if short else BroadcastTheme.GOLD
+			for ring in range(3):
+				draw_circle(centre, RADIUS + 2.0 + ring * 2.0 + pulse * 2.0, Color(glow, 0.22 - ring * 0.06))
+			draw_circle(centre, RADIUS + pulse, glow.lightened(0.25 + 0.3 * pulse))
 
 
 ## An index card's ruling: a red line under the heading and blue lines to
@@ -233,9 +279,15 @@ func _init() -> void:
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 150
 	add_child(left)
+	var meter := HBoxContainer.new()
+	meter.add_theme_constant_override("separation", 8)
+	left.add_child(meter)
 	_airtime = Label.new()
 	BroadcastTheme.headline(_airtime, 22, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
-	left.add_child(_airtime)
+	meter.add_child(_airtime)
+	_dots = Dots.new()
+	_dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	meter.add_child(_dots)
 	_notes = Label.new()
 	_notes.add_theme_font_size_override("font_size", 12)
 	_notes.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25))
@@ -259,10 +311,16 @@ func _init() -> void:
 	add_child(_next)
 
 
+## Lights the airtime a card costing `cost` would spend (0 for none).
+func show_cost(cost: int) -> void:
+	_dots.spend = cost
+
+
 ## Rebuilds the hand. `selected` is the card waiting for a target (-1 for
 ## none); `locked` disables everything while a roll plays out.
 func show_hand(episode: Episode, selected: int, locked: bool) -> void:
-	_airtime.text = "AIRTIME  " + ("●".repeat(episode.airtime) if episode.airtime > 0 else "NONE")
+	_airtime.text = "AIRTIME" if episode.airtime > 0 else "AIRTIME  NONE"
+	_dots.count = episode.airtime
 	_notes.text = "\n".join(episode.desk_notes())
 	_notes.visible = not _notes.text.is_empty()
 	_next.text = "WRAP\nEPISODE" if episode.is_last_room() else "NEXT ROOM\n▶"

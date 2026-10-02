@@ -124,9 +124,11 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "THE AUDIENCE TIRES OF ONE FACE", "lines": [
 				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
+				"The close-up.  In every room the cameras settle on one contestant, a different one each time: a frame round them on the stage, and CLOSE-UP on their monitor. Their hits count %d%% more in that room." % percent.call(Content.CLOSEUP_BONUS),
 			]},
 			{"heading": "VIEWERS ARE MONEY", "lines": [
 				"The target is what keeps the show on air. Every viewer, under it or over it, is also budget for the shop between episodes: $%s for every thousand. The ratings monitor shows what tonight pays as it goes." % VitalsPanel.number(Content.BUDGET_PER_K_VIEWERS),
+				"Beating the target by a lot has a name. %s" % "  ".join(Content.RATINGS_TIERS.map(func(tier: Dictionary) -> String: return "%s is %d%% of the target: %s." % [tier["name"], percent.call(float(tier["at"])), tier["text"]])),
 			]},
 			{"heading": "THE GASP", "lines": [
 				"A hit that could have killed and didn't is a gasp. It adds %d%% to that contestant's payout for every 1%% chance they had of dying, as long as they finish the episode alive. Hover a card to see the chance before you play it." % roundi(Content.GASP_PER_KILL_CHANCE),
@@ -145,7 +147,7 @@ static func pages() -> Array[Dictionary]:
 				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
 				"Airtime is what you spend in a room: the dots beside AIRTIME. A card costs the dots in its corner, so a room is usually three cards, or fewer dear ones. It comes back in full in the next room.",
 				"Hover a card to see what it would do to each contestant: the damage it could deal, the chance it kills them, and what it is worth in viewers.",
-				"A new showrunner's first episode is an orientation: the System names the cards to play and says why. It can be skipped, and it isn't offered again.",
+				"A new showrunner's first day goes straight to the desk: three contestants are waiting, and Dot, your producer, talks you through the episode. Once it is over (or you send her away) she doesn't come back.",
 			]},
 			{"heading": "ROOMS", "lines": [
 				"Every room has a rule, and the next room's rule is on the programme monitor before you send them in. NEXT ROOM moves the group on; airtime you haven't spent is lost.",
@@ -162,6 +164,7 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "PERKS", "lines": perks},
 			{"heading": "SURVIVORS AND STARS", "lines": [
 				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
+				"A new showrunner's group is %d contestants. The Talent Agency adds a fourth chair and a fifth, and the network raises its targets a little for each." % Content.STARTING_GROUP,
 				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed out of their defiance for $%d." % Content.BRIBE_PRICE,
 			]},
 			{"heading": "WHO TURNS UP", "lines": [

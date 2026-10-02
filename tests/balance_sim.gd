@@ -8,9 +8,10 @@ extends SceneTree
 ##   butcher   hits the weakest contestant as hard as it can.
 ## The gambler should out-earn the cautious bot, and the butcher should get
 ## cancelled. None of them heals.
-##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh]
+##   godot --headless --path . --script res://tests/balance_sim.gd -- [seasons] [fresh] [chairs4|chairs5]
 ## With "fresh", every season is a new showrunner's: only the starting pool,
-## no Network perks. Without it, everything is unlocked. With "plug", every
+## no Network perks, and a group of three ("chairs4" and "chairs5" give that
+## profile the Talent Agency's chairs). Without it, everything is unlocked. With "plug", every
 ## season has the resistance's kill switch: the cautious bot pulls the plug
 ## on every death it can, the gambler only to save someone already known,
 ## and the butcher never.
@@ -25,6 +26,8 @@ var _episodes_left := 0
 ## Whether seasons are played from a new profile, and with the kill switch.
 var _fresh := false
 var _plug := false
+## The Talent Agency's chairs the fresh profile has bought.
+var _chairs: Array[String] = []
 
 
 func _initialize() -> void:
@@ -32,6 +35,10 @@ func _initialize() -> void:
 	var seasons := int(args[0]) if not args.is_empty() else 200
 	_fresh = args.has("fresh")
 	_plug = args.has("plug")
+	if args.has("chairs4") or args.has("chairs5"):
+		_chairs.append_array(["agency", "chair4"])
+	if args.has("chairs5"):
+		_chairs.append("chair5")
 	for bot in BOTS:
 		_run(bot, seasons)
 	quit()
@@ -47,11 +54,22 @@ func _run(bot: String, seasons: int) -> void:
 		passed.append(0)
 		viewers.append([])
 	var renewed := 0
+	var hits: Array[int] = []
+	var smashes: Array[int] = []
+	var targets: Array[int] = []
+	for episode_index in range(Content.EPISODE_TARGETS.size()):
+		hits.append(0)
+		smashes.append(0)
+		targets.append(0)
 	var deaths := 0
 	var plugs := 0
 	var episodes := 0
 	for seed_value in range(1, seasons + 1):
-		var season := Season.new(seed_value, Profile.new() if _fresh else null)
+		var profile: Profile = null
+		if _fresh:
+			profile = Profile.new()
+			profile.bought.append_array(_chairs)
+		var season := Season.new(seed_value, profile)
 		season.plugs = 1 if _plug else 0
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 50:
@@ -67,6 +85,12 @@ func _run(bot: String, seasons: int) -> void:
 			viewers[index].append(int(results["total"]))
 			if int(results["total"]) >= target:
 				passed[index] += 1
+			targets[index] = target
+			match str((results["tier"] as Dictionary).get("id", "")):
+				"hit":
+					hits[index] += 1
+				"smash":
+					smashes[index] += 1
 			_shop(season)
 			_backstage(season, bot)
 		deaths += season.deaths
@@ -78,7 +102,7 @@ func _run(bot: String, seasons: int) -> void:
 		var list: Array = viewers[index]
 		list.sort()
 		var median := int(list[list.size() / 2]) if not list.is_empty() else 0
-		print("episode %d  target %6d  reached %3d  median %6d  passed %3d" % [index + 1, Content.EPISODE_TARGETS[index], reached[index], median, passed[index]])
+		print("episode %d  target %6d  reached %3d  median %6d  passed %3d  hit %3d  smash %3d" % [index + 1, targets[index], reached[index], median, passed[index], hits[index], smashes[index]])
 	print("renewed %d of %d seasons  ·  %.1f deaths per episode%s" % [renewed, seasons, deaths / float(maxi(1, episodes)), "  ·  %.2f plugs pulled per episode" % (plugs / float(maxi(1, episodes))) if _plug else ""])
 
 

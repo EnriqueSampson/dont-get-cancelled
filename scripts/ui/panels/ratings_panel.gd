@@ -18,6 +18,7 @@ var _budget: Label
 ## Budget for every thousand viewers, from the season being shown.
 var _budget_rate := 0.0
 var _padding := 10
+var _stacked := false
 var _fill := StyleBoxFlat.new()
 var _shown := 0.0
 var _goal := 1
@@ -28,6 +29,7 @@ var _tween: Tween
 ## one wide strip.
 func _init(stacked := false) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stacked = stacked
 	_padding = 6 if stacked else 10
 	add_theme_stylebox_override("panel", BroadcastTheme.panel_style(_padding))
 	var row: BoxContainer = VBoxContainer.new() if stacked else HBoxContainer.new()
@@ -75,7 +77,7 @@ func _init(stacked := false) -> void:
 	right.add_child(_bar)
 	_budget = Label.new()
 	_budget.add_theme_font_size_override("font_size", 12)
-	_budget.tooltip_text = "Every viewer is money for the shop between episodes. The target keeps you on air; everything past it buys more."
+	_budget.tooltip_text = "Every viewer is money for the shop between episodes. The target keeps you on air; everything past it buys more. Half as much again is A HIT and double is A SMASH: the shop gives something for each."
 	_budget.mouse_filter = Control.MOUSE_FILTER_STOP
 	right.add_child(_budget)
 
@@ -121,6 +123,14 @@ func _set_shown(value: float) -> void:
 	_viewers.text = "%s VIEWERS" % LiveBadge.format_count(roundi(value))
 	_viewers.add_theme_color_override("font_color", BroadcastTheme.SAFE if reached else BroadcastTheme.TEXT)
 	_bar.value = minf(value, _goal)
-	_budget.text = "PAYS $%d TO THE SHOP%s" % [roundi(value / 1000.0 * _budget_rate), "" if reached else "  ·  %s TO GO" % LiveBadge.short_count(maxi(1, roundi(_goal - value)))]
+	# Past the target there is a name to play for: a hit, then a smash.
+	var tier := Content.ratings_tier(roundi(value), _goal)
+	var next := Content.next_ratings_tier(roundi(value), _goal)
+	var chase := "%s TO GO" % LiveBadge.short_count(maxi(1, roundi(_goal - value)))
+	if reached:
+		chase = "%s AT %s" % [next["name"], LiveBadge.short_count(roundi(_goal * float(next["at"])))] if not next.is_empty() else ""
+		if not tier.is_empty():
+			chase = "%s!%s" % [tier["name"], "  %s" % chase if not chase.is_empty() else ""]
+	_budget.text = "PAYS $%d TO THE SHOP%s%s" % [roundi(value / 1000.0 * _budget_rate), "\n" if _stacked else "  ·  ", chase]
 	_budget.add_theme_color_override("font_color", BroadcastTheme.SAFE.darkened(0.1) if reached else BroadcastTheme.GOLD.darkened(0.15))
 	_fill.bg_color = BroadcastTheme.SAFE if reached else BroadcastTheme.GOLD

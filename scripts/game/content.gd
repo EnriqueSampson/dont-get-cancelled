@@ -9,7 +9,14 @@ extends RefCounted
 ## to be unlocked by a node on one of the trees (scripts/game/network.gd),
 ## by id. See available().
 
+## The biggest group a desk can run. A new showrunner has STARTING_GROUP
+## chairs, and the Talent Agency adds the rest (Season.group_size). A
+## season with no profile behind it has them all.
 const GROUP_SIZE := 5
+const STARTING_GROUP := 3
+## What the episode targets are multiplied by for a group of each size: the
+## network expects more of a fuller stage.
+const GROUP_TARGET_SCALE := {3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
 const EPISODE_TARGETS: Array[int] = [40000, 75000, 140000, 240000, 380000]
 const AIRTIME_PER_ROOM := 3
@@ -86,9 +93,30 @@ const FAME_BONUS := 0.2
 ## counts for, down to OVEREXPOSURE_FLOOR. A new room is a fresh start.
 const OVEREXPOSURE_PER_HIT := 0.25
 const OVEREXPOSURE_FLOOR := 0.4
-## The hand a new showrunner's very first room is dealt, for the System to
-## talk them through (see the orientation in ShowFlow).
+## The close-up: on the way into each room the cameras settle on one
+## contestant at random, and their hits count this much more there.
+const CLOSEUP_BONUS := 0.5
+## Beating an episode's target by a lot has a name and a reward in the shop
+## that follows: free rerolls and extra cards on offer. "at" is viewers as
+## a share of the target; the best tier reached is the one that counts.
+const RATINGS_TIERS: Array[Dictionary] = [
+	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "text": "one free reroll in the shop"},
+	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "text": "one free reroll, and one more card on offer"},
+]
+## A new showrunner's first day (Season.first_day): the hand their first
+## room is dealt, the three contestants waiting for them (one Lucky, to
+## show a dodge), the rooms, and the one corridor with something in it
+## (the room the group is leaving, and the encounter). Their producer
+## talks them through it (scripts/ui/orientation.gd).
 const ORIENTATION_HAND: Array[String] = ["blade", "laser", "pit", "bandage", "frost"]
+const FIRST_DAY_SEED := 1313
+const FIRST_DAY_CAST: Array[Dictionary] = [
+	{"name": "Barry Thistlewood", "quirk": "was told there'd be parking", "perk": "plain", "hp": 24},
+	{"name": "Gus Pennywhistle", "quirk": "came with a coupon", "perk": "lucky", "hp": 18},
+	{"name": "Priya Fenwick", "quirk": "thought this was a cooking show", "perk": "plain", "hp": 20},
+]
+const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "finale"]
+const FIRST_DAY_ENCOUNTERS := {1: "rivals"}
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
 ## Every episode the audience picks a favourite. Their hits count this much
@@ -706,6 +734,23 @@ static func draw_rooms(rng: RandomNumberGenerator, room_ids: Array[String]) -> A
 		rooms.append(middle.pop_at(rng.randi_range(0, middle.size() - 1)))
 	rooms.append(LAST_ROOM)
 	return rooms
+
+
+## The best of RATINGS_TIERS that `viewers` reach against `target`, or {}.
+static func ratings_tier(viewers: int, target: int) -> Dictionary:
+	var best := {}
+	for tier in RATINGS_TIERS:
+		if target > 0 and viewers >= roundi(target * float(tier["at"])):
+			best = tier
+	return best
+
+
+## The tier after the one `viewers` have reached, or {} at the top.
+static func next_ratings_tier(viewers: int, target: int) -> Dictionary:
+	for tier in RATINGS_TIERS:
+		if viewers < roundi(target * float(tier["at"])):
+			return tier
+	return {}
 
 
 ## Survivor payout by how close to zero they ended: the closer, the better.

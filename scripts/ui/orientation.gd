@@ -1,45 +1,74 @@
 extends RefCounted
 
-## The orientation: the System walks a new showrunner through their first
-## episode, a step at a time. It is data (STEPS) and the little it takes to
-## keep a place in it. ShowFlow runs it: it shows each step on the coach
-## panel (scripts/ui/panels/coach_overlay.gd), holds the desk to what the
-## step asks for, and tells this when that has been done.
+## The first day: Dot, the showrunner's producer, walks a new showrunner
+## through their first episode, a mechanic at a time, as the episode comes
+## to each. It is data (STEPS, NOTES) and the little it takes to keep a
+## place in it. ShowFlow runs it: it shows each step on the coach panel
+## (scripts/ui/panels/coach_overlay.gd), holds the desk to what the step
+## asks for, and tells this when that has been done. Once the episode is
+## over she has a word on the ratings page and the casting call (NOTES),
+## and then she is gone for good.
 ##
-## The episode it runs on is dealt Content.ORIENTATION_HAND, so the cards a
-## step names are in the hand.
+## The episode it runs on is Season.first_day_season()'s first: the cast,
+## the hand, the rooms and the corridor are fixed (Content.FIRST_DAY_*), so
+## the cards and the people a step names are there, and the Lucky
+## contestant's first dodge is certain.
 ##
 ## Loaded with `const Tutor := preload(...)`: it has no class_name, and
 ## `Orientation` is already one of Godot's own names.
 
+## Who is talking. The look is a contestant's look (Wardrobe), drawn by
+## WardrobeArt like anyone else's; the headset is hers alone.
+const PRODUCER := {"name": "DOT", "role": "YOUR PRODUCER", "look": {
+	"type": "anyone", "egg": "", "suit": 3, "skin": 1, "hair": 2, "cut": "bob", "beard": "", "hat": "headset", "hat_c": 0,
+	"glasses": "round", "top": "shirt", "top_c": 4, "bottom": "trousers", "bottom_c": 1, "jacket": "cardigan", "jacket_c": 6,
+	"extra": "lanyard", "extra_c": 2, "shoes": 0,
+}}
+
 ## Each step: {text, wants, ...}.
 ##   "wants": what ends the step. "ok" is the button on the panel (labelled
 ##     "button"); "play" is the card "card" played on one of "on"; "next"
-##     is the next-room button.
-##   "on" (a "play" step): "healthiest" (whoever has the most HP), "other"
-##     (anyone but the first contestant hit) or "any".
-##   "after": the step waits for this before it shows, and the desk is free
-##     meanwhile: "room" (the group has walked into the second room) or
-##     "last" (the last room).
+##     is the next-room button; "choice" is any answer in the corridor.
+##   "on" (a "play" step): "healthiest" (whoever has the most HP), "lucky"
+##     (someone Lucky), "other" (anyone but the first contestant hit) or
+##     "any".
+##   "follows": the step is about the "play" step before it, and is passed
+##     over if that one was.
+##   "where": where the step is said: at the "desk" (the default) or in
+##     the "corridor", over whatever has stopped the group there.
+##   "after" (at the desk): the step waits for this before it shows, and
+##     the desk is free meanwhile: "room" (the group has walked into the
+##     second room) or "last" (the last room).
 ##   "point": the monitor it is about, which gets a gold rim: "ratings" or
 ##     "vitals".
-## In a text, {target} is tonight's target, {rooms} how many rooms there
-## are, {first} the first contestant hit, {who} the one to hit now, {left}
-## the airtime left and {spent} the airtime a room gives.
+## In a text, {target} is tonight's target, {first} the first contestant
+## hit, {who} the one to hit now, {left} the airtime left, {spent} the
+## airtime a room gives, {closeup} who the cameras have picked and {rule}
+## the room's rule.
 const STEPS: Array[Dictionary] = [
-	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to the desk, showrunner. I'm the System. I'll walk you through your first episode, then leave you alone. Mostly.\n\nTonight the network wants {target} viewers. The count is on the RATINGS monitor. Fall short and we're cancelled."},
-	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Each of these monitors is a contestant. Hurting them is the show: every point of damage is SPECTACLE, and it stays with them.\n\nThe gold number is what that contestant brings in if we stopped right now."},
+	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "These three are yours: a monitor each. Hurting them is the show. Every point of damage is SPECTACLE, and it stays with them.\n\nThe gold number is what each one brings in if we stopped right now."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "That number is their spectacle times how close to death they are at the end. Healthy is x1. Exactly 1 HP is x10.\n\nA dead one pays once, and badly. So: hurt them a lot, kill them never."},
 	{"wants": "play", "card": "blade", "on": "healthiest", "text": "Let's make some television.\n\nClick SWINGING BLADE on your desk, then click {who}. They can take it."},
-	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Lovely. {first}'s gold number went up, and it won't come down.\n\nBut the audience tires of one face: each further hit on the same contestant in the same room counts a quarter less. So spread it around."},
-	{"wants": "play", "card": "pit", "on": "other", "text": "Play PIT OF MILD REGRET on someone who isn't {first}."},
-	{"wants": "ok", "button": "GO ON", "text": "The dots beside AIRTIME are what you can spend in this room: {spent}. A card costs the dots in its corner. You have {left} left.\n\nAirtime refills in every room, and you draw new cards. {rooms} rooms tonight."},
-	{"wants": "play", "card": "laser", "on": "any", "point": "vitals", "text": "Before you play a card, point at it and read the monitors: each says what the hit would do, and what it's WORTH in viewers.\n\nPoint at PRECISION LASER, find who it's worth most on, and play it."},
-	{"wants": "next", "text": "That will do for one room. Press NEXT ROOM."},
-	{"wants": "ok", "button": "GO ON", "after": "room", "text": "New room: full airtime, new cards. Every room has its own rule, on the PROGRAMME monitor under its name.\n\nA good episode: hurt everyone early, while it's safe. In the last room, bring them as low as you dare. BANDAGE DRONE buys a little back."},
-	{"wants": "ok", "button": "TAKE THE DESK", "point": "ratings", "text": "One more thing. Every viewer is also money: the RATINGS monitor says what tonight pays into the shop. The target keeps us on air. Clearing it by a mile buys better cards.\n\nThe desk is yours. H opens the handbook."},
-	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "text": "The last room. Whatever they're at when you press WRAP EPISODE is what counts, so take your time and read the monitors.\n\nI'll be watching the numbers. I always am."},
+	{"wants": "ok", "button": "GO ON", "text": "Lovely! {first}'s gold number went up, and it won't come down.\n\nThe dots by AIRTIME are what you can spend in a room: {spent}. A card costs the dots in its corner, and they light up when you point at it. You've {left} left. They refill in every room."},
+	{"wants": "play", "card": "pit", "on": "lucky", "text": "Now {who}. See LUCKY under the name? That's a perk. Most contestants have one, and pointing at a monitor explains it.\n\nPlay PIT OF MILD REGRET on {who} and watch."},
+	{"wants": "ok", "button": "GO ON", "follows": true, "text": "A miss! Lucky contestants dodge one hit in four, and the airtime is spent all the same. (I had props loosen that one, so you'd see it.)\n\nPerks change who you want to hit, and with what."},
+	{"wants": "play", "card": "laser", "on": "any", "point": "vitals", "text": "Before you play a card, point at it and read the monitors: each says what the hit would do and what it's WORTH in viewers.\n\nIt's worth less on {first}: the audience tires of one face, so a second hit in the same room counts a quarter less. Play PRECISION LASER where it's worth most."},
+	{"wants": "next", "text": "That's this room spent. Press NEXT ROOM."},
+	{"wants": "ok", "button": "GO ON", "after": "room", "text": "New room: full airtime, new cards. Every room has a rule, on the PROGRAMME monitor under its name. This one: {rule}\n\nAnd the cameras have picked {closeup} for a CLOSE-UP: hits on them count half again in here. It's someone else every room."},
+	{"wants": "ok", "button": "TAKE THE DESK", "text": "From here it's your show. One tip: hurt everyone early, while they're healthy and it's safe. Save the careful work for the last room.\n\nI'll be right here. Pretend I'm not."},
+	{"wants": "choice", "where": "corridor", "text": "The corridor. Now and then something is waiting between rooms, and you decide what the show does about it.\n\nNo wrong answers. Well. Some. Read what each one costs."},
+	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever they're at when you press WRAP EPISODE is what counts, so bring them as low as you dare. A card that MIGHT kill pays a GASP if they live.\n\nGone too far? BANDAGE DRONE buys a little back."},
 ]
+
+## What Dot says on the pages after the episode, by page: the ratings (with
+## the shop under them), the ratings of a show that was cancelled, and the
+## casting call. ResultsOverlay shows them.
+const NOTES := {
+	"results": "And we're clear! Every viewer is money, and this is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
+	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
+	"casting": "Last thing, and then I'm off. Survivors come back next week: better known, so their hits count for more, but not fully healed. Empty chairs are filled from the casting call. Pick who you like the look of. You don't need me any more.",
+}
 
 var index := 0
 ## The contestant the first card was played on (a slot), or -1.
@@ -54,7 +83,8 @@ func step() -> Dictionary:
 	return STEPS[index] if not done() else {}
 
 
-## What ends the step on show: "ok", "play", "next", or "" when there is none.
+## What ends the step on show: "ok", "play", "next", "choice", or "" when
+## there is none.
 func wants() -> String:
 	return str(step().get("wants", ""))
 
@@ -72,9 +102,17 @@ func button() -> String:
 	return str(step().get("button", ""))
 
 
-## Whether the step is still waiting for its moment: nothing is on show
-## and the desk is free.
-func waiting(episode: Episode) -> bool:
+## Where the step is said: "desk" or "corridor".
+func where() -> String:
+	return str(step().get("where", "desk"))
+
+
+## Whether the step is still waiting for its moment. `place` is where the
+## show is: "desk", "corridor", or anything else while neither is in
+## front of the player.
+func waiting(episode: Episode, place: String) -> bool:
+	if where() != place:
+		return true
 	match str(step().get("after", "")):
 		"room":
 			return episode.room < 1
@@ -83,9 +121,14 @@ func waiting(episode: Episode) -> bool:
 	return false
 
 
+## Whether there is a step to show.
+func showing(episode: Episode, place: String) -> bool:
+	return not done() and not waiting(episode, place)
+
+
 ## Whether the desk is held to what the step asks for.
-func holds(episode: Episode) -> bool:
-	return not done() and not waiting(episode)
+func holds(episode: Episode, place: String) -> bool:
+	return place == "desk" and showing(episode, place)
 
 
 ## The contestants (slots) a "play" step lets its card be played on.
@@ -106,6 +149,10 @@ func slots(episode: Episode) -> Array[int]:
 					best = slot
 			if best >= 0:
 				out.append(best)
+		"lucky":
+			for slot in open:
+				if episode.contestants[slot].has_trait("lucky"):
+					out.append(slot)
 		"other":
 			for slot in open:
 				if slot != first_slot:
@@ -117,11 +164,20 @@ func slots(episode: Episode) -> Array[int]:
 	return out
 
 
-## Moves past any step that can't be done as things stand: its card isn't in
-## the hand, can't be afforded, or has nobody to be played on.
-func settle(episode: Episode) -> void:
-	while not done() and not waiting(episode) and wants() == "play" and slots(episode).is_empty():
-		index += 1
+## Moves past any step that can't be done as things stand: a card that
+## isn't in the hand, can't be afforded or has nobody to be played on (and
+## what follows from it), and a word about a corridor once there are no
+## corridors left.
+func settle(episode: Episode, place: String) -> void:
+	while not done():
+		if where() == "corridor" and place == "desk" and episode.is_last_room():
+			index += 1
+		elif place == "desk" and not waiting(episode, place) and wants() == "play" and slots(episode).is_empty():
+			index += 1
+			while not done() and step().get("follows", false):
+				index += 1
+		else:
+			return
 
 
 ## The step on show has been done. `slot` is who a card was played on.
@@ -137,9 +193,10 @@ func text(episode: Episode, target: int) -> String:
 	var first := episode.contestants[first_slot].display_name.to_upper() if first_slot >= 0 and first_slot < episode.contestants.size() else "THE FIRST ONE"
 	return str(step().get("text", "")).format({
 		"target": LiveBadge.format_count(target),
-		"rooms": episode.rooms.size(),
 		"first": first,
 		"who": episode.contestants[open[0]].display_name.to_upper() if not open.is_empty() else "someone",
 		"left": episode.airtime,
 		"spent": Content.AIRTIME_PER_ROOM,
+		"closeup": episode.closeup.display_name.to_upper() if episode.closeup != null else "someone",
+		"rule": str(episode.room_data()["text"]),
 	})

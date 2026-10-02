@@ -11,6 +11,11 @@ signal next_episode(picks: Array[Contestant])
 ## The season is over and the player is ready to go back to the Network.
 signal season_over
 
+## What the producer has to say on these pages after a new showrunner's
+## first episode, by page ("results", "cancelled", "casting"). ShowFlow
+## sets it and clears it; {} for anyone else.
+var producer_notes := {}
+
 ## How wide the page is, and a candidate's tile on the casting call: five
 ## to a row, so the biggest call (nine) is two rows.
 const PAGE_WIDTH := 1080
@@ -105,6 +110,9 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 			_heading("RENEWED FOR SEASON 2!", 48, BroadcastTheme.GOLD)
 		_:
 			_heading("THE RATINGS ARE IN", 40, BroadcastTheme.CYAN)
+	var word := "cancelled" if season.state == Season.State.CANCELLED else "results"
+	if producer_notes.has(word):
+		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes[word])))
 	_ledger = GridContainer.new()
 	_ledger.columns = 3
 	_ledger.add_theme_constant_override("h_separation", 24)
@@ -141,7 +149,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		var met: bool = results.get("demand_met", false)
 		_row("%s wanted" % season.episode.demand_sponsor, str(Content.DEMANDS[season.episode.demand]["text"]), "+$%d" % season.episode.demand_pays() if met else "not this time", BroadcastTheme.SAFE if met else BroadcastTheme.MUTED)
 	var target := int(results["target"])
-	_heading("%s VIEWERS  ·  TARGET %s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target)], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
+	var tier: Dictionary = results.get("tier", {})
+	_heading("%s VIEWERS  ·  TARGET %s%s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target), "  ·  %s!" % tier["name"] if not tier.is_empty() else ""], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
+	if not tier.is_empty() and season.state == Season.State.PLAYING:
+		_note("%s: %s the target. The network sends its thanks: %s." % [tier["name"], "double" if float(tier["at"]) >= 2.0 else "half as much again as", tier["text"]], BroadcastTheme.GOLD)
 	if results.get("stay", false):
 		_note("Short of the target, and still on air: the network has granted a stay of execution. %s." % ("That was the last one this season" if season.stays_left == 0 else "%d left this season" % season.stays_left), BroadcastTheme.GOLD)
 	if results.get("broken", false):
@@ -647,6 +658,8 @@ func _show_casting() -> void:
 	SoundBoard.hush_music(true)
 	_clear()
 	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.CYAN)
+	if producer_notes.has("casting"):
+		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["casting"])))
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())
 	if not returning.is_empty():
 		_note("RETURNING. They have less health than a newcomer, but every episode survived makes their hits count %d%% more." % roundi(Content.FAME_BONUS * 100.0), BroadcastTheme.MUTED)

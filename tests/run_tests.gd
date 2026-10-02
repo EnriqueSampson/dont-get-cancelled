@@ -576,7 +576,7 @@ func _test_profile_seasons() -> void:
 		veteran.buy(node_id)
 	var season := Season.new(42, veteran)
 	_check(season.budget == 50 and season.sponsor_slots == Content.MAX_SPONSOR_SLOTS and season.can_cut and not season.can_stitch and season.pool_ids(Content.CARDS).has("tack") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
-	_check(season.casting_call().size() == Content.GROUP_SIZE + Content.CASTING_EXTRA + 1, "and its casting calls")
+	_check(season.casting_call().size() == season.group_size + Content.CASTING_EXTRA + 1, "and its casting calls")
 	season.begin_episode()
 	_check(season.episode.hand.size() == Content.OPENING_HAND + 1, "and its opening hand")
 	var celebrity := Season.new(43, null, "celebrity")
@@ -745,7 +745,7 @@ func _test_season_save() -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
 	var resumed := Season.from_dict(saved, profile)
 	var same := resumed.episode_index == 1 and resumed.budget == season.budget and resumed.total_viewers == season.total_viewers and resumed.deck == season.deck and resumed.trust == season.trust
-	same = same and resumed.cast.size() == season.cast.size() and resumed.candidates.size() == season.candidates.size() and resumed.group.size() == Content.GROUP_SIZE
+	same = same and resumed.cast.size() == season.cast.size() and resumed.candidates.size() == season.candidates.size() and resumed.group.size() == season.group_size
 	same = same and resumed.group[0].display_name == season.group[0].display_name and resumed.group[0].hp == season.group[0].hp and resumed.group[0].fame == 1
 	same = same and resumed.desks_running() == season.desks_running() and resumed.my_rank() == season.my_rank() and resumed.pool_ids(Content.CARDS).has("tack")
 	_check(same, "a season saved between episodes comes back as it was")
@@ -1467,7 +1467,7 @@ func _test_trees() -> void:
 	var plain_season := Season.new(71, Profile.new())
 	_check(season.cast[0].max_hp == plain_season.cast[0].max_hp + 4 and season.cast[0].hp == season.cast[0].max_hp and season.budget == 20, "the Talent Agency sends healthier contestants and a signing bonus")
 	var call := season.casting_call()
-	_check(call.size() == Content.GROUP_SIZE + Content.CASTING_EXTRA + 1 and call[0].fame >= 1 and call[1].fame == (1 if call[1].perk == "veteran" else 0), "a wider net, and the first candidate already known")
+	_check(call.size() == season.group_size + Content.CASTING_EXTRA + 1 and call[0].fame >= 1 and call[1].fame == (1 if call[1].perk == "veteran" else 0), "a wider net, and the first candidate already known")
 	var first_names := call.map(func(contestant: Contestant) -> String: return contestant.display_name)
 	_check(season.recast_available() and season.recast() and not season.recast_available() and not season.recast() and season.candidates.size() == first_names.size() and not first_names.has(season.candidates[1].display_name), "a casting call can be sent back once")
 	season.begin_episode()
@@ -1572,7 +1572,7 @@ func _test_ranks_and_desk() -> void:
 	_check(desk.starting_deck().count("pit") == 2 and desk.starting_deck().count("mimic") == 1 and desk.starting_deck().count("laser") == 3 and not desk.starting_deck().has("papercuts") and desk.starting_deck().size() == Content.STARTING_DECK.size(), "deck nodes change the deck every season starts with")
 	var season := Season.new(77, desk)
 	_check(season.deck == desk.starting_deck() and season.sponsors.size() == 1 and season.pool_ids(Content.SPONSORS).has(season.sponsors[0]), "a season starts with that deck and, with a standing deal, a sponsor")
-	_check(season.target() == roundi(Content.EPISODE_TARGETS[0] * 0.8), "a soft launch lowers the first target")
+	_check(season.target() == roundi(Content.EPISODE_TARGETS[0] * float(Content.GROUP_TARGET_SCALE[Content.STARTING_GROUP]) * 0.8), "a soft launch lowers the first target")
 	_check(season.card_price("blade") == 18 and season.sponsor_price("splat") == 36 and season.cut_price() == 10 and season.stitch_price() == 20, "a trade discount and in-house tailors lower the shop's prices")
 	season.budget = 100
 	_check(season.reroll_price() == 0 and season.reroll() and season.budget == 100 and season.reroll_price() == Content.REROLL_PRICE, "the first new offers of a visit are free with a second look")
@@ -1598,6 +1598,8 @@ func _test_ranks_and_desk() -> void:
 	_check(episode.payout(brink) == roundi(Content.payout(1, brink.max_hp, 10.0, 0.0, episode.sponsors) * 1.2) and episode.payout(bruised) == Content.payout(bruised.hp, bruised.max_hp, 10.0, 0.0, episode.sponsors) and is_equal_approx(float(episode.results()["rows"][0]["brink"]), 1.2), "two ranks of the money shot make exactly 1 HP pay 20% more, and nothing else")
 	# A stay of execution: a near miss is forgiven, once.
 	var near := Season.new(78, desk)
+	# The other desks have a bad night, so only the target is in question.
+	near.rival_drag = 1.0
 	near.begin_episode()
 	var short := roundi(near.target() * 0.95)
 	near.episode.head_start = short
@@ -1846,7 +1848,7 @@ func _test_coming_back() -> void:
 	var reunion := Season.new(7, profile)
 	var call := reunion.casting_call()
 	var back := call.filter(func(candidate: Contestant) -> bool: return candidate.seasons > 0)
-	_check(back.size() == 1 and back[0].display_name == leaver.display_name and back[0].fame == 1 and back[0].hp == back[0].max_hp and call.size() == Content.GROUP_SIZE + reunion.casting_extra, "with Where Are They Now, one of them answers the first casting call, rested and already known")
+	_check(back.size() == 1 and back[0].display_name == leaver.display_name and back[0].fame == 1 and back[0].hp == back[0].max_hp and call.size() == reunion.group_size + reunion.casting_extra, "with Where Are They Now, one of them answers the first casting call, rested and already known")
 	_check(str(back[0].look["hat"]) == str(leaver.look["hat"]), "looking as they did")
 	reunion.begin_episode(back)
 	back[0].hp = 0
@@ -2008,6 +2010,53 @@ func _test_overexposure_and_worth() -> void:
 	_check(holds and dealt.hand.size() == Content.OPENING_HAND and dealt.hand.size() + dealt.draw_pile.size() == Content.STARTING_DECK.size(), "an episode can be dealt a hand named in advance")
 	var season := Season.new(3)
 	_check(season.budget_from(40000) == roundi(40.0 * Content.BUDGET_PER_K_VIEWERS), "every thousand viewers is budget for the shop")
+	# The close-up: the cameras pick someone each room.
+	var trio: Array = [_contestant("", 20), _contestant("", 20), _contestant("", 20)]
+	var filmed := _episode(trio, ["laser", "laser"], [], [], 9, {"closeup": true})
+	var star: Contestant = filmed.closeup
+	_check(star != null and is_equal_approx(filmed.spectacle_weight(star), 1.0 + Content.CLOSEUP_BONUS) and trio.filter(func(other: Contestant) -> bool: return is_equal_approx(filmed.spectacle_weight(other), 1.0)).size() == 2, "the cameras pick one contestant a room for a close-up, and their hits count for more")
+	var moved := true
+	for step in range(Content.ROOMS_PER_EPISODE - 1):
+		var before_room: Contestant = filmed.closeup
+		var entered := filmed.next_room()
+		moved = moved and filmed.closeup != null and filmed.closeup != before_room and entered.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "closeup" and event["who"] == filmed.closeup)
+	_check(moved, "and it is someone else in every room")
+	_check(_episode([_contestant("", 20)], [], [], []).closeup == null and _episode(trio, [], [], [], 9, {"closeup": true, "closeup_from": 1}).closeup == null, "an episode can do without, or start them late")
+	# A dodge that can be counted on.
+	var lucky := _contestant("lucky", 20)
+	var rigged := _episode([lucky], ["laser", "laser"], [], [], 9, {"rigged_dodge": true})
+	var missed := rigged.play(0, 0)
+	_check(str(missed[0]["kind"]) == "dodge" and lucky.hp == 20, "a rigged dodge makes the first hit on a Lucky contestant miss")
+	# A group of three, and chairs.
+	var newcomer := Profile.new()
+	var small := Season.new(5, newcomer)
+	_check(small.group_size == Content.STARTING_GROUP and small.open_slots() == 3 and small.target() == roundi(Content.EPISODE_TARGETS[0] * float(Content.GROUP_TARGET_SCALE[3])) and small.begin_episode().contestants.size() == 3, "a new showrunner runs a group of three, against a smaller target")
+	newcomer.bought.append_array(["agency", "chair4", "chair5"])
+	var full := Season.new(5, newcomer)
+	_check(full.group_size == Content.GROUP_SIZE and full.target() == Content.EPISODE_TARGETS[0] and Season.new(5).group_size == Content.GROUP_SIZE, "the Talent Agency's chairs make it five, as does a season with no profile")
+	# A hit and a smash.
+	_check(Content.ratings_tier(59999, 40000).is_empty() and str(Content.ratings_tier(60000, 40000)["id"]) == "hit" and str(Content.ratings_tier(80000, 40000)["id"]) == "smash" and str(Content.next_ratings_tier(60000, 40000)["id"]) == "smash" and Content.next_ratings_tier(80000, 40000).is_empty(), "beating the target by half is a hit, and doubling it a smash")
+	var smash := Season.new(6, Profile.new())
+	smash.rival_drag = 1.0
+	smash.begin_episode()
+	smash.episode.head_start = smash.target() * 2
+	var night := smash.end_episode()
+	_check(str(night["tier"]["id"]) == "smash" and smash.tier == "smash" and smash.reroll_price() == 0 and (smash.shop_offers()["cards"] as Array).size() == smash.shop_cards + 1, "a smash is a free reroll and one more card in the shop")
+	smash.reroll()
+	_check(smash.reroll_price() == Content.REROLL_PRICE and Season.from_dict(JSON.parse_string(JSON.stringify(smash.to_dict())), Profile.new()).tier == "smash", "the reroll after it is paid for, and the tier is saved with the season")
+	smash.begin_episode()
+	_check(smash.tier.is_empty() and smash.tier_data().is_empty(), "and it lasts for one shop")
+	# The first day.
+	var day := Season.first_day_season(Profile.new())
+	var waiting := day.candidates.duplicate()
+	var first := day.begin_episode(waiting)
+	var hand_ok := true
+	for card_id in Content.ORIENTATION_HAND:
+		hand_ok = hand_ok and first.hand.has(card_id)
+	_check(day.first_day and first.contestants.size() == 3 and first.contestants[1].display_name == "Gus Pennywhistle" and first.contestants[1].perk == "lucky" and not first.contestants[0].look.is_empty() and hand_ok, "a first day has its three contestants waiting, one of them Lucky, and its hand")
+	_check(first.rooms == Content.FIRST_DAY_ROOMS and first.order.is_empty() and first.encounters == Content.FIRST_DAY_ENCOUNTERS and first.cut_in.is_empty() and first.favourite == null and first.closeup == null, "its first episode is laid out in advance, with nothing to distract")
+	first.play(first.hand.find("pit"), 1)
+	_check(first.contestants[1].hp == first.contestants[1].max_hp and first.next_room().size() > 0 and first.closeup != null, "the Lucky one dodges on cue, and the close-ups start in the second room")
 	_finished = true
 
 

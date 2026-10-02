@@ -201,6 +201,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
 	if contestant.protected:
 		status.append("MUST SURVIVE")
+	if contestant == episode.closeup:
+		status.append("◉ CLOSE-UP")
 	if contestant == episode.favourite:
 		status.append("♥ AUDIENCE FAVOURITE")
 	if contestant.is_star():
@@ -244,6 +246,8 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 		return "\n".join(lines)
 	if contestant.fame > 0:
 		lines.append("%s.  Survived %d episode%s, so their hits count %d%% more." % ["STAR" if contestant.is_star() else "KNOWN TO THE AUDIENCE", contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)])
+	if contestant == episode.closeup:
+		lines.append("CLOSE-UP.  The cameras have picked them for this room: their hits count %d%% more here. It is someone else in the next." % roundi(Content.CLOSEUP_BONUS * 100.0))
 	if contestant == episode.favourite:
 		lines.append("AUDIENCE FAVOURITE.  Their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)])
 	if contestant.defiance > 0:

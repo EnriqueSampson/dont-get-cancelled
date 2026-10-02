@@ -46,6 +46,15 @@ var opening_hand := Content.OPENING_HAND
 var shop_cards := 3
 var heal_bonus := 0.0
 var target_scale := 1.0
+## How many contestants the desk runs at once: Content.STARTING_GROUP for a
+## new showrunner, more with the Talent Agency's chairs.
+var group_size := Content.GROUP_SIZE
+## A new showrunner's first day: three contestants are waiting, and the
+## first episode is laid out for their producer to talk them through.
+var first_day := false
+## The tier the last episode's ratings reached (an id in
+## Content.RATINGS_TIERS, or ""): what the shop after it gives for free.
+var tier := ""
 ## What the contestants make of you this season: mercy in the corridors, a
 ## runner let go, an episode nobody died in, someone sent home alive. It
 ## goes to Profile.trust when the season ends.
@@ -140,6 +149,7 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 	if profile != null:
 		everything = false
 		unlocks = profile.unlocks()
+		group_size = clampi(Content.STARTING_GROUP + int(profile.perk("chairs")), 1, Content.GROUP_SIZE)
 		budget = int(profile.perk("budget"))
 		sponsor_slots = mini(Content.MAX_SPONSOR_SLOTS, Content.SPONSOR_SLOTS + int(profile.perk("sponsor_slots")))
 		can_cut = profile.perk("shop_cut") > 0.0
@@ -201,6 +211,27 @@ static func daily_season(date: String) -> Season:
 	return season
 
 
+## A new showrunner's first season: Content.FIRST_DAY_CAST is waiting at the
+## casting call, and the first episode is the one their producer walks them
+## through (see begin_episode). It is the same every time.
+static func first_day_season(profile: Profile) -> Season:
+	var season := Season.new(Content.FIRST_DAY_SEED, profile)
+	season.first_day = true
+	var anyone: Array[String] = ["anyone"]
+	for data in Content.FIRST_DAY_CAST:
+		var contestant := Contestant.new()
+		contestant.display_name = str(data["name"])
+		contestant.quirk = str(data["quirk"])
+		contestant.perk = str(data["perk"])
+		contestant.max_hp = int(data["hp"])
+		contestant.hp = contestant.max_hp
+		contestant.look = CastGenerator.Wardrobe.roll(contestant.display_name, anyone, Content.FIRST_DAY_SEED)
+		season.candidates.append(contestant)
+		# They are three of the hundred, not three more.
+		season.cast.pop_front()
+	return season
+
+
 ## The season between episodes, for the save file: everything that isn't
 ## worked out again from the profile. Take it between end_episode() and
 ## begin_episode(): in the shop, backstage or at the casting call.
@@ -210,7 +241,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus,
+		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -252,6 +283,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.stays_left = int(data.get("stays_left", season.stays_left))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
+	season.tier = str(data.get("tier", ""))
 	Content.restore_stitched(data.get("stitched", {}))
 	season.deck.assign(data["deck"])
 	season.sponsors = data["sponsors"]
@@ -272,7 +304,7 @@ func episode_count() -> int:
 
 func target() -> int:
 	var relief := soft_launch if episode_index == 0 else 0.0
-	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * (1.0 + target_bonus + order_target - relief))
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)) * (1.0 + target_bonus + order_target - relief))
 
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
@@ -303,7 +335,7 @@ func heal_between_episodes() -> float:
 
 ## Places in the next episode's group that survivors don't fill.
 func open_slots() -> int:
-	var open := Content.GROUP_SIZE
+	var open := group_size
 	for contestant in group:
 		if contestant.is_alive():
 			open -= 1
@@ -428,12 +460,20 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var demands: Array = Content.DEMANDS.keys()
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
-	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate()}
+	var setup := {"order": _roll_order(), "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
 	first_hand.clear()
+	var rooms := Content.draw_rooms(rng, pool_ids(Content.ROOMS))
+	# The first day is laid out in advance: plain rooms, one corridor with
+	# something in it, nothing to distract, and a dodge the producer can
+	# count on.
+	if first_day and episode_index == 0:
+		rooms = Content.FIRST_DAY_ROOMS.duplicate()
+		setup.merge({"order": "", "encounters": Content.FIRST_DAY_ENCOUNTERS.duplicate(), "cut_in": {}, "favourite": false, "showdown": false, "first_hand": Content.ORIENTATION_HAND.duplicate(), "closeup_from": 1, "rigged_dodge": true}, true)
 	_recast_used = false
 	shop_pending = false
 	head_start = 0
-	episode = Episode.new(group, deck, sponsors, rng, Content.draw_rooms(rng, pool_ids(Content.ROOMS)), setup)
+	tier = ""
+	episode = Episode.new(group, deck, sponsors, rng, rooms, setup)
 	order_target = float(episode.order_data().get("target", 0.0))
 	return episode
 
@@ -488,6 +528,10 @@ func end_episode() -> Dictionary:
 		earned += 15 * dead
 		budget += 15 * dead
 	results["budget_earned"] = earned
+	# Beating the target by a lot is A HIT or A SMASH, and the shop says thanks.
+	var reached := Content.ratings_tier(viewers, target()) if results["passed"] and not results["stay"] else {}
+	tier = str(reached.get("id", ""))
+	results["tier"] = reached
 	cast.append_array(episode.spares)
 	episode.spares.clear()
 	results["outranked"] = false
@@ -707,13 +751,22 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 func shop_offers() -> Dictionary:
 	var card_ids := pool_ids(Content.CARDS)
 	var cards: Array[String] = []
-	for index in range(shop_cards):
+	for index in range(shop_cards + int(tier_data().get("cards", 0))):
 		cards.append(card_ids[rng.randi_range(0, card_ids.size() - 1)])
 	var open_sponsors: Array = pool_ids(Content.SPONSORS).filter(func(sponsor_id: String) -> bool: return not sponsors.has(sponsor_id))
 	var sponsor := str(open_sponsors[rng.randi_range(0, open_sponsors.size() - 1)]) if not open_sponsors.is_empty() else ""
 	var gear_ids := pool_ids(Content.GEAR)
 	var gear := gear_ids[rng.randi_range(0, gear_ids.size() - 1)] if not gear_ids.is_empty() else ""
 	return {"cards": cards, "sponsor": sponsor, "gear": gear}
+
+
+## The ratings tier the last episode reached, from Content.RATINGS_TIERS,
+## or {}.
+func tier_data() -> Dictionary:
+	for data in Content.RATINGS_TIERS:
+		if str(data["id"]) == tier:
+			return data
+	return {}
 
 
 ## What the shop charges for a card or a sponsor: the listed price, less
@@ -786,7 +839,7 @@ func buy_sponsor(sponsor_id: String) -> bool:
 ## What the next reroll costs: more each time in one visit to the shop,
 ## after any free ones.
 func reroll_price() -> int:
-	return Content.REROLL_PRICE * maxi(0, _rerolls - free_rerolls + 1)
+	return Content.REROLL_PRICE * maxi(0, _rerolls - free_rerolls - int(tier_data().get("rerolls", 0)) + 1)
 
 
 ## Pays for a fresh set of offers. Call shop_offers() again after it.

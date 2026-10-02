@@ -673,10 +673,11 @@ func _build_hud() -> void:
 	_bubble.add_child(_hint)
 	# An ending fades out under whatever page comes up next.
 	root.add_child(_ending.fade)
-	flow.coach = ShowFlow.CoachOverlay.new()
-	root.add_child(flow.coach)
 	flow.encounter = EncounterOverlay.new()
 	root.add_child(flow.encounter)
+	# Over the corridor's question, under every page.
+	flow.coach = ShowFlow.CoachOverlay.new()
+	root.add_child(flow.coach)
 	flow.overlay = ResultsOverlay.new()
 	root.add_child(flow.overlay)
 	flow.network = NetworkOverlay.new()

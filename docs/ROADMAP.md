@@ -81,7 +81,7 @@ Asked for by the developer and not built yet, in no fixed order:
 
 - **Card rarity.** Cards have no rarity today: every card the season can use is as likely as any other to turn up in the shop, and price is the only measure of strength. A first shape for it:
   - Three tiers (say common, uncommon, rare) as a field on each card in `content.gd`, set from what the card does, not from its price alone.
-  - The shop draws by tier (most offers common, a rare now and then), and tier feeds the price. Network nodes can shift the odds or guarantee a rare.
+  - The shop draws by tier (most offers common, a rare now and then), and tier feeds the price. Network nodes can shift the odds or guarantee a rare. A SMASH (double the target) guarantees one too: today it only adds a card to the shop.
   - On the index card the stock colour stays the kind of card. Rarity is a second mark: a foil corner, a star count beside the cost, or a coloured edge.
   - It needs a sim run: rarity changes what a deck looks like by episode 5.
 - **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
@@ -110,19 +110,43 @@ Most of it is one problem: **the game never said what a hit is worth**. Damage i
 - **The audience tires of one face** (the developer's idea, and the answer to 1 and 3). Each hit on a contestant after their first in a room counts 25% less than the one before, down to 40%. Their monitor says OVEREXPOSED and the WORTH line shows it at once: the second blade on the same person is visibly worth less than the first on someone else. A new room is a fresh start. Numbers are `OVEREXPOSURE_PER_HIT` and `OVEREXPOSURE_FLOOR`.
 - **Airtime says what it is.** The desk's small print now reads "A card costs the ● in its corner. Airtime refills in every room." In the control room, "refills every room" sits under the dots.
 - **Viewers are money, and the screen says so.** The ratings monitor has a line under the bar: `PAYS $43 TO THE SHOP`, and until the target is met, how far there is to go. Budget was always $1 per thousand viewers with no cap, so beating the target by a lot already bought more. Nobody could see it.
-- **The orientation.** A new showrunner's first episode is guided by the System: twelve short notes in the corner over the sponsors' monitor (a new showrunner has no sponsors). Three to read (the target; spectacle; the multiplier), then she names a card and a contestant, and the desk will play nothing else: the card has a PLAY ME sticker and the contestant's monitor a gold rim. Then overexposure, a second card on someone else, airtime, a third card chosen by reading WORTH, NEXT ROOM, the shape of an episode, the shop money, and a last word in the final room. Between the second room and the last the desk is the player's. It can be skipped, it runs once per save, and quitting halfway starts it again with the episode. The first hand is dealt for it (`Content.ORIENTATION_HAND`). The steps are data in `scripts/ui/orientation.gd`.
+- **A guided first episode.** First built as an orientation run by the System; rebuilt the same day as the first day, with a producer (below).
 - **The handbook** no longer says to work on one or two. It has sections for overexposure and for viewers as money, and says what airtime is.
 
 **Sim, 200 seasons** with overexposure in: everything unlocked, cautious renewed in 94 and gambler in 78 (96 and 74 before); a new profile, 46 and 52 (51 and 61). So it costs a new showrunner a little and nobody much, but the bots already spread their hits more than a person does. The real test is whether a person stops tunnelling on one contestant.
 
-**Open, for the developer to choose.** Each is a real change to the game's shape, so none is built. My recommendation is first in each.
+**Decided by the developer the same day, and built:**
 
-- **How many contestants (the developer: start at 1 or 2, unlock up to 4 or 5).** Recommended: start at **3**, with the fourth and fifth chair as Talent Agency nodes. Not 1 or 2: with one contestant there is no choice of target at all, which is the tester's first complaint made worse, and hit-everyone cards mean nothing. Three keeps the choice and makes the wall much easier to read on day one. It needs the episode targets retuned for each size and a sim run; the screens already hide empty monitors.
-- **Team scoring (the tester).** Recommended: wait one playtest to see what overexposure does, then if the group still doesn't matter add an **ensemble bonus**: the episode pays +10% for every living contestant who finished badly hurt or worse (x3 and up). Five people at x3 would then beat one at x10 and four untouched. The alternative, paying by the least-hurt contestant, punishes too hard when someone dies.
-- **More randomness in who to hit (the tester).** Recommended: **the camera's pick**. On entering each room the cameras settle on one contestant at random, and their hits count +50% there. It is one field and one line on the stage, and it moves the best target every room. The audience favourite does this once an episode already; this is the per-room version.
-- **Beating the target (the developer).** Recommended: **named tiers on the ratings page**. 150% of the target is A HIT (a free reroll in the shop), 200% is A SMASH (the shop holds a rare card, once card rarity exists). A threshold gives the last room something to push for, which is the game's hook, where the linear $1 per thousand does not.
-- **Points on the card (the tester).** The WORTH line is the answer for now. If testers still ask, print the average roll on the card ("≈5").
-- **The casting call isn't coached.** The orientation starts when the episode does, so a new player still picks five strangers with no help. It may want one note of its own.
+- **A group of three, and chairs to unlock.** A new showrunner runs three contestants, not five. The Talent Agency has a new column, THE STAGE: A Fourth Chair (40 royalties) and A Fifth Chair (80). That makes 108 nodes. The network expects more of a fuller stage, so the targets are 80% of the old ones for three, 90% for four and unchanged for five (`Content.GROUP_TARGET_SCALE`). A season with no profile behind it (today's broadcast, the tests) has all five.
+- **The close-up** (more randomness in who to hit). On the way into every room the cameras settle on one contestant at random, never the same one twice running: a viewfinder round them on the stage, CLOSE-UP on their monitor, a line on the programme monitor. Their hits count 50% more in that room (`Content.CLOSEUP_BONUS`). Someone on an ad break or with a covered camera isn't picked.
+- **A hit and a smash** (the reward for beating the target). 150% of the target is A HIT: one free reroll in the shop that follows. 200% is A SMASH: the free reroll, and one more card on offer. The ratings monitor chases the next one while you play ("A HIT AT 48K"), the ratings page names the one you reached, and it is saved with the season. When card rarity exists, the smash's extra card becomes a guaranteed rare. Data: `Content.RATINGS_TIERS`.
+- **Airtime lights up.** Point at a card (or pick one up) and the dots it would spend glow gold and pulse, on both desks. If there aren't enough, they all go red.
+- **The first day** (replaces the orientation). Picking an empty save slot no longer opens the Network: you are at the desk, on air.
+  - **Dot, your producer,** is a new character: bob, round glasses, cardigan, lanyard, headset. She is drawn like a contestant, in the corner over the sponsors' monitor, and she talks. The System still says her own lines on her own monitor.
+  - **Three contestants are waiting** (`Content.FIRST_DAY_CAST`): Barry Thistlewood, Priya Fenwick, and Gus Pennywhistle, who is Lucky. There is no casting call before the first episode. The rooms are fixed (the Green Room, Blade Hall, the Splash Zone, the Finale Stage), one corridor has another desk's group in it, and there is no executive order, cut-in or audience favourite to distract.
+  - **Each mechanic comes up as the episode reaches it.** The target, spectacle and the multiplier (three notes to read). A first card on the healthiest. Airtime. A card on Gus, which he dodges: the first hit on a Lucky contestant on the first day always misses (`"rigged_dodge"`), and Dot owns up to it. Reading WORTH, and the audience tiring of one face. NEXT ROOM. In the second room: the room's rule and the close-up, and then the desk is yours. A word in the corridor. A word in the last room about finishing low, the gasp and the bandage. Then a note from her on the ratings page (the shop, a hit and a smash) and one on the casting call (survivors, empty chairs), and she is gone.
+  - While a step names a card, the desk plays nothing else. "I've done this before" sends her away at any point. Either way she never comes back on that save. A first day quit halfway starts again from the top.
+  - The steps are data: `STEPS` and `NOTES` in `scripts/ui/orientation.gd`.
+
+**Still open:**
+
+- **Team scoring.** Wait for a playtest with overexposure and the close-up in. If the group still doesn't matter, add an ensemble bonus: +10% for every living contestant who finishes badly hurt or worse.
+- **Points on the card.** The WORTH line is the answer for now. If testers still ask, print the average roll on the card ("≈5").
+
+**Sim, 200 seasons, after all of it** (`balance_sim.gd -- 200 fresh`, with `chairs4` or `chairs5` for the bigger groups). Renewed seasons, cautious bot and gambler:
+
+| | cautious | gambler |
+|---|---|---|
+| A new showrunner, three chairs | 46 | 44 |
+| The same with a fourth chair | 66 | 53 |
+| The same with a fifth | 66 | 78 |
+| Everything unlocked, five chairs | 105 | 81 |
+
+So three chairs is about where a new showrunner was before (46 and 52), and each chair is a real upgrade. The close-up is what lifted the five-chair numbers (they were 46 and 52 on a new profile, 94 and 78 unlocked): the bots always chase it.
+
+**Something the sim shows about the tiers:** the early targets are so far under what a competent episode draws that the bots smash episodes 1 and 2 almost every time (about 95% and 85%), episode 3 a little over half the time, episode 4 a quarter to a half, and episode 5 one time in ten. So a hit or a smash only becomes something to push for from the third episode. If that feels like a participation prize early on, the fix is tiers that step up with the episode, or stiffer early targets.
+
+**Not checked by a person:** how Dot's notes read at playing speed, whether twelve of them is too many, and how the airtime glow looks in motion.
 
 ## The shop shows cards, and the deck has a wall (October 2, 2026)
 

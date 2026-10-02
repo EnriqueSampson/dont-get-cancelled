@@ -42,6 +42,16 @@ var _stocks: Array[StandardMaterial3D] = []
 var _papers: Array[Color] = []
 var _enabled: Array[bool] = []
 var _airtime: Label3D
+## Airtime as a row of dots, and behind each a soft disc that shows when a
+## card would spend it.
+const DOT_STEP := 0.024
+const MAX_DOTS := 10
+var _dot_row: Node3D
+var _dots: Array[Label3D] = []
+var _halos: Array[Label3D] = []
+var _airtime_count := 0
+var _spend := 0
+var _pulse := 0.0
 ## What has changed this room's airtime: a stolen mic, a sponsor, an order.
 var _notes: Label3D
 ## The orientation: the one card it wants played (an id), whether it wants
@@ -65,9 +75,23 @@ var _direction := Vector3.FORWARD
 func _init() -> void:
 	_airtime = _text("", 34, BroadcastTheme.CYAN, 0.16)
 	# Above the middle of the row, clear of a full hand's first card.
-	_airtime.position = Vector3(AIRTIME_X, CARD_SIZE.y * 0.5 + 0.04, 0.0)
+	_airtime.position = Vector3(AIRTIME_X, CARD_SIZE.y * 0.5 + 0.05, 0.0)
 	_face(_airtime)
 	add_child(_airtime)
+	_dot_row = Node3D.new()
+	_dot_row.position = Vector3(AIRTIME_X, CARD_SIZE.y * 0.5 + 0.03, 0.0)
+	_face(_dot_row)
+	add_child(_dot_row)
+	for index in range(MAX_DOTS):
+		var halo := _text("●", 110, BroadcastTheme.GOLD, 0.08)
+		halo.position.z = -0.001
+		halo.visible = false
+		_dot_row.add_child(halo)
+		_halos.append(halo)
+		var dot := _text("●", 56, BroadcastTheme.CYAN, 0.04)
+		_dot_row.add_child(dot)
+		_dots.append(dot)
+	set_process(false)
 	_notes = _text("", 20, BroadcastTheme.MAGENTA.lightened(0.25), 0.17)
 	_notes.position = Vector3(AIRTIME_X, CARD_SIZE.y * 0.5 - 0.012, 0.0)
 	_face(_notes)
@@ -89,7 +113,9 @@ func _init() -> void:
 func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_selected = selected
 	_locked = locked
-	_airtime.text = "AIRTIME\n" + ("●".repeat(episode.airtime) if episode.airtime > 0 else "NONE")
+	_airtime.text = "AIRTIME" if episode.airtime > 0 else "AIRTIME\nNONE"
+	_airtime_count = mini(episode.airtime, MAX_DOTS)
+	_light_dots()
 	var notes := episode.desk_notes()
 	notes.insert(0, "refills every room")
 	_notes.text = "\n".join(notes)
@@ -165,6 +191,43 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	if _has_pointer:
 		pointer_moved(_origin, _direction)
 	_restyle()
+
+
+## Lights the airtime a card costing `cost` would spend (0 for none).
+func show_cost(cost: int) -> void:
+	_spend = cost
+	set_process(cost > 0)
+	_light_dots()
+
+
+func _process(delta: float) -> void:
+	_pulse += delta
+	_light_dots()
+
+
+## Lays the dots out and lights the ones the card in hand would spend: the
+## last ones, in gold, or all of them in red if there aren't enough.
+func _light_dots() -> void:
+	var short := _spend > _airtime_count
+	var beat := 0.5 + 0.5 * sin(_pulse * 6.0)
+	for index in range(MAX_DOTS):
+		var dot := _dots[index]
+		var halo := _halos[index]
+		dot.visible = index < _airtime_count
+		var lit := dot.visible and _spend > 0 and (short or index >= _airtime_count - _spend)
+		halo.visible = lit
+		var x := (index - (_airtime_count - 1) * 0.5) * DOT_STEP
+		dot.position.x = x
+		halo.position.x = x
+		if not lit:
+			dot.modulate = BroadcastTheme.CYAN
+			dot.scale = Vector3.ONE
+			continue
+		var glow := BroadcastTheme.DANGER if short else BroadcastTheme.GOLD
+		dot.modulate = glow.lightened(0.3 + 0.4 * beat)
+		dot.scale = Vector3.ONE * (1.0 + 0.15 * beat)
+		halo.modulate = Color(glow, 0.2 + 0.2 * beat)
+		halo.scale = Vector3.ONE * (1.0 + 0.2 * beat)
 
 
 ## The pointer moved along this world-space ray.
