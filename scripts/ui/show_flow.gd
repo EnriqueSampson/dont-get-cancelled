@@ -487,6 +487,7 @@ func _wrap_episode() -> void:
 		Season.State.CANCELLED:
 			system.say(SystemVoice.line("cancelled", [LiveBadge.format_count(total)], _rng))
 			sound.play("cancelled")
+			sound.play("boo")
 			sound.play("say_cancelled")
 		Season.State.RENEWED:
 			system.say(SystemVoice.line("renewed", [], _rng))

@@ -228,6 +228,7 @@ static func pages() -> Array[Dictionary]:
 				"Interface Sounds, Impact Sounds, Casino Audio, Music Jingles and Voiceover Pack by Kenney (kenney.nl). Public domain (CC0).",
 				"Applause, cheers and drum rolls from BigSoundBank.com by Joseph Sardin. Public domain (CC0).",
 				"More applause and crowd from OpenGameArt.org, including \"OoOoOoOoOoOoOo\" by AuraVoice. Public domain (CC0).",
+				"Gasps, boos and groans from Freesound.org, by Dvideoguy, laft2k, dr_skitz, RadioCounseling, jayfrosting, CaptainVideo890, HowardV, valeriebbb96, mrrap4food, phmiller42, WhisperPotato and ShangusBurger. Public domain (CC0).",
 				"Every sound can be changed on the sound desk: Esc, then SOUND DESK.",
 			]},
 			{"heading": "THE ROOMS", "lines": [
