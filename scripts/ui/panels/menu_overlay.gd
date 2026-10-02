@@ -234,6 +234,11 @@ func _options_row(paused: bool) -> Control:
 		GameSettings.toggle_fullscreen()
 		screen.text = _fullscreen_label())
 	row.add_child(screen)
+	var stage := _button(GameSettings.stage_label(), 15, Callable())
+	stage.pressed.connect(func() -> void:
+		GameSettings.toggle_stage()
+		stage.text = GameSettings.stage_label())
+	row.add_child(stage)
 	if not paused:
 		row.add_child(_button("QUIT", 15, func() -> void: quit_requested.emit()))
 	return row

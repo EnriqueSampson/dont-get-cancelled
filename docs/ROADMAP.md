@@ -309,10 +309,12 @@ Not built: a channel that shouldn't exist, getting up from the desk, and any cho
 
 Still to do: everything that needs ears, and most of the art. The sounds are still synthesised placeholders nobody has listened to and there is no music. The room itself is still primitives and the stage is drawn shapes.
 
-**Next (October 1, 2026):** the developer looked at free asset packs for this phase and decided against them: everything is modelled here, in the Blender pipeline. `docs/ASSETS.md` has the decision, what to model and in what order, and the free sound and music sources (still to be agreed).
+**The studio, second slice (October 1, 2026):** the developer went looking for free assets. The rule that came out of it: free outside assets are welcome, and we build our own where none fits or the look is wrong. `docs/ASSETS.md` has the list (models, sound, music), what is in so far, and the order to bring the rest in.
 
-- **The contestant is a model now** (`tools/blender/contestant.py`, `scripts/models/contestant_figure.gd`): the drawn figure in 3D, with its suit, bib, haircuts and faces, and ten animations (idle, walk, run, brace, hit, low, brink, death, cheer, still). One 210 KB file serves every contestant. It is not on the stage yet; `tests/ui_shots.gd -- <folder> figures` renders a line-up.
-- **Next:** one 3D room on the programme monitor (the Green Room) with these figures in it, as the feel test this phase has been waiting for.
+- **The contestant is a model** (`tools/blender/contestant.py`, `scripts/models/contestant_figure.gd`): the drawn figure in 3D, with its suit, bib, haircuts and faces, and ten animations (idle, walk, run, brace, hit, low, brink, death, cheer, still). One 210 KB file serves every contestant. A free mannequin was tried first and turned down.
+- **The Green Room is a 3D set,** on the programme monitor and the flat screen: the feel test this phase's open question asked for. The furniture is Kenney's Furniture Kit (CC0), recoloured. Only that room has a set; the others are drawn, and so are the figures while they walk between rooms. Health, marks and floating numbers are drawn over the picture as before. STAGE: 3D / DRAWN in the menu switches it off.
+- **Frame rate:** with vsync off, both screens stayed above 110 frames a second with the set showing. The set is redrawn every other frame at a low resolution.
+- **Next:** the developer plays it. If a 3D feed is worth it, the other fourteen rooms get sets one at a time, then sound.
 
 - 3D rooms, contestants and hazards inside the feeds, through the Blender pipeline. CCTV is forgiving: fixed cameras, low resolution and a low frame rate suit placeholder models and this Mac's GPU.
 - The control room's art pass: the greybox becomes a place, and colleagues become characters you can recognise.

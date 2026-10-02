@@ -2,44 +2,71 @@
 
 **Updated:** October 1, 2026
 
-## Decided
+## The rule
 
-- **We model everything ourselves,** in the Blender pipeline (`tools/blender/`). The developer looked at the free character packs and preferred the figures the game already draws.
-- **No third-party model packs.** The ones that were looked at are listed at the end, for the record.
-- **Still open:** sound and music, which can't be modelled. The free sources for those are below, waiting on a yes or no.
+- **Free outside assets are welcome** where they fit: models, sound, music.
+- **We build our own where they don't:** when nothing free covers it, or when a pack's look is wrong. The Blender pipeline (`tools/blender/`) is for that.
+- **The contestant is ours.** The developer was shown a free mannequin and preferred the figure the game already draws, so that figure is now a model.
 
-## The contestant, as a model
+Everything below was confirmed to download from this Mac without a browser or an account. What is in the project so far is marked **in**.
+
+## In the game now
+
+![The Green Room on the programme monitor as a 3D set: contestants standing, kneeling and fallen among a sofa, a television and a bookcase](images/green-room-3d.png)
+
+*The Green Room on the programme monitor. The figures are our model; the furniture is Kenney's, recoloured. Health, marks and the AD BREAK board are still drawn over the picture.*
+
+- **The Green Room is a 3D set,** on both screens. It is the one room that is, as a feel test: every other room is still drawn, and so are the figures while they walk between rooms.
+- **STAGE: 3D / DRAWN** in the menu (title screen and pause) switches it off, to compare.
+- **It costs frames but not many.** With vsync off on this Mac, both screens stayed above 110 frames a second with the set showing. The set is redrawn on every other frame, at a low resolution: it is a camera feed.
+- **How it is built:** `scripts/ui/panels/stage_set.gd` is a small 3D room with a fixed camera, placed so each model stands exactly where the stage would have drawn that figure. `stage_view.gd` draws its picture in place of the room and the figures and keeps drawing the rest over it. A room gets a set by adding it to `StageSet.SETS`.
+
+## The contestant model
 
 ![Eleven contestants in a row: standing, walking, braced, hit, badly hurt, on their knees, cheering, staring, running, fainted, dead](images/contestant-figures.png)
 
-*Left to right: standing, walking, braced for a roll, hit, badly hurt, on their knees at 1 HP, cheering, staring into the camera, running, fainted, dead. From the stage's raised camera: [contestant-figures-raised.png](images/contestant-figures-raised.png).*
-
-This is the figure `stage_view.gd` draws, built as a model: a boiler suit with a number bib, darker legs, a big round head, the same three haircuts (or none) and the same six faces.
+*Left to right: standing, walking, braced for a roll, hit, badly hurt, on their knees at 1 HP, cheering, staring into the camera, running, fainted, dead. From a raised camera: [contestant-figures-raised.png](images/contestant-figures-raised.png).*
 
 - **One file serves everyone:** `assets/models/contestants/contestant.glb`, 210 KB, about 3,100 triangles with every haircut and face in it.
-- **Built by** `tools/blender/contestant.py`. Change the script, run it, and the model changes.
-- **Dressed in the game** by `scripts/models/contestant_figure.gd`: it sets the suit, skin and hair colours from the same look the drawn figure uses (`StageView.look_of`), shows one haircut and one face, and puts the number on the bib.
+- **Built by** `tools/blender/contestant.py`. Change the script, run it, and the model changes: proportions, head size, haircuts, how far a hit knocks them back.
+- **Dressed in the game** by `scripts/models/contestant_figure.gd`, in the same suit, skin and hair colours the drawn figure uses.
 - **Ten animations:** `idle`, `walk`, `run`, `brace`, `hit`, `low`, `brink`, `death`, `cheer`, `still`.
-- **Not in the game yet.** The stage still draws its figures. The model is only in the screenshot test: `godot --path . --script res://tests/ui_shots.gd -- <folder> figures`.
 
-It is a first version, made to be judged from the picture. Things that are easy to change in the script: proportions, how big the head is, the haircuts, how far a hit knocks them back.
+## Models to bring in
 
-## What to model next
+All CC0. Only the files a room uses are copied in, to `assets/third_party/<pack>/` with the pack's licence.
 
-In the order that gets a 3D room onto the programme monitor soonest.
+### Rooms and hazards
 
-| What | Models | Notes |
-|---|---|---|
-| **One room, as a feel test** | A floor, three walls, a door | The Green Room: sofa, table, a plant, a clock. Rendered into the programme monitor with the contestants in it, fixed camera. Answers whether a 3D feed is worth it, and what it costs in frame rate |
-| **Hazards, one per kind of hit** | Swinging blade, pit, laser emitter, mimic box, wrecking ball, vent, flame jet, anvil, bucket, taser, guillotine | About eleven models cover the 53 cards: most cards are a variation on one of these (Razor Wire and Paper Cut Storm share the blade, every water card shares the bucket and a sprinkler) |
-| **Studio props** | Television camera on a dolly, spotlight, lighting truss, boom microphone, applause sign, ON AIR light, sponsor's AD BREAK board | The things that say "television studio". No free pack had them either |
-| **The other 14 rooms** | A set of wall and floor pieces, plus two or three props a room | Blade Hall, the Splash Zone, the Dark Corridor, the Boiler Room, the Infirmary, the Sponsor Lounge, the Confessional, the Meat Locker, the Viewing Gallery, the Prop Armoury, the Ball Pit, the Chapel of Rest, the Service Lift, the Finale Stage |
-| **The control room** | Desk, chair, tube television, ranking board, the shelf of tapes | Built from primitives in code today (`control_room.gd`). Moving them to Blender is tidier, not prettier, so it comes last |
-| **The studio audience** | The contestant figure in grey, seated | Reuses `contestant.py` with a sitting pose |
+| Pack | Source | Licence | Size | What for |
+|---|---|---|---|---|
+| KayKit Mini-Game Variety Pack 1.2 | [itch.io](https://kaylousberg.itch.io/kay-kit-mini-game-variety-pack) | CC0 | 15 MB | Swipers, a spike roller, targets, bombs, gates, hoops, barriers, team-coloured floor tiles. The closest thing to a deadly obstacle course |
+| KayKit Platformer Pack 1.0 (free tier) | [itch.io](https://kaylousberg.itch.io/kaykit-platformer) | CC0 | 22 MB (5 MB as glTF) | Platforms, arches, pipes, railings, springs, arrows and a FINISH sign, each in four colours. The set the rooms are built from |
+| Kenney Platformer Kit | [kenney.nl](https://kenney.nl/assets/platformer-kit) | CC0 | 4.6 MB | Saw, spike blocks, spike traps, conveyor belt, bomb, lever, button, crates, barrels |
+| KayKit Halloween Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0) | CC0 | 5 MB | The Chapel, and what a death leaves behind |
+| KayKit Restaurant Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0) | CC0 | 10 MB | The Sponsor Lounge, craft services, the Green Room |
+| KayKit Space Base Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0) | CC0 | 5 MB | Corridors and the Lift: sterile, corporate, slightly wrong |
+| KayKit Dungeon Remastered | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) | CC0 | 26 MB | Only its traps, chains and cages, for the Armoury and Blade Hall. The rest is too medieval |
 
-## Sound and music: the part we can't model
+### Furniture and the control room
 
-Every sound in the game is a synthesised placeholder, and there is no music. These are free, and all were confirmed to download from this Mac without a browser or an account.
+| Pack | Source | Licence | Size | What for |
+|---|---|---|---|---|
+| Kenney Furniture Kit (**in**: 13 models, 216 KB) | [kenney.nl](https://kenney.nl/assets/furniture-kit) | CC0 | 5 MB (2 MB as glTF) | Desks, desk chairs, computer screens and keyboards, a vintage television with an antenna, speakers, lamps, a coffee machine, sofas, plants, cardboard boxes |
+| KayKit Furniture Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0) | CC0 | 3.5 MB | More of the same in the KayKit look: shelves, tables, rugs |
+| KayKit Prototype Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Prototype-Bits-1.0) | CC0 | 5.5 MB | Plain blocks, doors and signs for walls and anything we haven't found |
+
+### Single models: Poly Pizza
+
+[poly.pizza](https://poly.pizza) is a library of about 10,700 free low-poly models, one at a time, not in packs: search "television camera" and get dozens by different people. Each is CC0 or CC BY (credit the maker). It is switched on in the developer's Blender add-on, so Claude can search it and pull a model into Blender, then export it through our pipeline. Because the models come from many hands, check each against the room it goes in.
+
+### What nothing free covers: build these
+
+A television camera on a dolly, studio spotlights and rigging, a boom microphone, a host's podium, an applause sign, an ON AIR light. Poly Pizza has singles of some; where they don't match, they are boxes and cylinders in `tools/blender/`.
+
+## Sound and music
+
+Every sound in the game is a synthesised placeholder, and there is no music. None of this is in yet.
 
 ### Sound
 
@@ -65,42 +92,46 @@ Still missing after all of that: **a crowd gasp and a crowd boo.** The game's ce
 
 The tracks were chosen by title and reputation. Nobody listened to them. Each is 2 to 10 MB as MP3; eight of them add about 50 MB to the build, so pick four or five.
 
-### Small things for the screen (optional)
+## Cards, icons and the screen
 
-Not models, and not needed. Listed in case they save time.
-
-| Pack | Licence | What for |
-|---|---|---|
-| [game-icons.net](https://github.com/game-icons/icons) | CC BY 3.0 (credit each artist) | Over 4,000 one-colour icons, if the cue cards want pictures instead of the glyphs they have |
-| VT323, Share Tech Mono ([Google Fonts](https://github.com/google/fonts)) | OFL | A monitor typeface for camera labels and timestamps. Anton stays the headline face |
-| Special Elite ([Google Fonts](https://github.com/google/fonts)) | Apache 2.0 | A typewriter face for the notes contestants leave |
+| Pack | Source | Licence | Size | What for |
+|---|---|---|---|---|
+| game-icons.net | [GitHub](https://github.com/game-icons/icons) | CC BY 3.0 (credit each artist) | 4 MB | **Card art.** Over 4,000 one-colour SVG icons: saws, blades, lightning, water, traps, hearts. Also perks, statuses and sponsor logos. They suit the cue cards because they print in one ink |
+| Kenney Emotes Pack | [kenney.nl](https://kenney.nl/assets/emotes-pack) | CC0 | small | Speech bubbles over a contestant's head: anger, fear, hearts, a question mark. Shows defiance on the stage |
+| Kenney Game Icons, Board Game Icons | [kenney.nl](https://kenney.nl/assets/game-icons) | CC0 | small | Interface icons: sound, full screen, pause, arrows, locks |
+| Kenney Ranks Pack, Medals | [kenney.nl](https://kenney.nl/assets/ranks-pack) | CC0 | small | Fame, the desk ranking board, endings reached |
+| Kenney Input Prompts | [kenney.nl](https://kenney.nl/assets/input-prompts) | CC0 | small | Key and mouse pictures for the help line and the handbook |
+| Kenney Particle Pack, Smoke Particles, Splat Pack, Light Masks | [kenney.nl](https://kenney.nl/assets/particle-pack) | CC0 | small | Sparks, steam, splashes, something red, and spotlight cones for the Finale Stage |
+| VT323, Share Tech Mono | [Google Fonts](https://github.com/google/fonts) | OFL | small | A monitor typeface for camera labels and timestamps. Anton stays the headline face |
+| Special Elite | [Google Fonts](https://github.com/google/fonts) | Apache 2.0 | small | A typewriter face for the notes contestants leave |
 
 ## What needs the developer
 
-- **A verdict on the contestant model** from the picture above: keep going, or what to change.
-- **A yes or no on outside sound and music.** If yes: Claude can't hear, so the plan is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP) and you pick.
-- **The gasp and the boo.** Either download a few from Freesound (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
+- **A verdict on the 3D Green Room and the contestant model.** Play an episode's first room, then switch STAGE to DRAWN and play it again.
+- **Ears.** Claude can't hear. The plan for sound is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP), and you pick.
+- **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 
 ## Rules for anything from outside
 
-1. **Free, and free to ship.** CC0 first. Attribution licences (CC BY, OFL) are fine and go in a `CREDITS.md` and a credits page in the handbook. Nothing non-commercial, nothing "free for jams", nothing without a stated licence.
-2. **Only the files the game uses,** in `assets/third_party/<pack>/` with the pack's licence file beside them.
+1. **Free, and free to ship.** CC0 first. Attribution licences (CC BY, OFL) are fine and go in `CREDITS.md`. Nothing non-commercial, nothing "free for jams", nothing without a stated licence.
+2. **Light.** This has to run on an older Intel Mac in GL Compatibility: low-poly, flat colours or one small texture, no normal maps.
 3. **No real brands, and nothing from *Dungeon Crawler Carl*.**
 
-## Poly Pizza
+## Order of work
 
-[poly.pizza](https://poly.pizza) is a website with about 10,700 free low-poly 3D models, run by one developer. It is a library of single models, not packs: search "television camera", get thirty of them by thirty different people. Each model is either CC0 or CC BY (credit the maker). It has a free API, and the Blender add-on Claude drives can search it and drop a model straight into the open Blender scene; that is switched off at the moment and needs a free API key to switch on.
+1. **The developer plays the Green Room** and says whether a 3D feed is worth it.
+2. **If yes, the rooms,** one at a time: a set in `StageSet.SETS`, with props from the packs above and a hazard or two.
+3. **Sound:** the Kenney packs, the crowd, and the listening page.
+4. **Card art,** if the cue cards want pictures.
+5. **The control room:** furniture, then the studio props.
+6. **Music,** last.
 
-Given the decision above, it has no job here. The one use that fits is as reference: pull someone's television camera into Blender to see how few shapes it takes, then build ours. Its models come from many hands, so used directly they would not match each other or ours.
-
-## Model packs looked at and not used
-
-All of these download fine and most are CC0. They are here so nobody looks again.
+## Looked at and left out
 
 | Pack | Why not |
 |---|---|
 | KayKit Character Animations (a mannequin with 131 clips) | Tried as the contestant and rejected: a toy with a fixed smile, not our figure |
-| KayKit Mini-Game Variety, Platformer, Halloween, Restaurant, Space Base, Dungeon packs; Kenney Platformer Kit, Furniture Kit, Mini Characters | Good obstacle-course and furniture sets, but someone else's look |
+| Kenney Mini Characters, Blocky Characters; KayKit Adventurers | Other people's characters. The contestant is ours |
 | Quaternius Universal Base Characters | 129 MB of realistic bodies with normal maps: wrong look and too heavy for this Mac |
-| Quaternius Universal Animation Library 1 and 2 | The free tier has 43 clips each, not the 120 advertised |
+| Quaternius Universal Animation Library 1 and 2 | The free tier has 43 clips each, not the 120 advertised, and they need a skeleton our model doesn't have |
 | itch.io packs with "game show" in the name | All paid ($4 to $15), or jam leftovers with no licence stated |

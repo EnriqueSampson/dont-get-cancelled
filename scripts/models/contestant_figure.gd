@@ -16,6 +16,7 @@ const BIB := Color("f4ecff")
 const INK := Color("07060c")
 ## One of the drawn figure's units, in metres (as in the Blender script).
 const UNIT := 0.018
+const BLEND_SECONDS := 0.12
 
 var _model: Node3D
 var _player: AnimationPlayer
@@ -24,6 +25,9 @@ var _player: AnimationPlayer
 var _materials := {}
 var _number: Label3D
 var _look := {}
+var _face := ""
+## What wash() was last asked for, so a repeat costs nothing.
+var _washed: Array = []
 
 
 func _init() -> void:
@@ -58,6 +62,7 @@ func _init() -> void:
 ## style}; style 3 is no hair. `number` goes on the bib.
 func dress(look: Dictionary, number: int) -> void:
 	_look = look
+	_washed = []
 	_number.text = str(number)
 	for cut in range(HAIRCUTS):
 		(_model.find_child("Hair%d" % cut, true, false) as Node3D).visible = cut == int(look["style"])
@@ -65,10 +70,13 @@ func dress(look: Dictionary, number: int) -> void:
 
 
 ## Recolours the figure as the picture needs it: `grey` toward grey (the
-## dead), then `amount` toward `tint` (wet, chilled, the white of a hit).
-func wash(grey: float, tint: Color, amount: float) -> void:
-	if _look.is_empty():
+## dead), then `amount` toward `tint` (wet, chilled), then `flash` toward
+## white (a hit landing).
+func wash(grey: float, tint: Color, amount: float, flash := 0.0) -> void:
+	var wanted := [grey, tint, amount, flash]
+	if _look.is_empty() or wanted == _washed:
 		return
+	_washed = wanted
 	var suit: Color = _look["suit"]
 	var colours := {"Suit": suit, "Legs": suit.darkened(0.45), "Sleeve": suit.darkened(0.15), "Skin": _look["skin"], "Hair": _look["hair"], "Bib": BIB, "Ink": INK, "White": Color.WHITE}
 	for role: String in colours:
@@ -76,20 +84,27 @@ func wash(grey: float, tint: Color, amount: float) -> void:
 			continue
 		var base: Color = colours[role]
 		var colour := base.lerp(Color(base.v * 0.6, base.v * 0.6, base.v * 0.6), grey)
-		(_materials[role] as StandardMaterial3D).albedo_color = colour.lerp(tint, amount)
+		(_materials[role] as StandardMaterial3D).albedo_color = colour.lerp(tint, amount).lerp(Color.WHITE, flash)
 
 
 ## Shows one face: "calm", "low", "scared", "stare", "out" or "dead".
 func face(expression: String) -> void:
+	if expression == _face:
+		return
+	_face = expression
 	for option: String in FACES:
 		(_model.find_child("Face%s" % option.capitalize(), true, false) as Node3D).visible = option == expression
 
 
-## Plays an animation: "idle", "walk", "run", "brace", "hit", "low", "brink",
-## "death" or "cheer". One that doesn't repeat goes on to `then` if given.
-func play(animation: String, then := "") -> void:
-	if not ActorModel.play(_model, animation, LOOPS.has(animation), then):
+## Plays an animation, easing into it from whatever was playing: "idle",
+## "walk", "run", "brace", "hit", "low", "brink", "death", "cheer" or
+## "still". One that doesn't repeat holds its last frame.
+func play(animation: String) -> void:
+	if not _player.has_animation(animation):
 		push_warning("ContestantFigure: no animation called %s" % animation)
+		return
+	_player.get_animation(animation).loop_mode = Animation.LOOP_LINEAR if LOOPS.has(animation) else Animation.LOOP_NONE
+	_player.play(animation, BLEND_SECONDS)
 
 
 ## Holds one moment of an animation, for a still picture.

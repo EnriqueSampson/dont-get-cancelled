@@ -13,6 +13,8 @@ static var path := "user://settings.json"
 static var volume := 1.0
 static var fullscreen := false
 static var last_slot := 0
+## Whether a room that has a 3D set shows it, or the drawn room.
+static var stage_3d := true
 
 
 static func load_settings() -> void:
@@ -25,6 +27,7 @@ static func load_settings() -> void:
 	volume = clampf(float(data.get("volume", 1.0)), 0.0, 1.0)
 	fullscreen = bool(data.get("fullscreen", false))
 	last_slot = int(data.get("last_slot", 0))
+	stage_3d = bool(data.get("stage_3d", true))
 
 
 static func save_settings() -> void:
@@ -32,7 +35,7 @@ static func save_settings() -> void:
 		return
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"volume": volume, "fullscreen": fullscreen, "last_slot": last_slot}, "\t"))
+		file.store_string(JSON.stringify({"volume": volume, "fullscreen": fullscreen, "last_slot": last_slot, "stage_3d": stage_3d}, "\t"))
 
 
 ## Makes the volume and the window match the settings. It leaves the window
@@ -63,6 +66,15 @@ static func toggle_fullscreen() -> void:
 	fullscreen = not fullscreen
 	apply()
 	save_settings()
+
+
+static func toggle_stage() -> void:
+	stage_3d = not stage_3d
+	save_settings()
+
+
+static func stage_label() -> String:
+	return "STAGE: %s" % ("3D" if stage_3d else "DRAWN")
 
 
 static func volume_label() -> String:

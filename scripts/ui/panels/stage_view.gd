@@ -9,6 +9,9 @@ extends Control
 
 signal picked(slot: int)
 
+const StageSet := preload("res://scripts/ui/panels/stage_set.gd")
+const GameSettings := preload("res://scripts/ui/game_settings.gd")
+
 const SUITS: Array[Color] = [Color("ff8a3d"), Color("3dd6c6"), Color("b07cff"), Color("b8e04a"), Color("ff6fa8"), Color("ffd24a"), Color("5fb4ff"), Color("e2664f")]
 const SKINS: Array[Color] = [Color("f2c9a4"), Color("d9a377"), Color("a8744d"), Color("70482f")]
 const HAIRS: Array[Color] = [Color("2b1d16"), Color("6b4526"), Color("d8b25a"), Color("9a9aa6"), Color("b0432f")]
@@ -91,6 +94,13 @@ var _shout_age := -1.0
 var _stare := 0.0
 ## A hit's flourish on a figure: {style, slot, age}.
 var _effects: Array[Dictionary] = []
+## The room as a 3D set, made the first time a room that has one comes up
+## (see StageSet.SETS). Where there is one, it is drawn in place of the
+## room and the figures; everything else is still drawn here, over it.
+var _set: StageSet
+## The set's figures no longer match the group.
+var _set_stale := true
+var _set_frame := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -174,6 +184,7 @@ func show_episode(episode: Episode) -> void:
 	_targets.clear()
 	for contestant in episode.contestants:
 		_actors.append(_cast(contestant))
+	_set_stale = true
 	_encounter = ""
 	_room = episode.rooms[episode.room]
 	_previous_room = _room
@@ -187,6 +198,7 @@ func recast(episode: Episode) -> void:
 	for slot in range(mini(_actors.size(), episode.contestants.size())):
 		if _actors[slot].contestant != episode.contestants[slot]:
 			_actors[slot] = _cast(episode.contestants[slot])
+			_set_stale = true
 			sync(slot)
 
 
@@ -273,10 +285,12 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			actor.knock = clampf(0.4 + amount * 0.08, 0.4, 1.4)
 			_effects.append({"style": style, "slot": slot, "age": 0.0})
 			_float(slot, "-%d" % amount, BroadcastTheme.DANGER)
+			_act(slot, "hit", StageSet.HIT_SECONDS)
 		"bleed":
 			actor.flash = FLASH_SECONDS
 			actor.knock = 0.4
 			_float(slot, "-%d" % amount, BroadcastTheme.DANGER)
+			_act(slot, "hit", StageSet.HIT_SECONDS)
 		"heal":
 			_effects.append({"style": "heal", "slot": slot, "age": 0.0})
 			_float(slot, "+%d" % amount, BroadcastTheme.SAFE)
@@ -286,8 +300,10 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, "BLOCKED", BroadcastTheme.CYAN)
 		"saved":
 			_float(slot, "SAVED!", BroadcastTheme.GOLD)
+			_act(slot, "cheer", 1.0)
 		"gasp":
 			_float(slot, "GASP!", BroadcastTheme.GOLD)
+			_act(slot, "cheer", 1.0)
 		"faint":
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
 		"status":
@@ -354,7 +370,99 @@ func _process(delta: float) -> void:
 			_shout_age = -1.0
 	_floaters = _floaters.filter(func(item: Dictionary) -> bool: return float(item["age"]) < FLOAT_SECONDS)
 	_effects = _effects.filter(func(item: Dictionary) -> bool: return float(item["age"]) < FX_SECONDS)
+	_update_set()
 	queue_redraw()
+
+
+# --- The 3D set -------------------------------------------------------------------
+
+## Whether the figures are the set's models just now, not drawn ones. They
+## are drawn while the group walks between rooms and in corridors.
+func _figures_on_set() -> bool:
+	return _set != null and GameSettings.stage_3d and _encounter.is_empty() and _slide >= 1.0 and StageSet.has_set(_room)
+
+
+## Keeps the set, where the room has one, showing what the rules say.
+func _update_set() -> void:
+	var leaving := _slide < 1.0 and StageSet.has_set(_previous_room)
+	if not GameSettings.stage_3d or not _encounter.is_empty() or size.x < 20.0 or not (StageSet.has_set(_room) or leaving):
+		if _set != null:
+			_set.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	if _set == null:
+		_set = StageSet.new()
+		add_child(_set)
+		_set_stale = true
+	# A feed doesn't need every frame: the set is drawn on every other one.
+	_set_frame += 1
+	_set.render_target_update_mode = SubViewport.UPDATE_ONCE if _set_frame % 2 == 0 else SubViewport.UPDATE_DISABLED
+	var shown := _room if StageSet.has_set(_room) else _previous_room
+	var colours: Array = PALETTES.get(shown, PALETTES["green"])
+	_set.show_room(shown, colours[0], colours[1])
+	if _set_stale:
+		_set_stale = false
+		var looks: Array[Dictionary] = []
+		for actor in _actors:
+			looks.append({"suit": actor.suit, "skin": actor.skin, "hair": actor.hair, "style": actor.hair_style})
+		_set.cast(looks)
+	var slot_xs := PackedFloat32Array()
+	for slot in range(_actors.size()):
+		slot_xs.append(_slot_x(slot))
+	_set.frame(size, slot_xs, _ground(), _tall())
+	var on_set := _figures_on_set()
+	for slot in range(_actors.size()):
+		var actor := _actors[slot]
+		_set.show_figure(slot, on_set and not actor.escaped)
+		var alive := actor.dead_for < 0.0
+		var brink := alive and actor.hp == 1
+		var low := alive and float(actor.hp) / actor.max_hp <= 0.3
+		var state := "idle"
+		if not alive or actor.fainted:
+			state = "death"
+		elif _stare > 0.0:
+			state = "still"
+		elif actor.running:
+			state = "run"
+		elif actor.braced:
+			state = "brace"
+		elif brink:
+			state = "brink"
+		elif low:
+			state = "low"
+		var grey := 0.0 if alive else 0.65
+		if alive and actor.away:
+			grey = 0.45
+		var tint := Color.WHITE
+		var amount := 0.0
+		if actor.chilled:
+			tint = Color("bfe9ff")
+			amount = 0.3
+		elif actor.wet:
+			tint = Color("4fa8e8")
+			amount = 0.22
+		_set.pose(slot, state, _face(actor), grey, tint, amount, actor.flash / FLASH_SECONDS)
+
+
+## A one-off on a figure's model, if the models are what is showing.
+func _act(slot: int, animation: String, seconds: float) -> void:
+	if _figures_on_set():
+		_set.act(slot, animation, seconds)
+
+
+## The expression a figure wears (see draw_head).
+func _face(actor: Actor) -> String:
+	var alive := actor.dead_for < 0.0
+	if not alive:
+		return "dead"
+	if actor.fainted:
+		return "out"
+	if _stare > 0.0:
+		return "stare"
+	if actor.knock > 0.2 or actor.hp == 1 or actor.terrified or actor.braced:
+		return "scared"
+	if float(actor.hp) / actor.max_hp <= 0.3:
+		return "low"
+	return "calm"
 
 
 func _float(slot: int, text: String, color: Color) -> void:
@@ -388,10 +496,10 @@ func _draw() -> void:
 	if not _encounter.is_empty():
 		_draw_room("corridor", 0.0)
 	elif _slide < 1.0:
-		_draw_room(_previous_room, -eased * size.x)
-		_draw_room(_room, (1.0 - eased) * size.x)
+		_draw_backdrop(_previous_room, -eased * size.x)
+		_draw_backdrop(_room, (1.0 - eased) * size.x)
 	else:
-		_draw_room(_room, 0.0)
+		_draw_backdrop(_room, 0.0)
 	draw_set_transform(Vector2.ZERO)
 	# Darker toward the top, so the caption and the number read over the room.
 	draw_rect(Rect2(0.0, 0.0, size.x, size.y * 0.5), Color(0, 0, 0, 0.28))
@@ -413,6 +521,16 @@ func _draw() -> void:
 	if fmod(_time, 1.2) < 0.8:
 		draw_circle(Vector2(12.0, 12.0), 4.0, BroadcastTheme.LIVE_RED)
 	draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(21.0, 17.0), "LIVE", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, BroadcastTheme.TEXT)
+
+
+## A room's backdrop: the 3D set's picture if it is showing that room, the
+## drawn room otherwise.
+func _draw_backdrop(room_id: String, offset: float) -> void:
+	if _set != null and GameSettings.stage_3d and _set.room_id == room_id and StageSet.has_set(room_id):
+		draw_set_transform(Vector2(offset, 0.0))
+		draw_texture_rect(_set.get_texture(), Rect2(Vector2.ZERO, size), false)
+	else:
+		_draw_room(room_id, offset)
 
 
 func _draw_room(room_id: String, offset: float) -> void:
@@ -628,58 +746,54 @@ func _draw_actor(slot: int) -> void:
 	if actor.spotlit and alive:
 		draw_set_transform(Vector2.ZERO)
 		draw_colored_polygon(PackedVector2Array([Vector2(at.x - 6.0, 0.0), Vector2(at.x + 6.0, 0.0), Vector2(at.x + 34.0 * scale_by, ground), Vector2(at.x - 34.0 * scale_by, ground)]), Color(1.0, 0.95, 0.7, 0.16))
-	# Shadow, then the figure in its own space: feet at the origin, y up is negative.
-	draw_set_transform(at, 0.0, Vector2(scale_by, scale_by * 0.3))
-	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
-	var turn := 0.0
-	var lift := 0.0
-	if lying:
-		# Falls over the moment they die or faint.
-		turn = PI * 0.5 * minf(1.0, (actor.dead_for if not alive else 1.0) * 5.0)
-		lift = -8.0 * scale_by
-	elif actor.running:
-		turn = 0.3
-	elif low:
-		turn = 0.16
-	if walking:
-		lift -= absf(sin(_time * 11.0 + actor.phase)) * 5.0 * scale_by
-	elif alive and not lying and _stare <= 0.0:
-		lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
-	draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
-	# The dead are greyed out, and so, less, is anyone away on a segment.
-	var grey := 0.0 if alive else 0.65
-	if alive and actor.away:
-		grey = 0.45
-	var suit := _tint(actor, actor.suit, grey)
-	var skin := _tint(actor, actor.skin, grey)
-	var hair := _tint(actor, actor.hair, grey)
-	var dark := _tint(actor, actor.suit.darkened(0.45), grey)
 	# On their knees at 1 HP.
 	var legs := 16.0 if brink else 30.0
-	var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
-	draw_rect(Rect2(-10.0 + stride, -legs, 8.0, legs), dark)
-	draw_rect(Rect2(2.0 - stride, -legs, 8.0, legs), dark)
-	var waist := -legs
-	var arms_up := actor.braced or actor.knock > 0.2
-	draw_rect(Rect2(-19.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
-	draw_rect(Rect2(13.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
-	draw_rect(Rect2(-13.0, waist - 40.0, 26.0, 40.0), suit)
-	draw_rect(Rect2(-7.0, waist - 32.0, 14.0, 13.0), _tint(actor, Color("f4ecff"), grey))
-	draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(-7.0, waist - 21.0), str(slot + 1), HORIZONTAL_ALIGNMENT_CENTER, 14.0, 12, Color("07060c"))
-	var face := "calm"
-	if not alive:
-		face = "dead"
-	elif actor.fainted:
-		face = "out"
-	elif _stare > 0.0:
-		face = "stare"
-	elif actor.knock > 0.2 or brink or actor.terrified or actor.braced:
-		face = "scared"
-	elif low:
-		face = "low"
-	draw_head(self, Vector2(0.0, waist - 53.0), skin, hair, actor.hair_style, face)
-	if actor.shielded and alive:
-		draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
+	var on_set := _figures_on_set()
+	if on_set:
+		# The set's model is the figure; only what goes over it is drawn here.
+		if actor.shielded and alive:
+			draw_set_transform(Vector2.ZERO)
+			draw_arc(Vector2(at.x, ground - (legs + 30.0) * scale_by), 44.0 * scale_by, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
+	else:
+		# Shadow, then the figure in its own space: feet at the origin, y up is negative.
+		draw_set_transform(at, 0.0, Vector2(scale_by, scale_by * 0.3))
+		draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
+		var turn := 0.0
+		var lift := 0.0
+		if lying:
+			# Falls over the moment they die or faint.
+			turn = PI * 0.5 * minf(1.0, (actor.dead_for if not alive else 1.0) * 5.0)
+			lift = -8.0 * scale_by
+		elif actor.running:
+			turn = 0.3
+		elif low:
+			turn = 0.16
+		if walking:
+			lift -= absf(sin(_time * 11.0 + actor.phase)) * 5.0 * scale_by
+		elif alive and not lying and _stare <= 0.0:
+			lift -= (0.5 + 0.5 * sin(_time * 2.4 + actor.phase)) * 1.6 * scale_by
+		draw_set_transform(at + Vector2(0.0, lift), turn, Vector2(scale_by, scale_by))
+		# The dead are greyed out, and so, less, is anyone away on a segment.
+		var grey := 0.0 if alive else 0.65
+		if alive and actor.away:
+			grey = 0.45
+		var suit := _tint(actor, actor.suit, grey)
+		var skin := _tint(actor, actor.skin, grey)
+		var hair := _tint(actor, actor.hair, grey)
+		var dark := _tint(actor, actor.suit.darkened(0.45), grey)
+		var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
+		draw_rect(Rect2(-10.0 + stride, -legs, 8.0, legs), dark)
+		draw_rect(Rect2(2.0 - stride, -legs, 8.0, legs), dark)
+		var waist := -legs
+		var arms_up := actor.braced or actor.knock > 0.2
+		draw_rect(Rect2(-19.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
+		draw_rect(Rect2(13.0, waist - (62.0 if arms_up else 38.0), 6.0, 26.0), suit.darkened(0.15))
+		draw_rect(Rect2(-13.0, waist - 40.0, 26.0, 40.0), suit)
+		draw_rect(Rect2(-7.0, waist - 32.0, 14.0, 13.0), _tint(actor, Color("f4ecff"), grey))
+		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(-7.0, waist - 21.0), str(slot + 1), HORIZONTAL_ALIGNMENT_CENTER, 14.0, 12, Color("07060c"))
+		draw_head(self, Vector2(0.0, waist - 53.0), skin, hair, actor.hair_style, _face(actor))
+		if actor.shielded and alive:
+			draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)
 	# Everything from here is drawn upright, in stage space.
 	draw_set_transform(Vector2.ZERO)
 	var top := ground - (legs + 70.0) * scale_by
