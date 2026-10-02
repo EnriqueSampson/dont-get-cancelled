@@ -590,11 +590,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var escape := key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE
 	var cancel: bool = escape or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
-	# Esc backs out of one thing at a time: the pause menu, a card in hand,
-	# and with nothing to back out of it opens the pause menu.
+	# Esc backs out of one thing at a time: the pause menu, a page of the
+	# title screen, a card in hand, and with nothing to back out of it
+	# opens the pause menu.
 	if escape and menu.visible:
 		if not menu.title:
 			menu.visible = false
+		else:
+			menu.back()
 		get_viewport().set_input_as_handled()
 	elif cancel and _selected_card >= 0 and not _busy and _mid_episode():
 		_selected_card = -1

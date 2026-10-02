@@ -88,6 +88,19 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## A title screen with a menu (October 2, 2026)
+
+The game used to open on the three save slots. It now opens on a front page: the name, a line-up of seven contestants who blink, and a menu.
+
+- **Continue** goes straight into the save last played, and says which it is ("Save 1 · Season 8, episode 3"). It isn't there until there is a save.
+- **New game** leads to the save slots, with the empty ones marked START HERE. A slot in use can be carried on or deleted from there. If every slot is in use it says so.
+- **Load game** leads to the same slots, for carrying a save on. It isn't there with no saves.
+- **Settings** is a page: volume, full screen, rooms in 3D or drawn, and the sound desk. They used to be a row of buttons under the slots. The pause menu keeps its own row.
+- **Credits** is a page of its own, built from the handbook's credits so there is one list to keep. **Handbook** opens the handbook, and **Quit** quits.
+- Esc on any page goes back to the front page. The studio's lights are behind all of it.
+
+`tests/ui_shots.gd` shoots the front page and each page (`title.png`, `title_new.png`, `title_load.png`, `title_settings.png`, `title_credits.png`). Not in the 0.3.0 build.
+
 ## Version 0.3.0 (October 2, 2026)
 
 Everything since 0.2.0, packaged: sound, index cards, the deck wall, the first day with Dot, a group of three, the close-up, hits and smashes, slower money, finales, the storyboard, the green room, sponsor logos, the defiance ladder and bribes. `tools/export.sh` now keeps only the current version's zips at the top of `builds/` and moves older ones to `builds/old/`.

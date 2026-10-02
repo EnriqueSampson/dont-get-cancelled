@@ -60,7 +60,11 @@ func _run() -> void:
 	var title := ShowFlow.MenuOverlay.new()
 	var title_viewport := _viewport(SIZE, title)
 	title.show_title(saves, 1)
-	await _save(title_viewport, "%s/title.png" % folder)
+	await _save_and_keep(title_viewport, "%s/title.png" % folder)
+	for page: String in ["new", "load", "settings", "credits"]:
+		title.call("_show_page", page)
+		await _save_and_keep(title_viewport, "%s/title_%s.png" % [folder, page])
+	title_viewport.queue_free()
 	var pause := ShowFlow.MenuOverlay.new()
 	var pause_viewport := _viewport(SIZE, pause)
 	pause.show_pause("Leaving now restarts this episode from its casting call.")

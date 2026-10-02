@@ -52,6 +52,15 @@ func _run_menu(path: String) -> void:
 	_check(_flow.menu.visible and _flow.menu.title and not _flow.network.visible and _flow.profile == null, "with save slots, the game opens on the title screen")
 	_flow.call("_unhandled_input", escape)
 	_check(_flow.menu.visible and _flow.menu.title, "Esc doesn't close the title screen")
+	_check(str(_flow.menu.get("_page")) == "main" and _has_button(_flow.menu, "NEW GAME") and not _has_button(_flow.menu, "CONTINUE ▶") and not _has_button(_flow.menu, "LOAD GAME"), "with no saves, its front page offers a new game and nothing to continue or load")
+	for page: String in ["settings", "credits", "new"]:
+		_flow.menu.call("_show_page", page)
+		await process_frame
+		var shown := str(_flow.menu.get("_page")) == page
+		if page != "new":
+			_flow.call("_unhandled_input", escape)
+			_check(shown and str(_flow.menu.get("_page")) == "main" and _flow.menu.visible, "the %s page opens, and Esc goes back to the front page" % page)
+	_check(_has_button(_flow.menu, "START HERE ▶"), "new game leads to the save slots, and an empty one says start here")
 	_flow.menu.slot_chosen.emit(2)
 	_check(not _flow.menu.visible and not _flow.network.visible and _flow.episode != null and _flow.coach.visible and _flow.profile.path == Profile.slot_path(folder, 2) and ShowFlow.GameSettings.last_slot == 2, "picking an empty slot starts a new game there: straight to the desk, on its first day")
 	_flow.coach.emit_signal("ok_pressed")
@@ -94,10 +103,18 @@ func _run_menu(path: String) -> void:
 	await process_frame
 	_check(_flow.overlay.visible and _flow.season.episode_index == 1 and _flow.season.shop_pending and _flow.season.budget == 123 and is_instance_valid(_flow.overlay.get("_shop")), "a game left in the shop comes back to the shop, with its budget")
 	_flow.call("_open_title")
+	await process_frame
+	_check(_has_button(_flow.menu, "CONTINUE ▶") and _has_button(_flow.menu, "LOAD GAME"), "with a save, the front page offers to continue it, and to load")
+	_flow.menu.call("_show_page", "load")
 	_flow.menu.set("_deleting", 2)
 	_flow.menu.call("_build_title")
 	await process_frame
-	_check(_flow.menu.visible and _flow.menu.title, "the title screen can ask before deleting a save")
+	_check(_flow.menu.visible and _flow.menu.title and _has_button(_flow.menu, "YES, DELETE IT"), "the save slots can ask before deleting a save")
+	_flow.menu.call("back")
+	await process_frame
+	(_find_button(_flow.menu, "CONTINUE ▶") as Button).pressed.emit()
+	_check(not _flow.menu.visible and _flow.profile != null and _flow.profile.path == Profile.slot_path(folder, 2), "and continue goes straight into the save last played")
+	_flow.call("_open_title")
 	screen.free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):
@@ -576,6 +593,23 @@ func _walk(episode: Episode, room: int) -> void:
 			return
 		_flow.set("_skip", true)
 		await process_frame
+
+
+## The button under `node` with `text` on it, or null.
+func _find_button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if child is Button and (child as Button).text == text:
+			return child
+		var found := _find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+
+func _has_button(node: Node, text: String) -> bool:
+	return _find_button(node, text) != null
 
 
 ## Skips whatever is playing out and waits for it to finish.
