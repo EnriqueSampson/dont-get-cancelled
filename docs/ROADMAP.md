@@ -75,6 +75,33 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 - **Sim, 200 seasons, everything unlocked, every season with the switch** (`balance_sim.gd -- 200 plug`): the cautious bot pulls every plug it can and the gambler only for someone the audience already knows. Cautious renewed in 88 (86 without), gambler in 92 (76 without), with half the deaths (0.3 an episode against 0.6). The gambler pulls a plug in 43% of episodes. With 25% dead air instead of 15% it is 84 and 86. So the switch is the first thing in the game that makes gambling the better strategy, which is what playtest question 2 is looking for. It sits at the end of the resistance tree, so only a player who has earned about 15 trust gets it.
 - `tests/ui_shots.gd` now also shoots the kill switch's question and the moment after the plug is pulled, on both screens.
 
+## Every room is a set (October 1, 2026)
+
+The developer liked flat contestants in a 3D room "for sure", so all fifteen rooms have a 3D set now. Each shows its rule, as the drawn rooms did.
+
+| Room | What is in it |
+|---|---|
+| The Green Room | Sofa, television, bookcase, coffee machine. "REMEMBER: YOU SIGNED THE WAIVER" |
+| Blade Hall | Four blades on pendulums swinging between the contestants, two saws turning, spikes along the wall |
+| The Splash Zone | Water over the floor, a bath, a shower, pipes that drip |
+| The Dark Corridor | One swinging bulb, and four pairs of eyes that blink |
+| The Boiler Room | A tank, a furnace that flickers, pipes, two cogs turning |
+| The Infirmary | Two beds, a drip stand, a heart monitor, a red cross |
+| The Sponsor Lounge | Sofas, a bar with stools and drinks. "TONIGHT'S SUFFERING IS SPONSORED" |
+| The Confessional | A wooden booth, a camera on a stand with a red light, candles. "TELL US EVERYTHING" |
+| The Meat Locker | Hams, ribs and a fish swinging on hooks, blocks of ice, icicles, two fridges |
+| The Viewing Gallery | Two rows of audience behind glass, shifting in their seats, and an APPLAUSE sign that blinks |
+| The Prop Armoury | Weapon racks, swords and spears on the wall, blasters on a table, targets. "PROPS. PROBABLY." |
+| The Ball Pit | Ninety balls, soft-play blocks, a slide. "SOFT PLAY (TERMS APPLY)" |
+| The Chapel of Rest | A stained-glass window, an altar with candles, pews, a coffin |
+| The Service Lift | Steel doors, a floor indicator blinking B3, a button panel, containers |
+| The Finale Stage | Red curtains, a podium with a trophy, speakers, sweeping spotlights, FINALE in gold with chasing bulbs |
+
+- **How a set is made.** A room is a list of props in `StageSet.SETS`: a model from a kit, a plain shape, a sign, a light, a scatter of balls or a row of audience, each with where it goes and, if it moves, how (swing, spin, bob, blink, drip, flicker). Adding to a room is adding a line.
+- **Where the models come from.** 74 models from eight of Kenney's kits, all public domain, under 2 MB in all, listed in `CREDITS.md`. The blades, the booth, the tank, the lift, the stage and the audience are plain shapes built in code.
+- **Frame rate.** The stage alone, at the control room's size, vsync off: the slowest room as a set ran at 83 frames a second (the Viewing Gallery), against 88 for the slowest drawn room. A room where nothing moves is rendered once; one where something does, on every other frame.
+- **Not done:** the corridor between rooms (where encounters happen) is still drawn. ROOMS: DRAWN in the menu still shows the old drawn rooms.
+
 ## Flat contestants in rooms with depth (October 1, 2026)
 
 The developer, on seeing the wardrobe drawn: "I like this art style more, I think I prefer it over the 3D contestants." So the contestants are 2D for good, with more life in their faces, and the rooms behind them can be 3D.
@@ -85,7 +112,7 @@ The developer, on seeing the wardrobe drawn: "I like this art style more, I thin
 - **The 3D room costs nothing now.** Nothing in it moves, so it is rendered when the room or its size changes and then left alone.
 - The menu's switch is now ROOMS: 3D / DRAWN.
 
-Only the Green Room has a 3D set. The other fourteen are drawn, and are the next thing to build if the developer likes the mix.
+(Only the Green Room had a set at this point. The developer liked the mix, and the other fourteen followed: see above.)
 
 ## Who turns up (October 1, 2026)
 

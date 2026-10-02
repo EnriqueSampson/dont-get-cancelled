@@ -12,14 +12,13 @@ Everything below was confirmed to download from this Mac without a browser or an
 
 ## In the game now
 
-![Six rooms on the stage. The Green Room, top left, is a 3D set with furniture; the others are drawn. In every one the contestants are flat figures, one of them with a speech bubble](images/stage-rooms.png)
+![Six rooms on the stage as 3D sets, with drawn contestants standing in each](images/stage-rooms.png)
 
-*Six rooms. The Green Room (top left) is a 3D set; the rest are drawn. The contestants are drawn in all of them.*
+*Six of the fifteen rooms. The rest: [stage-rooms-2.png](images/stage-rooms-2.png), [stage-rooms-3.png](images/stage-rooms-3.png).*
 
 - **The contestants are 2D,** and stay that way: the developer saw them beside a 3D model and preferred them. They blink, glance about, frown and talk in speech bubbles.
-- **A room can be a 3D set behind them.** So far only the Green Room is: furniture from Kenney's Furniture Kit, recoloured, with the flat figures standing in front of it. ROOMS: 3D / DRAWN in the menu switches it off, to compare.
-- **It is free to draw:** nothing in the room moves, so it is rendered once and kept.
-- **How it is built:** `scripts/ui/panels/stage_set.gd` is a small 3D room with a fixed camera, placed so the floor meets the figures' feet and the furniture is to their scale. `stage_view.gd` draws its picture in place of the drawn room. A room gets a set by adding it to `StageSet.SETS`.
+- **Every room is a 3D set behind them.** 74 models from eight of Kenney's kits (public domain, under 2 MB), plus plain shapes built in code for what no kit has: the pendulum blades, the confessional booth, the boiler tank, the lift, the stage, the audience. `CREDITS.md` lists the kits. ROOMS: 3D / DRAWN in the menu switches the sets off, to compare.
+- **How a set is built:** `scripts/ui/panels/stage_set.gd` holds each room as a list of props, a line each: what it is, where it goes, how it moves. The camera is fixed and placed so the floor meets the figures' feet and the furniture is to their scale.
 
 ## The contestants
 
@@ -41,7 +40,7 @@ All CC0. Only the files a room uses are copied in, to `assets/third_party/<pack>
 |---|---|---|---|---|
 | KayKit Mini-Game Variety Pack 1.2 | [itch.io](https://kaylousberg.itch.io/kay-kit-mini-game-variety-pack) | CC0 | 15 MB | Swipers, a spike roller, targets, bombs, gates, hoops, barriers, team-coloured floor tiles. The closest thing to a deadly obstacle course |
 | KayKit Platformer Pack 1.0 (free tier) | [itch.io](https://kaylousberg.itch.io/kaykit-platformer) | CC0 | 22 MB (5 MB as glTF) | Platforms, arches, pipes, railings, springs, arrows and a FINISH sign, each in four colours. The set the rooms are built from |
-| Kenney Platformer Kit | [kenney.nl](https://kenney.nl/assets/platformer-kit) | CC0 | 4.6 MB | Saw, spike blocks, spike traps, conveyor belt, bomb, lever, button, crates, barrels |
+| Kenney Platformer Kit (**in**: 7 models) | [kenney.nl](https://kenney.nl/assets/platformer-kit) | CC0 | 4.6 MB | Saw, spike blocks, spike traps, conveyor belt, bomb, lever, button, crates, barrels |
 | KayKit Halloween Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0) | CC0 | 5 MB | The Chapel, and what a death leaves behind |
 | KayKit Restaurant Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0) | CC0 | 10 MB | The Sponsor Lounge, craft services, the Green Room |
 | KayKit Space Base Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0) | CC0 | 5 MB | Corridors and the Lift: sterile, corporate, slightly wrong |
@@ -51,7 +50,7 @@ All CC0. Only the files a room uses are copied in, to `assets/third_party/<pack>
 
 | Pack | Source | Licence | Size | What for |
 |---|---|---|---|---|
-| Kenney Furniture Kit (**in**: 13 models, 216 KB) | [kenney.nl](https://kenney.nl/assets/furniture-kit) | CC0 | 5 MB (2 MB as glTF) | Desks, desk chairs, computer screens and keyboards, a vintage television with an antenna, speakers, lamps, a coffee machine, sofas, plants, cardboard boxes |
+| Kenney Furniture Kit (**in**: 31 models) | [kenney.nl](https://kenney.nl/assets/furniture-kit) | CC0 | 5 MB (2 MB as glTF) | Desks, desk chairs, computer screens and keyboards, a vintage television with an antenna, speakers, lamps, a coffee machine, sofas, plants, cardboard boxes |
 | KayKit Furniture Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0) | CC0 | 3.5 MB | More of the same in the KayKit look: shelves, tables, rugs |
 | KayKit Prototype Bits | [GitHub](https://github.com/KayKit-Game-Assets/KayKit-Prototype-Bits-1.0) | CC0 | 5.5 MB | Plain blocks, doors and signs for walls and anything we haven't found |
 
@@ -106,7 +105,7 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 ## What needs the developer
 
-- **A verdict on flat contestants in a 3D room.** Play an episode's first room, then switch ROOMS to DRAWN in the menu and play it again. If the mix works, the other fourteen rooms get sets.
+- **A look at the fifteen rooms in play.** Each was checked as a still picture, not in motion. Say which rooms look wrong or empty.
 - **Ears.** Claude can't hear. The plan for sound is a page in the game that plays three candidates for each moment (three gasps, three hits, three stings for 1 HP), and you pick.
 - **The gasp and the boo.** Freesound has both under CC0 but its downloads need a login: either download a few (search "crowd gasp", filter by "Creative Commons 0") and drop them in a folder, or we make a gasp from the applause recordings and see if it passes.
 
@@ -118,8 +117,8 @@ The tracks were chosen by title and reputation. Nobody listened to them. Each is
 
 ## Order of work
 
-1. **The developer plays the Green Room** and says whether 3D rooms behind the drawn contestants are worth it.
-2. **If yes, the rooms,** one at a time: a set in `StageSet.SETS`, with props from the packs above and a hazard or two.
+1. **The rooms: done.** All fifteen have sets. The corridor is still drawn.
+2. **Hazards on the stage:** when a card is played, the thing it names could appear in the room (a wrecking ball, a falling anvil). Not started.
 3. **Sound:** the Kenney packs, the crowd, and the listening page.
 4. **Card art,** if the cue cards want pictures.
 5. **The control room:** furniture, then the studio props.
