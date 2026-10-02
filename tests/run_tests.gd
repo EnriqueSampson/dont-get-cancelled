@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1623,6 +1623,155 @@ func _test_ranks_and_desk() -> void:
 	var dragged := Season.new(80, desk)
 	dragged.begin_episode()
 	_check(is_equal_approx(dragged.rival_drag, 0.05) and is_equal_approx(dragged.budget_rate, 0.1), "a friend in scheduling slows the other desks, and ad rates raise the budget")
+	_finished = true
+
+
+func _test_kill_switch() -> void:
+	var has := func(events: Array[Dictionary], kind: String) -> bool: return events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == kind)
+	var unplugged := _episode([_contestant("plain", 5)], ["wrecking"], [], [])
+	_play(unplugged, "wrecking", 0)
+	_check(unplugged.plug_victim() == null and unplugged.pull_plug([]).is_empty() and unplugged.plugs_pulled == 0, "without the kill switch there is no plug to pull")
+	var doomed := _contestant("plain", 5)
+	var witness := _contestant("plain", 20)
+	var beloved := _contestant("beloved", 20)
+	var episode := _episode([doomed, witness, beloved], ["wrecking", "laser", "wrecking", "wrecking"], [], [], 9, {"plugs": 1})
+	episode.hand.assign(["wrecking", "laser", "wrecking", "wrecking"])
+	_play(episode, "laser", 0)
+	var spectacle := doomed.spectacle
+	var events := _play(episode, "wrecking", 0)
+	_check(not doomed.is_alive() and episode.plug_victim() == doomed and witness.defiance == 1 and episode.deaths_here == 1 and has.call(events, "death"), "a lethal hit lands in the rules and waits on the plug")
+	var full := int(episode.results()["total"])
+	var cut := episode.pull_plug(events)
+	_check(doomed.is_alive() and doomed.hp == 3 and is_equal_approx(doomed.spectacle, spectacle) and witness.defiance == 0 and episode.deaths_here == 0 and doomed.shock_scale == 1.0, "pulling the plug: the hit never lands, earns nothing, and nobody saw anyone die")
+	_check(has.call(cut, "plug") and not has.call(cut, "death") and not has.call(cut, "unrest") and not has.call(cut, "hit"), "the lethal hit, the death and the grief become one plug event")
+	_check(episode.trust == Content.PLUG_TRUST and episode.plugs_left == 0 and episode.plugs_pulled == 1 and episode.plug_victim() == null, "the contestants trust you for it, and it is spent")
+	var dead_air := int(episode.results()["total"])
+	episode.plugs_pulled = 0
+	var bright := int(episode.results()["total"])
+	episode.plugs_pulled = 1
+	_check(is_equal_approx(episode.dead_air_factor(), 1.0 - Content.PLUG_DEAD_AIR) and dead_air == roundi(bright * (1.0 - Content.PLUG_DEAD_AIR)) and full != dead_air, "dead air costs the episode a share of its viewers")
+	var again := _play(episode, "wrecking", 0)
+	_check(not doomed.is_alive() and episode.plug_victim() == null and has.call(again, "death"), "once an episode: the next lethal hit airs")
+	var grief := beloved.defiance
+	_check(grief == 1 and witness.defiance == 1, "and the group sees that one")
+	var aired := _contestant("plain", 5)
+	var calm := _episode([aired, _contestant("plain", 20)], ["wrecking"], [], [], 9, {"plugs": 1})
+	_play(calm, "wrecking", 0)
+	calm.let_it_air()
+	_check(not aired.is_alive() and calm.plug_victim() == null and calm.plugs_left == 1 and calm.deaths_here == 1, "letting it air keeps the switch for later")
+	var later := _contestant("plain", 5)
+	var moved := _episode([later, _contestant("plain", 20)], ["wrecking"], [], ["green", "blades"], 9, {"plugs": 1})
+	_play(moved, "wrecking", 0)
+	moved.next_room()
+	_check(moved.plug_victim() == null and not later.is_alive(), "the moment passes as soon as the show moves on")
+	var bleeder := _contestant("plain", 1)
+	var bled := _episode([bleeder, _contestant("plain", 20)], [], [], ["green", "blades"], 9, {"plugs": 1})
+	bleeder.bleed = 2
+	bled.next_room()
+	_check(not bleeder.is_alive() and bled.plug_victim() == null, "bleeding out on the way into a room is not a hit the plug can stop")
+	var first := _contestant("plain", 2)
+	var second := _contestant("plain", 2)
+	var crowd := _episode([first, second], ["ceiling"], [], [], 9, {"plugs": 1})
+	var both := _play(crowd, "ceiling", -1)
+	var victim := crowd.plug_victim()
+	var spared := crowd.pull_plug(both)
+	_check(victim == first and first.is_alive() and not second.is_alive() and has.call(spared, "death") and has.call(spared, "plug"), "a hit on everyone: the plug saves the first to die, not the rest")
+	var target := _contestant("fragile", 3)
+	var raided := _episode([target], [], [], ["green", "blades"], 9, {"plugs": 1, "cut_in": {"desk": 4, "room": 1, "card": "blade"}})
+	raided.next_room(true)
+	var landed := raided.resolve_cut_in()
+	_check(raided.plug_victim() == target and raided.pull_plug(landed).any(func(event: Dictionary) -> bool: return str(event["kind"]) == "cutin") and target.hp == 3, "another desk's cut-in can be unplugged too")
+	var profile := Profile.new()
+	profile.bought.append_array(["contact", "calm", "mole", "killswitch"])
+	var season := Season.new(41, profile)
+	season.begin_episode()
+	_check(Network.tree_of("killswitch") == "resistance" and season.plugs == 1 and season.episode.plugs_left == 1, "the kill switch is on the resistance tree and arms every episode")
+	season.episode.plugs_pulled = 1
+	season.end_episode()
+	var saved := Season.from_dict(season.to_dict(), profile)
+	_check(season.plugs_pulled == 1 and saved.plugs_pulled == 1, "the season counts the plugs pulled, and keeps the count when saved")
+	season.state = Season.State.CANCELLED
+	profile.add_season(season)
+	var seen := PackedStringArray()
+	for step in range(8):
+		var beat := Story.next_beat(profile)
+		if beat.is_empty():
+			break
+		seen.append(str(beat["id"]))
+		Story.settle(beat, profile)
+	_check(profile.plugs_pulled == 1 and seen.has("plug") and Story.colleague_line("wendell", profile).contains("desk"), "the System notices the power cut, and Wendell knows where the switch is")
+	_finished = true
+
+
+func _test_room_props() -> void:
+	var used := {}
+	var known := true
+	for node_id: String in Network.NODES:
+		var node: Dictionary = Network.NODES[node_id]
+		if node.has("prop"):
+			known = known and Network.PROPS.has(node["prop"]) and Network.describe(node_id).ends_with(str(Network.PROPS[node["prop"]]))
+			used[node["prop"]] = true
+	_check(known and used.size() == Network.PROPS.size(), "every prop belongs to a node, and the node's description says what it puts in the room")
+	var profile := Profile.new()
+	_check(profile.props().is_empty(), "a new showrunner's corner is moving boxes")
+	profile.bought.append_array(["yourdesk", "idle1", "shelf2"])
+	profile.ranks["idle1"] = 3
+	var props := profile.props()
+	_check(props.size() == 2 and props.has("sets") and int(props["late"]) == 3, "the room gets what the owned nodes put there, a ranked node once per rank")
+	_finished = true
+
+
+func _test_channel_13() -> void:
+	var profile := Profile.new()
+	_check(not Story.channel_open(profile) and Story.next_transmission(profile).is_empty(), "a new showrunner's set has no Channel 13")
+	profile.bought.append("contact")
+	profile.seasons_played = 2
+	var beats := PackedStringArray()
+	for step in range(6):
+		var beat := Story.next_beat(profile)
+		if beat.is_empty():
+			break
+		beats.append(str(beat["id"]))
+		Story.settle(beat, profile)
+	_check(beats.has("channel") and Story.channel_open(profile), "once Wendell is in touch, the green room says where to look")
+	var first := Story.next_transmission(profile)
+	Story.watch(first, profile)
+	Story.watch(first, profile)
+	_check(str(first["id"]) == "ratecard" and profile.watched == ["ratecard"] and profile.trust == Story.TRANSMISSION_TRUST and profile.trust_total == Story.TRANSMISSION_TRUST, "the first transmission is there at once, and watching it earns a little trust, once")
+	_check(Story.next_transmission(profile).is_empty(), "the rest wait until they trust you more")
+	profile.trust_total = 6
+	var second := Story.next_transmission(profile)
+	Story.watch(second, profile)
+	profile.seasons_played = 4
+	_check(str(second["id"]) == "hundred" and str(Story.next_transmission(profile)["id"]) == "form" and Story.channel_progress(profile) == Vector2i(2, Story.CHANNEL.size()), "they come in order, one leading to the next")
+	var sound := true
+	var ids := {}
+	for item in Story.CHANNEL:
+		var when: Dictionary = item["when"]
+		sound = sound and not ids.has(item["id"]) and not str(item["text"]).is_empty()
+		sound = sound and (not when.has("owns") or Network.NODES.has(when["owns"])) and (not when.has("watched") or ids.has(when["watched"]))
+		ids[item["id"]] = true
+	_check(sound, "every transmission has its own id and words, and waits only on real nodes and earlier transmissions")
+	var season := Season.new(17, profile)
+	season.begin_episode()
+	var leaving := season.group[0]
+	var runner := season.group[1]
+	season.write_out(leaving)
+	runner.escaped = true
+	season.end_episode()
+	var saved := Season.from_dict(season.to_dict(), profile)
+	_check(season.spared == [leaving.display_name, runner.display_name] and saved.spared == season.spared, "the season remembers who it sent home alive, and keeps them when saved")
+	season.state = Season.State.CANCELLED
+	profile.spared.assign(["someone earlier"])
+	profile.add_season(season)
+	_check(profile.spared == [runner.display_name, leaving.display_name, "someone earlier"], "and they go on the ledger, newest first")
+	var folder := "user://test_channel_%d" % (randi() % 1000000)
+	profile.path = Profile.slot_path(folder, 1)
+	profile.save()
+	var loaded := Profile.load_from(profile.path)
+	_check(loaded.watched == profile.watched and loaded.spared == profile.spared, "what you've watched and who you've spared are saved")
+	DirAccess.remove_absolute(profile.path)
+	DirAccess.remove_absolute(folder)
 	_finished = true
 
 

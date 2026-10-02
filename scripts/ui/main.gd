@@ -93,6 +93,8 @@ func _build() -> void:
 	flow.overlay = ResultsOverlay.new()
 	add_child(flow.overlay)
 	flow.network = NetworkOverlay.new()
+	# No corner to turn round to on the flat screen: the Network offers Channel 13.
+	flow.network.offer_channel = true
 	add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	add_child(flow.story)

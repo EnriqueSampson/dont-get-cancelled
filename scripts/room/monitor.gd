@@ -14,6 +14,14 @@ const CHIN := 0.03
 const DEPTH := 0.07
 const CASING := Color("2b2824")
 const TRIM := Color("4d483f")
+## A new showrunner's sets were bought one at a time from wherever was
+## selling: their casings don't match (set_condition()).
+const WORN_CASINGS: Array[Color] = [Color("7a6f5c"), Color("4a484e"), Color("5a4433"), Color("2b2824")]
+const WORN_TRIM := Color("6a6152")
+const TAPE := Color("cfc39a")
+## The Head of Programming's sets.
+const EXECUTIVE_CASING := Color("121116")
+const EXECUTIVE_TRIM := Color("b8933d")
 const SCREEN_SHADER: Shader = preload("res://scripts/room/monitor.gdshader")
 
 ## The 2D panel on the screen.
@@ -26,6 +34,13 @@ var _label: Label3D
 var _viewport: SubViewport
 var _glass: ShaderMaterial
 var _lamp: StandardMaterial3D
+var _casing: StandardMaterial3D
+var _trim: StandardMaterial3D
+var _knobs: Array[MeshInstance3D] = []
+## The static the set holds when no burst is playing (set_static()).
+var _held_static := 0.0
+## A strip of tape holding a worn set's corner together, once there is one.
+var _tape: MeshInstance3D
 
 
 ## `pixels` is the panel's size in 2D pixels (it sets the monitor's size);
@@ -64,12 +79,15 @@ func _init(content: Control, pixels: Vector2i, caption: String, render_scale: in
 	add_child(screen)
 
 	var chin_y := -screen_size.y * 0.5 - CHIN * 0.5
-	_part(BoxMesh.new(), Vector3(screen_size.x + SIDE * 2.0, screen_size.y + TOP + CHIN, DEPTH), Vector3(0.0, (TOP - CHIN) * 0.5, -DEPTH * 0.5 - 0.002), _matte(CASING))
+	_casing = _matte(CASING)
+	_trim = _matte(TRIM)
+	_part(BoxMesh.new(), Vector3(screen_size.x + SIDE * 2.0, screen_size.y + TOP + CHIN, DEPTH), Vector3(0.0, (TOP - CHIN) * 0.5, -DEPTH * 0.5 - 0.002), _casing)
 	# A lighter lip along the top of the chin, where the glass ends.
-	_part(BoxMesh.new(), Vector3(screen_size.x, 0.003, 0.004), Vector3(0.0, -screen_size.y * 0.5 - 0.0015, 0.0), _matte(TRIM))
+	_part(BoxMesh.new(), Vector3(screen_size.x, 0.003, 0.004), Vector3(0.0, -screen_size.y * 0.5 - 0.0015, 0.0), _trim)
 	for knob in range(2):
-		var dial := _part(CylinderMesh.new(), Vector3(0.014, 0.006, 0.014), Vector3(screen_size.x * 0.5 - 0.04 - knob * 0.022, chin_y, 0.002), _matte(TRIM))
+		var dial := _part(CylinderMesh.new(), Vector3(0.014, 0.006, 0.014), Vector3(screen_size.x * 0.5 - 0.04 - knob * 0.022, chin_y, 0.002), _trim)
 		dial.rotation.x = PI * 0.5
+		_knobs.append(dial)
 	_lamp = StandardMaterial3D.new()
 	_lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamp.albedo_color = BroadcastTheme.LIVE_RED
@@ -109,12 +127,35 @@ func set_scanlines(strength: float, spacing: float) -> void:
 
 ## Holds the picture at `amount` static (0 to 1): a camera with no signal.
 func set_static(amount: float) -> void:
+	_held_static = amount
 	_glass.set_shader_parameter("noise", amount)
 
 
-## A burst of static that clears over `seconds`, like a channel change.
+## A burst of static that clears over `seconds`, like a channel change,
+## back to whatever static the set is holding.
 func glitch(seconds: float) -> void:
-	create_tween().tween_method(func(amount: float) -> void: _glass.set_shader_parameter("noise", amount), 1.0, 0.0, seconds)
+	create_tween().tween_method(func(amount: float) -> void: _glass.set_shader_parameter("noise", maxf(amount, _held_static)), 1.0, 0.0, seconds)
+
+
+## How well kept the set is: "worn" (a new showrunner's: a casing that
+## matches none of the others, a knob gone, tape on a corner, a picture
+## that hums), "serviced", or "executive" (black and gold). `seed_value`
+## picks which kind of wear this set has, so the wall doesn't repeat itself.
+func set_condition(condition: String, seed_value: int) -> void:
+	var worn := condition == "worn"
+	var executive := condition == "executive"
+	_casing.albedo_color = WORN_CASINGS[seed_value % WORN_CASINGS.size()] if worn else (EXECUTIVE_CASING if executive else CASING)
+	_trim.albedo_color = WORN_TRIM if worn else (EXECUTIVE_TRIM if executive else TRIM)
+	_trim.metallic = 0.6 if executive else 0.0
+	_knobs[1].visible = not (worn and seed_value % 2 == 1)
+	_glass.set_shader_parameter("hum", 1.0 if worn and seed_value % 3 != 1 else 0.0)
+	var taped := worn and seed_value % 3 == 0
+	if taped and _tape == null:
+		# Across the top left corner, where the casing has come apart.
+		_tape = _part(BoxMesh.new(), Vector3(0.045, 0.012, 0.002), Vector3(-screen_size.x * 0.5 + 0.006, screen_size.y * 0.5 + 0.0, 0.003), _matte(TAPE))
+		_tape.rotation.z = -0.65
+	if _tape != null:
+		_tape.visible = taped
 
 
 ## Distance along the ray to this screen, or -1 if the ray misses it.

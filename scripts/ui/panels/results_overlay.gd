@@ -114,6 +114,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_row("In the corridors", "", "+%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
 		_row("The audience's favourite died", "", "x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)
+	if float(results.get("dead_air_factor", 1.0)) < 1.0:
+		_row("Dead air", "you pulled the plug", "x %s" % VitalsPanel.number(float(results["dead_air_factor"])), BroadcastTheme.DANGER)
 	if float(results["order_factor"]) < 1.0:
 		_row("Executive order broken", "", "x %s" % VitalsPanel.number(float(results["order_factor"])), BroadcastTheme.DANGER)
 	if not season.episode.demand.is_empty():

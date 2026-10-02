@@ -74,8 +74,8 @@ func _init() -> void:
 ## none); `locked` disables everything while a roll plays out.
 func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	_airtime.text = "AIRTIME  " + ("●".repeat(episode.airtime) if episode.airtime > 0 else "NONE")
-	_notes.text = "\n".join(episode.airtime_notes)
-	_notes.visible = not episode.airtime_notes.is_empty()
+	_notes.text = "\n".join(episode.desk_notes())
+	_notes.visible = not _notes.text.is_empty()
 	_next.text = "WRAP\nEPISODE" if episode.is_last_room() else "NEXT ROOM\n▶"
 	_next.disabled = locked
 	for child in _hand.get_children():
