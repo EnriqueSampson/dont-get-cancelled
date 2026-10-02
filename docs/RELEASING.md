@@ -22,6 +22,8 @@ What comes out:
 | `dont-get-cancelled-<version>-linux.zip` | `DontGetCancelled.x86_64` and a README |
 | `README.txt` | The same note for players, to paste into the itch page |
 
+The top of `builds/` holds the current version's zips and the README, and nothing else: when the script runs, zips from any other version are moved to `builds/old/`. So everything at the top level is what to upload.
+
 `builds/` is git-ignored.
 
 ## Before uploading
@@ -39,13 +41,14 @@ What comes out:
 Later uploads are quicker with itch's `butler` tool (not installed here):
 
 ```sh
-butler push builds/dont-get-cancelled-0.2.0-windows.zip <user>/dont-get-cancelled:windows --userversion 0.2.0
-butler push builds/dont-get-cancelled-0.2.0-macos.zip   <user>/dont-get-cancelled:mac     --userversion 0.2.0
-butler push builds/dont-get-cancelled-0.2.0-linux.zip   <user>/dont-get-cancelled:linux   --userversion 0.2.0
+butler push builds/dont-get-cancelled-0.3.0-windows.zip <user>/dont-get-cancelled:windows --userversion 0.3.0
+butler push builds/dont-get-cancelled-0.3.0-macos.zip   <user>/dont-get-cancelled:mac     --userversion 0.3.0
+butler push builds/dont-get-cancelled-0.3.0-linux.zip   <user>/dont-get-cancelled:linux   --userversion 0.3.0
 ```
 
 ## What friends will run into
 
 - **The builds aren't signed.** Windows shows "Windows protected your PC" (More info, then Run anyway). macOS refuses a double-click the first time (right-click, Open), and on recent versions may call the app damaged: `xattr -cr "Don't Get Cancelled.app"` clears that. Signing and notarising for Mac needs an Apple Developer account ($99 a year).
 - **Saves** are per machine, under the user's Godot data folder (`app_userdata/Don't Get Cancelled/saves/`). A new build reads the old saves.
-- **Sound** is placeholder and has never been checked by ear. The pause menu can turn it down or off.
+- **Sound** is a first pass, picked by the developer on the sound desk. The pause menu can turn it down or off.
+- **A new save starts on the first day:** straight to the desk with Dot, the producer. A save from an earlier build that has aired a season doesn't get it.

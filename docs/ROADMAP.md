@@ -88,6 +88,12 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## Version 0.3.0 (October 2, 2026)
+
+Everything since 0.2.0, packaged: sound, index cards, the deck wall, the first day with Dot, a group of three, the close-up, hits and smashes, slower money, finales, the storyboard, the green room, sponsor logos, the defiance ladder and bribes. `tools/export.sh` now keeps only the current version's zips at the top of `builds/` and moves older ones to `builds/old/`.
+
+The first day was brought up to date before the build: Priya Fenwick arrives Sullen, and in the second room Dot points at her monitor and says what defiance is, what feeds it and what takes it off. Her note on the casting call covers bribes, and her note on the storyboard points at the finale's rule. Fourteen steps.
+
 ## Defiance has a ladder, bribes have a price list, and logos go everywhere (October 2, 2026)
 
 From the developer.

@@ -164,6 +164,8 @@ func _run() -> void:
 		await _skip_roll(flow)
 		await _shoot("%s/%s_first_day_room.png" % [folder, tag])
 		flow.coach.emit_signal("ok_pressed")
+		await _shoot("%s/%s_first_day_defiance.png" % [folder, tag])
+		flow.coach.emit_signal("ok_pressed")
 		flow.coach.emit_signal("ok_pressed")
 		flow.call("_on_next_pressed")
 		await _shoot("%s/%s_first_day_corridor.png" % [folder, tag])

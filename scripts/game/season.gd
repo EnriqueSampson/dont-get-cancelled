@@ -249,6 +249,7 @@ static func first_day_season(profile: Profile) -> Season:
 		contestant.perk = str(data["perk"])
 		contestant.max_hp = int(data["hp"])
 		contestant.hp = contestant.max_hp
+		contestant.defiance = int(data.get("defiance", 0))
 		contestant.look = CastGenerator.Wardrobe.roll(contestant.display_name, anyone, Content.FIRST_DAY_SEED)
 		season.candidates.append(contestant)
 		# They are three of the hundred, not three more.

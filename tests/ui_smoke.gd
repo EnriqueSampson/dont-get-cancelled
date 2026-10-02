@@ -527,6 +527,8 @@ func _run_first_day(path: String) -> void:
 	await _walk(episode, 1)
 	_check(episode.room == 1 and coach.visible and str(day.call("wants")) == "ok" and episode.closeup != null and str(coach.call("current_text")).contains(episode.closeup.display_name.to_upper()), "in the second room she explains its rule and the close-up")
 	coach.emit_signal("ok_pressed")
+	_check(str(coach.call("current_text")).contains("PRIYA FENWICK") and str(coach.call("current_text")).contains("SULLEN") and _flow.vitals[2].coached and not _flow.vitals[0].coached, "then defiance, on the one who came in with a grudge")
+	coach.emit_signal("ok_pressed")
 	coach.emit_signal("ok_pressed")
 	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")) and _flow.get("_orientation") != null, "then the desk is the player's")
 	_flow.call("_on_next_pressed")

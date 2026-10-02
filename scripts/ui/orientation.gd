@@ -39,12 +39,15 @@ const PRODUCER := {"name": "DOT", "role": "LEAD PRODUCER", "look": {
 ##   "after" (at the desk): the step waits for this before it shows, and
 ##     the desk is free meanwhile: "room" (the group has walked into the
 ##     second room) or "last" (the last room).
-##   "point": the monitor it is about, which gets a gold rim: "ratings" or
-##     "vitals".
+##   "point": the monitor it is about, which gets a gold rim: "ratings",
+##     "vitals" (all of them) or "defiant" (anyone with a grudge).
+##   "if": the step is passed over unless this holds: "defiance" (somebody
+##     alive has some).
 ## In a text, {target} is tonight's target, {first} the first contestant
 ## hit, {who} the one to hit now, {left} the airtime left, {spent} the
-## airtime a room gives, {closeup} who the cameras have picked and {rule}
-## the room's rule.
+## airtime a room gives, {closeup} who the cameras have picked, {rule} the
+## room's rule, and {grudge} and {tier} the first contestant with defiance
+## and what their monitor calls it.
 const STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've got six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "These three are yours: a monitor each. Hurting them is the show. Every point of damage is SPECTACLE, and it stays with them.\n\nThe gold number is what each one brings in if we stopped right now."},
@@ -56,6 +59,7 @@ const STEPS: Array[Dictionary] = [
 	{"wants": "play", "card": "laser", "on": "any", "point": "vitals", "text": "Before you play a card, point at it and read the monitors: each says what the hit would do and what it's WORTH in viewers.\n\nIt's worth less on {first}: the audience tires of one face, so a second hit in the same room counts a quarter less. Play PRECISION LASER where it's worth most."},
 	{"wants": "next", "text": "That's this room spent. Press NEXT ROOM."},
 	{"wants": "ok", "button": "GO ON", "after": "room", "text": "New room: full airtime, new cards. Every room has a rule, on the PROGRAMME monitor under its name. This one: {rule}\n\nAnd the cameras have picked {closeup} for a CLOSE-UP: hits on them count half again in here. It's someone else every room."},
+	{"wants": "ok", "button": "GO ON", "point": "defiant", "if": "defiance", "text": "See {tier} ● under {grudge}'s name? That's defiance: a grudge against the show. A small one is a sulk. Let it grow and it's sabotage, then a run for the door.\n\nWatching someone die feeds it. A heal card takes a point off. So does a bribe, after the show."},
 	{"wants": "ok", "button": "TAKE THE DESK", "text": "From here it's your show. One tip: hurt everyone early, while they're healthy and it's safe. Save the careful work for the last room.\n\nI'll be right here. Pretend I'm not."},
 	{"wants": "choice", "where": "corridor", "text": "The corridor. Now and then something is waiting between rooms, and you decide what the show does about it.\n\nNo wrong answers. Well. Some. Read what each one costs."},
 	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever they're at when you press WRAP EPISODE is what counts, so bring them as low as you dare. A card that MIGHT kill pays a GASP if they live.\n\nGone too far? BANDAGE DRONE buys a little back."},
@@ -68,8 +72,8 @@ const STEPS: Array[Dictionary] = [
 const NOTES := {
 	"results": "And we're clear! Every viewer is money, and this is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
 	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
-	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Empty chairs are filled from here. Pick who you like the look of.",
-	"routes": "Last thing, and then I'm off. You choose what kind of night it is. A harder one starts with viewers already watching, and it earns them. Nobody will think less of you for a regular episode. You don't need me any more.",
+	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Anyone with a grudge can be bribed down a point here: cheap the first time, dearer every time after. Empty chairs are filled from the stage door.",
+	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The line under the board is the season finale's rule, so you've four episodes to get ready for it. You don't need me any more.",
 }
 
 var index := 0
@@ -174,12 +178,22 @@ func settle(episode: Episode, place: String) -> void:
 	while not done():
 		if where() == "corridor" and place == "desk" and episode.is_last_room():
 			index += 1
+		elif place == "desk" and not waiting(episode, place) and str(step().get("if", "")) == "defiance" and _grudge(episode) == null:
+			index += 1
 		elif place == "desk" and not waiting(episode, place) and wants() == "play" and slots(episode).is_empty():
 			index += 1
 			while not done() and step().get("follows", false):
 				index += 1
 		else:
 			return
+
+
+## The first living contestant with a grudge, or null.
+func _grudge(episode: Episode) -> Contestant:
+	for contestant in episode.alive():
+		if contestant.defiance > 0:
+			return contestant
+	return null
 
 
 ## The step on show has been done. `slot` is who a card was played on.
@@ -201,4 +215,6 @@ func text(episode: Episode, target: int) -> String:
 		"spent": Content.AIRTIME_PER_ROOM,
 		"closeup": episode.closeup.display_name.to_upper() if episode.closeup != null else "someone",
 		"rule": str(episode.room_data()["text"]),
+		"grudge": _grudge(episode).display_name.to_upper() if _grudge(episode) != null else "someone",
+		"tier": str(Content.defiance_tier(_grudge(episode).defiance if _grudge(episode) != null else 1).get("name", "DEFIANCE")),
 	})

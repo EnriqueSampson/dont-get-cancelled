@@ -5,6 +5,10 @@
 #   tools/export.sh            every platform
 #   tools/export.sh macos      one of: windows, macos, linux
 #
+# builds/ holds this version's zips and nothing else: zips from any other
+# version are moved to builds/old/ first, so what is at the top is what
+# goes to itch.
+#
 # The project is copied to a temporary folder first and exported from the
 # copy, with the development tooling left out: the Godot AI editor plugin
 # and its autoload, the tests, the Blender tools and the docs. The working
@@ -24,6 +28,19 @@ trap 'rm -rf "$WORK"' EXIT
 
 echo "Exporting $NAME from a clean copy of the project..."
 mkdir -p "$SRC" "$OUT"
+
+# Earlier versions' zips step aside.
+for old in "$OUT"/dont-get-cancelled-*.zip; do
+	[ -e "$old" ] || continue
+	case "$(basename "$old")" in
+		"$NAME"-*) ;;
+		*)
+			mkdir -p "$OUT/old"
+			mv "$old" "$OUT/old/"
+			echo "Moved $(basename "$old") to builds/old/"
+			;;
+	esac
+done
 rsync -a \
 	--exclude '.git' --exclude '.godot' --exclude 'builds' --exclude '.claude' --exclude '.mcp.json' \
 	--exclude 'addons' --exclude 'tests' --exclude 'tools' --exclude 'docs' --exclude '*.md' \
@@ -74,5 +91,5 @@ if [ "$ONLY" = "all" ] || [ "$ONLY" = "linux" ]; then
 fi
 
 cp "$ROOT/tools/README-for-players.txt" "$OUT/README.txt"
-echo "Done:"
-ls -lh "$OUT"
+echo "Done. To upload:"
+ls -lh "$OUT" | grep -v "^total" | grep -v " old$"

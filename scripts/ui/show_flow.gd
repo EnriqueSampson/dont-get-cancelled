@@ -989,7 +989,8 @@ func _coach() -> void:
 	var point := _orientation.point() if holds else ""
 	ratings.coach(point == "ratings")
 	for slot in range(vitals.size()):
-		vitals[slot].coached = holds and (slots.has(slot) if wants == "play" else point == "vitals")
+		var grudge := point == "defiant" and slot < episode.contestants.size() and episode.contestants[slot].defiance > 0 and episode.contestants[slot].is_alive()
+		vitals[slot].coached = holds and (slots.has(slot) if wants == "play" else point == "vitals" or grudge)
 	coach.visible = showing
 	if not showing:
 		return

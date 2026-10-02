@@ -2103,6 +2103,7 @@ func _test_overexposure_and_worth() -> void:
 	var hand_ok := true
 	for card_id in Content.ORIENTATION_HAND:
 		hand_ok = hand_ok and first.hand.has(card_id)
+	_check(first.contestants[2].defiance == 1 and first.contestants[0].defiance == 0 and str(Content.defiance_tier(first.contestants[2].defiance)["name"]) == "SULLEN", "one of them arrives with a small grudge, for the producer to point at")
 	_check(day.first_day and first.contestants.size() == 3 and first.contestants[1].display_name == "Gus Pennywhistle" and first.contestants[1].perk == "lucky" and not first.contestants[0].look.is_empty() and hand_ok, "a first day has its three contestants waiting, one of them Lucky, and its hand")
 	_check(first.rooms == Content.FIRST_DAY_ROOMS and first.order.is_empty() and first.encounters == Content.FIRST_DAY_ENCOUNTERS and first.cut_in.is_empty() and first.favourite == null and first.closeup == null, "its first episode is laid out in advance, with nothing to distract")
 	first.play(first.hand.find("pit"), 1)

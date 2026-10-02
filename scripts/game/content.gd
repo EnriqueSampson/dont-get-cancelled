@@ -129,7 +129,8 @@ const RATINGS_TIERS: Array[Dictionary] = [
 ]
 ## A new showrunner's first day (Season.first_day): the hand their first
 ## room is dealt, the three contestants waiting for them (one Lucky, to
-## show a dodge), the rooms, and the one corridor with something in it
+## show a dodge, and one who arrives with a grudge, to show defiance), the
+## rooms, and the one corridor with something in it
 ## (the room the group is leaving, and the encounter). Their producer
 ## talks them through it (scripts/ui/orientation.gd).
 const ORIENTATION_HAND: Array[String] = ["blade", "laser", "pit", "bandage", "frost"]
@@ -137,7 +138,7 @@ const FIRST_DAY_SEED := 1313
 const FIRST_DAY_CAST: Array[Dictionary] = [
 	{"name": "Barry Thistlewood", "quirk": "was told there'd be parking", "perk": "plain", "hp": 24},
 	{"name": "Gus Pennywhistle", "quirk": "came with a coupon", "perk": "lucky", "hp": 18},
-	{"name": "Priya Fenwick", "quirk": "thought this was a cooking show", "perk": "plain", "hp": 20},
+	{"name": "Priya Fenwick", "quirk": "thought this was a cooking show", "perk": "plain", "hp": 20, "defiance": 1},
 ]
 const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "finale"]
 const FIRST_DAY_ENCOUNTERS := {1: "rivals"}
