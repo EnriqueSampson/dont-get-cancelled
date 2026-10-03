@@ -58,6 +58,10 @@ var _stitch_donor := -1
 ## been bought. They change only when the player pays for new offers.
 var _offers := {}
 var _bought: Array[int] = []
+## The writers' pitch, over the shop while there is one, and what became of
+## it once it was answered.
+var _pitch_box: VBoxContainer
+var _pitch_result := ""
 ## The prop on offer has been bought, and the prop the player is choosing
 ## someone for ("" when they aren't).
 var _gear_bought := false
@@ -220,6 +224,13 @@ func show_between(season: Season, note := "") -> void:
 
 ## The shop and the way on from it, at the foot of whatever page is open.
 func _add_shop(note: String) -> void:
+	_pitch_box = null
+	_pitch_result = ""
+	if not _season.pitch.is_empty():
+		_pitch_box = VBoxContainer.new()
+		_pitch_box.add_theme_constant_override("separation", 6)
+		_box.add_child(_pitch_box)
+		_build_pitch()
 	_shop = VBoxContainer.new()
 	_shop.add_theme_constant_override("separation", 6)
 	_box.add_child(_shop)
@@ -235,8 +246,52 @@ func _add_shop(note: String) -> void:
 
 # --- The shop ----------------------------------------------------------------------
 
+## The writers' pitch: a card to take for free, or a pass for a little
+## budget. Once answered it says what was done.
+func _build_pitch() -> void:
+	for child in _pitch_box.get_children():
+		_pitch_box.remove_child(child)
+		child.queue_free()
+	if _season.pitch.is_empty():
+		_note(_pitch_result, BroadcastTheme.MUTED, _pitch_box)
+		return
+	var heading := Label.new()
+	heading.text = "THE WRITERS' PITCH  ·  TAKE ONE FOR FREE"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	BroadcastTheme.headline(heading, 22, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
+	_pitch_box.add_child(heading)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	_pitch_box.add_child(row)
+	for index in range(_season.pitch.size()):
+		var card_id := _season.pitch[index]
+		var data: Dictionary = Content.card(card_id)
+		var button := DeskPanel.card(data, {"zoom": 1.15, "tag": "FREE", "usable": true})
+		button.pressed.connect(func() -> void:
+			if _season.take_pitch(index):
+				SoundBoard.cue("buy")
+				_pitch_result = "From the writers' pitch: %s, into the deck." % data["name"]
+				_build_pitch()
+				_build_shop())
+		row.add_child(button)
+	var pass_on := _chip(row, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS)
+	pass_on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pass_on.tooltip_text = "Turn the writers down and keep their fee: a thin deck draws its best cards more often."
+	pass_on.pressed.connect(func() -> void:
+		if _season.pass_pitch():
+			SoundBoard.cue("deal")
+			_pitch_result = "You passed on the writers' pitch and kept $%d." % Content.PITCH_PASS
+			_build_pitch()
+			_build_shop())
+
+
 func _roll_offers() -> void:
 	_offers = _season.shop_offers()
+	# The held cards come first, then the new ones: one list, by index.
+	var listed: Array = (_offers["held"] as Array).duplicate()
+	listed.append_array(_offers["cards"])
+	_offers["listed"] = listed
 	_bought.clear()
 	_gear_bought = false
 	_gear_pick = ""
@@ -256,18 +311,27 @@ func _build_shop() -> void:
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	_shop.add_child(row)
-	var cards: Array = _offers["cards"]
+	var cards: Array = _offers["listed"]
+	var held_count := (_offers["held"] as Array).size()
 	for index in range(cards.size()):
 		var card_id := str(cards[index])
 		var data: Dictionary = Content.card(card_id)
 		var sold := _bought.has(index)
-		var button := DeskPanel.card(data, {"zoom": 1.15, "tag": "BOUGHT" if sold else "$%d" % _season.card_price(card_id), "usable": not sold and _season.budget >= _season.card_price(card_id)})
+		var price_tag := "$%d" % _season.card_price(card_id)
+		var button := DeskPanel.card(data, {"zoom": 1.15, "tag": "BOUGHT" if sold else ("ON HOLD %s" % price_tag if index < held_count else price_tag), "usable": not sold and _season.budget >= _season.card_price(card_id)})
 		button.pressed.connect(func() -> void:
 			if _season.buy_card(card_id):
 				SoundBoard.cue("buy")
 				_bought.append(index)
 				_build_shop())
-		row.add_child(button)
+		if sold or (_season.spikes <= 0 and _season.hold_slots <= 0):
+			row.add_child(button)
+			continue
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 3)
+		column.add_child(button)
+		row.add_child(column)
+		_add_card_tools(column, index, card_id, index < held_count)
 	var sponsor_id := str(_offers["sponsor"])
 	if not sponsor_id.is_empty():
 		var data: Dictionary = Content.SPONSORS[sponsor_id]
@@ -316,6 +380,44 @@ func _build_shop() -> void:
 	if not _gear_pick.is_empty():
 		_build_gear_picker()
 	_build_deck()
+
+
+## The shop tools under a card on offer (Your Desk's): spike it, and put it
+## on hold or let it go. `from_hold` is a card that was on hold already.
+func _add_card_tools(column: VBoxContainer, index: int, card_id: String, from_hold: bool) -> void:
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 3)
+	column.add_child(tools)
+	if _season.spikes > 0:
+		var spike := _chip(tools, "SPIKE")
+		spike.add_theme_font_size_override("font_size", 11)
+		spike.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		spike.disabled = _season.spikes_left() <= 0
+		spike.tooltip_text = "Never offered again this season, in the shop or the pitch, and another card takes its place. %d spike%s left on this visit." % [_season.spikes_left(), "" if _season.spikes_left() == 1 else "s"]
+		spike.pressed.connect(func() -> void:
+			if _season.spike(card_id):
+				SoundBoard.cue("deal")
+				var listed: Array = _offers["listed"]
+				for other in range(listed.size()):
+					if str(listed[other]) == card_id and not _bought.has(other):
+						listed[other] = _season.fresh_offer()
+				_build_shop())
+	if _season.hold_slots > 0:
+		var holding := _season.held.has(card_id)
+		var hold := _chip(tools, "LET GO" if holding else "HOLD")
+		hold.add_theme_font_size_override("font_size", 11)
+		hold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hold.disabled = not holding and _season.held.size() >= _season.hold_slots
+		hold.tooltip_text = ("On hold: it waits for you in every shop until you buy it. Let it go to free the hold." if holding else "Put it on hold: it waits for you in every shop until you buy it or let it go. %d of %d holds used." % [_season.held.size(), _season.hold_slots])
+		hold.pressed.connect(func() -> void:
+			if holding:
+				_season.release(card_id)
+			else:
+				_season.hold(card_id)
+			SoundBoard.cue("deal")
+			_build_shop())
+	if from_hold:
+		column.tooltip_text = "On hold from an earlier visit."
 
 
 ## A sponsor on offer, the size of a card: its logo across the top, its name,

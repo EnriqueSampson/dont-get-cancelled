@@ -80,7 +80,7 @@ func _run() -> void:
 	var profile := Profile.new()
 	profile.royalties = 135
 	profile.seasons_played = 2
-	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", Network.RESISTANCE_ROOT, "solidarity"]:
+	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", "kit_wired", "kit_slowburn", "writers", "pitching", Network.RESISTANCE_ROOT, "solidarity"]:
 		profile.bought.append(node_id)
 	profile.ranks = {"budget1": 2, "moneyshot": 3}
 	for tab: String in Network.TREES:
@@ -261,6 +261,17 @@ func _run() -> void:
 		flow.season.can_stitch = true
 		flow.overlay.call("_build_shop")
 		await _shoot("%s/%s_shop.png" % [folder, tag])
+		# The same shop under the writers' pitch, with the spike and the hold.
+		flow.season.pitch.assign(["toaster", "laser", "leeches"])
+		flow.season.spikes = 1
+		flow.season.hold_slots = 1
+		flow.season.held.assign(["salt"])
+		flow.overlay.show_between(flow.season)
+		await _shoot("%s/%s_shop_pitch.png" % [folder, tag])
+		flow.season.pitch.clear()
+		flow.season.spikes = 0
+		flow.season.hold_slots = 0
+		flow.season.held.clear()
 		# The deck wall: looking at one card, then halfway through a stitch.
 		flow.overlay.call("_show_deck")
 		flow.overlay.call("_on_deck_card", 9)

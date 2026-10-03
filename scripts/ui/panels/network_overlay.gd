@@ -6,7 +6,7 @@ extends ColorRect
 ## and the way into the next season. Once the story has handed over the
 ## resistance's root, a second tab shows that tree and the trust it costs.
 
-signal start_season(format_id: String)
+signal start_season(format_id: String, deck_id: String)
 ## The player wants today's broadcast: the season everyone gets today.
 signal start_daily
 ## The player wants the season they left between episodes back, or wants
@@ -41,11 +41,13 @@ const KINDS := {
 	"rooms": {"color": Color("b48cff"), "word": "rooms, corridors, backstage"},
 	"encounters": {"color": Color("b48cff"), "word": ""},
 	"backstage": {"color": Color("b48cff"), "word": ""},
-	"format": {"color": Color("ff3d8b"), "word": "formats"},
+	"format": {"color": Color("ff3d8b"), "word": "formats and decks"},
 }
 
 var _profile: Profile
 var _format := "standard"
+## The deck the next season starts with: a key of Content.DECKS.
+var _deck := "house"
 ## Which tree is on show: a key of Network.TREES.
 var _tab := "network"
 var _tabs: HBoxContainer
@@ -56,6 +58,7 @@ var _info: Label
 var _catalogue: Label
 var _channel: Button
 var _formats: HBoxContainer
+var _decks: HFlowContainer
 var _start: Button
 var _daily: Button
 ## The captions under the two ways into a season, and the daily's column.
@@ -148,6 +151,10 @@ func _init() -> void:
 	_formats = HBoxContainer.new()
 	_formats.add_theme_constant_override("separation", 6)
 	right.add_child(_formats)
+	_decks = HFlowContainer.new()
+	_decks.add_theme_constant_override("h_separation", 6)
+	_decks.add_theme_constant_override("v_separation", 4)
+	right.add_child(_decks)
 	_abandon = Button.new()
 	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
 	_abandon.add_theme_font_size_override("font_size", 12)
@@ -166,7 +173,7 @@ func _init() -> void:
 	_start.focus_mode = Control.FOCUS_NONE
 	_start.pressed.connect(func() -> void:
 		if _profile.season_in_progress.is_empty():
-			start_season.emit(_format)
+			start_season.emit(_format, _deck)
 		else:
 			resume_season.emit())
 	_start_about = _way(ways, _start)
@@ -205,6 +212,8 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 	_profile = profile
 	if not profile.formats().has(_format):
 		_format = "standard"
+	if not profile.decks().has(_deck):
+		_deck = "house"
 	if _tab == "resistance" and not profile.owns(Network.RESISTANCE_ROOT):
 		_tab = "network"
 	var news := PackedStringArray()
@@ -255,6 +264,7 @@ func _refresh() -> void:
 		_tabs.add_child(button)
 	_rebuild_tree()
 	_rebuild_formats()
+	_rebuild_decks()
 	_show_format()
 	var lines := PackedStringArray(["BACK CATALOGUE  ·  %d of %d shelves  ·  %s royalties an hour, for up to %d hours away" % [_profile.catalogue.size(), _profile.rerun_slots(), VitalsPanel.number(snappedf(_profile.rerun_rate(), 0.1)), roundi(_profile.idle_hours())]])
 	# The best few; a long shelf is summed up rather than pushing the
@@ -273,6 +283,7 @@ func _refresh() -> void:
 	_daily.text = "TODAY'S BROADCAST ▶"
 	_daily_about.text = "A ONE-OFF.  The same cast, rooms and shop for every showrunner today, with every card and sponsor unlocked and none of your Network's perks.  %s" % ("Your best today: %s viewers. Play it again to beat it." % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d royalties the first time you finish it today." % _profile.daily_bonus(date))
 	_formats.visible = _formats.visible and not under_way
+	_decks.visible = _decks.visible and not under_way
 	if under_way:
 		var daily := not str(_profile.season_in_progress.get("daily", "")).is_empty()
 		var which := "TODAY'S BROADCAST" if daily else "SEASON %d" % (_profile.seasons_played + 1)
@@ -393,6 +404,47 @@ func _rebuild_formats() -> void:
 		_formats.add_child(button)
 
 
+## A button for each deck the profile can start a season with, when there is
+## more than the house deck.
+func _rebuild_decks() -> void:
+	for child in _decks.get_children():
+		_decks.remove_child(child)
+		child.queue_free()
+	var decks := _profile.decks()
+	_decks.visible = decks.size() > 1
+	if not _decks.visible:
+		return
+	var label := Label.new()
+	label.text = "DECK"
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	_decks.add_child(label)
+	for deck_id in decks:
+		var button := Button.new()
+		button.text = str(Content.DECKS[deck_id]["short"])
+		button.toggle_mode = true
+		button.button_pressed = deck_id == _deck
+		button.add_theme_font_size_override("font_size", 13)
+		button.focus_mode = Control.FOCUS_NONE
+		button.tooltip_text = "%s  %s." % [Content.DECKS[deck_id]["text"], deck_contents(_profile.starting_deck(deck_id))]
+		button.pressed.connect(func() -> void:
+			_deck = deck_id
+			_rebuild_decks()
+			_show_format())
+		_decks.add_child(button)
+
+
+## A deck's cards in a few words: "3 Joy Buzzer, 2 Bucket of Water, ...".
+static func deck_contents(cards: Array) -> String:
+	var counts := {}
+	for card_id: String in cards:
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	var parts := PackedStringArray()
+	for card_id: String in counts:
+		parts.append("%d %s" % [int(counts[card_id]), str(Content.CARDS[card_id]["name"])])
+	return ", ".join(parts)
+
+
 func _buy(node_id: String) -> void:
 	if _profile.buy(node_id):
 		SoundBoard.cue("upgrade")
@@ -433,6 +485,9 @@ func _show_format() -> void:
 		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		return
 	_info.text = "NEXT: %s   %s" % [format["name"], format["text"]]
+	if _profile.decks().size() > 1:
+		var kit: Dictionary = Content.DECKS[_deck]
+		_info.text += "\nDECK: %s   %s   %d cards." % [kit["name"], kit["text"], _profile.starting_deck(_deck).size()]
 	_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 
 

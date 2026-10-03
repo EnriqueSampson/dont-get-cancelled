@@ -64,6 +64,8 @@ var _closeups := false
 var _closeup_from := 0
 ## The first hit on a Lucky contestant misses, for sure (the first day).
 var _rigged_dodge := false
+## The rule of the deck the season started with (Content.DECKS), or {}.
+var deck_rule := {}
 ## Another desk's cut-in this episode, as {desk, room, card}: on the way into
 ## that room its showrunner plays that card on one of your contestants. {}
 ## for none.
@@ -177,6 +179,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_closeups = bool(setup.get("closeup", false))
 	_closeup_from = int(setup.get("closeup_from", 0))
 	_rigged_dodge = bool(setup.get("rigged_dodge", false))
+	deck_rule = setup.get("deck_rule", {})
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
 		rooms.append(Content.FIRST_ROOM)
@@ -1012,7 +1015,7 @@ func _enter_room() -> Array[Dictionary]:
 			contestant.hp += healed
 			if healed > 0:
 				events.append({"kind": "heal", "who": contestant, "amount": healed, "text": "+%d HP" % healed})
-		if rule.has("enter_wet"):
+		if rule.has("enter_wet") or (room == 0 and deck_rule.has("soak_first")):
 			contestant.wet = true
 		if rule.has("enter_fear") or twist_has("fear"):
 			contestant.fear = true
@@ -1168,6 +1171,9 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	elif damage >= target.hp and safety_net and kind == "hit":
 		damage = target.hp - 1
 		events.append({"kind": "saved", "who": target, "amount": 0, "text": "Nothing can go wrong: left at 1 HP"})
+	elif damage >= target.hp and kind == "bleed" and deck_rule.has("bleed_mercy"):
+		damage = target.hp - 1
+		events.append({"kind": "saved", "who": target, "amount": 0, "text": "The slow burn: %s stops bleeding at 1 HP" % target.display_name})
 	if damage <= 0:
 		return events
 	# What this hit changes, in case the plug is pulled on it.

@@ -256,10 +256,14 @@ func perk(perk_name: String) -> float:
 	return total
 
 
-## The deck every season starts with: the standard one, changed by the Desk
-## tree's deck nodes in the order they were bought.
-func starting_deck() -> Array[String]:
-	var deck: Array[String] = Content.STARTING_DECK.duplicate()
+## The deck a season starts with: the cards of `deck_id` (Content.DECKS).
+## The house deck is changed by the Desk tree's deck nodes, in the order
+## they were bought.
+func starting_deck(deck_id := "house") -> Array[String]:
+	var deck: Array[String] = []
+	deck.assign(Content.DECKS.get(deck_id, Content.DECKS["house"])["cards"])
+	if deck_id != "house":
+		return deck
 	for node_id in bought:
 		var changes: Dictionary = Network.NODES[node_id].get("deck", {})
 		for card_id: String in changes.get("remove", []):
@@ -267,6 +271,15 @@ func starting_deck() -> Array[String]:
 		for card_id: String in changes.get("add", []):
 			deck.append(card_id)
 	return deck
+
+
+## The decks on offer: the house deck, then any that were bought.
+func decks() -> Array[String]:
+	var ids: Array[String] = ["house"]
+	for node_id in bought:
+		if Network.NODES[node_id].has("starter"):
+			ids.append(str(Network.NODES[node_id]["starter"]))
+	return ids
 
 
 ## The season formats on offer: the standard one, then any that were bought.

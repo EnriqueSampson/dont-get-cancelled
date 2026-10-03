@@ -293,6 +293,29 @@ const CARDS := {
 	"revive": {"name": "It Was All a Stunt", "cost": 2, "revive": 5, "target": "none", "text": "The last contestant to die tonight gets up at 5 HP. It was all part of the show.", "rarity": 3, "price": 90, "tier": 4},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "pit", "laser", "laser", "flame", "papercuts", "bandage", "bandage", "frost", "guilt"]
+## The decks a season can start with. The house deck is there from the
+## start; the rest are bought on Your Desk's tree (a node with "starter").
+## Each is a pile with a theme and one small "rule": "soak_first" (everyone
+## walks into the first room wet), "bleed_mercy" (bleeding never takes the
+## last point of health), or a season perk added on top of the Network's
+## ("brink_pay", "gasp_pay", "hand"). The Desk tree's deck nodes (the
+## ones with "deck") change only the house deck.
+const DECKS := {
+	"house": {"name": "THE HOUSE DECK", "short": "HOUSE", "text": "The network's standard issue: a little of everything, and no rule of its own.", "cards": STARTING_DECK},
+	"wired": {"name": "WET & WIRED", "short": "WET & WIRED", "text": "Water and shock. Everyone walks into the first room of every episode wet.", "cards": ["bucket", "bucket", "sprinklers", "buzzer", "buzzer", "buzzer", "dunktank", "pit", "pit", "blade", "bandage", "bandage", "guilt"], "rule": {"soak_first": true}},
+	"slowburn": {"name": "THE SLOW BURN", "short": "SLOW BURN", "text": "Bleeding. It never takes the last point of health: a bleed stops at 1 HP.", "cards": ["razor", "razor", "razor", "rosebush", "pit", "pit", "blade", "laser", "papercuts", "medic", "bandage", "guilt", "tack"], "rule": {"bleed_mercy": true}},
+	"surgeons": {"name": "THE SURGEON'S KIT", "short": "SURGEON'S KIT", "text": "Exact damage. A contestant left at exactly 1 HP pays 25% more.", "cards": ["laser", "laser", "laser", "tack", "tack", "pit", "pit", "pit", "blade", "trustfall", "bandage", "bandage", "guilt"], "rule": {"brink_pay": 0.25}},
+	"rollers": {"name": "HIGH ROLLERS", "short": "HIGH ROLLERS", "text": "Wide rolls. A gasp (someone surviving a roll that could have killed them) pays 50% more.", "cards": ["mystery", "dice", "dice", "coin", "wheel", "laser", "pit", "pit", "blade", "blade", "bandage", "bandage", "laugh"], "rule": {"gasp_pay": 0.5}},
+	"crowd": {"name": "CROWD WORK", "short": "CROWD WORK", "text": "Set-ups and grudges. Every episode opens with 1 more card in hand.", "cards": ["guilt", "guilt", "laugh", "adrenaline", "hush", "pit", "pit", "pit", "blade", "blade", "mimic", "bandage", "papercuts"], "rule": {"hand": 1}},
+}
+## The shop and the writers' pitch lean toward the kinds of card already in
+## the deck (kind_of): a card of a kind the deck has is this much more
+## likely to be offered than one of a kind it hasn't (1.0: twice as likely).
+const SHOP_LEAN := 1.0
+## The writers' pitch: after each episode, this many cards to choose one
+## from for free; passing on all of them pays PITCH_PASS instead.
+const PITCH_SIZE := 3
+const PITCH_PASS := 10
 
 const SPONSORS := {
 	"coffins": {"name": "Grimsby's Discount Coffins", "text": "Deaths pay double shock viewers.", "price": 50, "tier": 0},
@@ -722,6 +745,37 @@ static func card(card_id: String) -> Dictionary:
 
 
 ## A card's rarity, as an index into RARITIES.
+## What kind of card it is, as an id: "heal", "shock", "water", "bleed",
+## "defiance", "setup", "wide", "exact", "all" or "plain". The first that
+## fits, in that order. DeskPanel.mark() draws each kind its own way.
+static func kind_of(data: Dictionary) -> String:
+	if data.has("heal_min"):
+		return "heal"
+	if data.has("shock"):
+		return "shock"
+	if data.has("wet"):
+		return "water"
+	if data.has("bleed") or data.has("per_bleed"):
+		return "bleed"
+	if data.has("calm") or data.has("rile") or data.has("cow"):
+		return "defiance"
+	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear") or data.has("replay"):
+		return "setup"
+	if data.has("coin") or data.has("extremes") or int(data.get("max", 0)) - int(data.get("min", 0)) >= 8:
+		return "wide"
+	if data.has("half") or data.has("finish") or int(data.get("min", 0)) == int(data.get("max", 1)):
+		return "exact"
+	if str(data["target"]) == "all":
+		return "all"
+	return "plain"
+
+
+## The family a kind belongs to for the shop's lean: water and shock go
+## together (a wet contestant takes double from a shock), the rest stand alone.
+static func kind_family(kind: String) -> String:
+	return "wired" if kind == "water" or kind == "shock" else kind
+
+
 static func rarity(card_id: String) -> int:
 	return clampi(int(card(card_id).get("rarity", 0)), 0, RARITIES.size() - 1)
 

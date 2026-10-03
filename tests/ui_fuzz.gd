@@ -167,9 +167,12 @@ func _on_network() -> void:
 		return
 	var formats := profile.formats()
 	var format := formats[_rng.randi_range(0, formats.size() - 1)]
-	_say("starting a %s season" % format)
+	var decks := profile.decks()
+	var deck := decks[_rng.randi_range(0, decks.size() - 1)]
+	_say("starting a %s season with the %s deck" % [format, deck])
 	_note("format %s" % format)
-	_flow.network.start_season.emit(format)
+	_note("deck %s" % deck)
+	_flow.network.start_season.emit(format, deck)
 
 
 func _between_episodes() -> void:
@@ -178,6 +181,19 @@ func _between_episodes() -> void:
 		_note("season over")
 		_flow.overlay.season_over.emit()
 		return
+	# The writers' pitch: take one, pass, or leave it.
+	if not season.pitch.is_empty():
+		var answer := _rng.randf()
+		if answer < 0.6 and season.take_pitch(_rng.randi_range(0, season.pitch.size() - 1)):
+			_note("took a pitch")
+		elif answer < 0.85 and season.pass_pitch():
+			_note("passed a pitch")
+	# The shop tools on the page itself.
+	for tool: String in ["SPIKE", "HOLD", "LET GO"]:
+		var button: Button = _find_button(_flow.overlay, tool)
+		if button != null and not button.disabled and _rng.randf() < 0.4:
+			_note("shop tool %s" % tool)
+			button.pressed.emit()
 	# The shop's services, some of the time.
 	if _rng.randf() < 0.5:
 		var offers := season.shop_offers()
@@ -275,10 +291,12 @@ func _in_episode() -> void:
 		if episode.playable(index):
 			playable.append(index)
 	if playable.is_empty() or _rng.randf() < 0.25:
+		_doing = "next room from room %d" % episode.room
 		_flow.call("_on_next_pressed")
 		return
 	var hand_index := playable[_rng.randi_range(0, playable.size() - 1)]
 	var data := episode.card(hand_index)
+	_doing = "playing %s in room %d" % [episode.hand[hand_index], episode.room]
 	_flow.call("_on_card_hovered", hand_index)
 	_flow.call("_on_card_pressed", hand_index)
 	if str(data["target"]) != "one":
@@ -305,3 +323,16 @@ func _note(kind: String) -> void:
 	if _trace and not _seen.has(kind):
 		printerr("first: %s" % kind)
 	_seen[kind] = true
+
+
+## The first button under `node` that says `text`, or null.
+func _find_button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if child is Button and (child as Button).text == text and (child as Button).is_visible_in_tree():
+			return child
+		var found := _find_button(child, text)
+		if found != null:
+			return found
+	return null

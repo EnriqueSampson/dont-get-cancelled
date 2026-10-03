@@ -18,6 +18,8 @@ var group: Array[Contestant] = []
 ## The casting call for the next episode: who can be picked to fill the group.
 var candidates: Array[Contestant] = []
 var deck: Array[String] = Content.STARTING_DECK.duplicate()
+## Which of Content.DECKS the season started with.
+var deck_kit := "house"
 var sponsors: Array = []
 var budget := 0
 var episode_index := 0
@@ -131,6 +133,22 @@ var smash_showstopper := false
 var first_card_discount := 0.0
 var sponsor_discount := 0.0
 var _cards_bought := 0
+## The writers' pitch (Content.PITCH_SIZE): how many cards it offers after
+## each episode (0 without the Writers' Room's pitch meeting), how many of
+## them are uncommon or better at least, and what is on the table now ([]
+## once one was taken or the pitch was passed).
+var pitch_size := 0
+var pitch_floor := 0
+var pitch: Array[String] = []
+## Shop tools from Your Desk: cards spiked this season (never offered again),
+## how many can be spiked in each visit to the shop, and how many used in
+## this one; cards put on hold (offered again in every shop until bought),
+## and how many can be.
+var spiked: Array[String] = []
+var spikes := 0
+var _spikes_used := 0
+var held: Array[String] = []
+var hold_slots := 0
 var soft_launch := 0.0
 var rival_drag := 0.0
 var stays_left := 0
@@ -158,8 +176,9 @@ var _rerolls := 0
 
 
 ## With a `profile`, the season uses only what its Network has unlocked and
-## starts with its perks; without one, everything is in play.
-func _init(seed_value := 0, profile: Profile = null, format_id := "standard") -> void:
+## starts with its perks; without one, everything is in play. `deck_id` is
+## the deck it starts with, from Content.DECKS.
+func _init(seed_value := 0, profile: Profile = null, format_id := "standard", deck_id := "house") -> void:
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -215,7 +234,21 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		soft_launch = profile.perk("soft_launch")
 		rival_drag = profile.perk("rival_drag")
 		stays_left = int(profile.perk("stays"))
-		deck = profile.starting_deck()
+		pitch_size = Content.PITCH_SIZE + int(profile.perk("pitch_extra")) if profile.perk("pitch") > 0.0 else 0
+		pitch_floor = int(profile.perk("pitch_floor"))
+		spikes = int(profile.perk("spikes"))
+		hold_slots = int(profile.perk("hold"))
+	deck_kit = deck_id if Content.DECKS.has(deck_id) else "house"
+	if profile != null:
+		deck = profile.starting_deck(deck_kit)
+	else:
+		deck.assign(Content.DECKS[deck_kit]["cards"])
+	# The deck's own rule: a perk on top of the Network's, or a rule the
+	# episode keeps (deck_rule()).
+	var kit_rule := deck_rule()
+	brink_pay += float(kit_rule.get("brink_pay", 0.0))
+	gasp_pay += float(kit_rule.get("gasp_pay", 0.0))
+	opening_hand += int(kit_rule.get("hand", 0))
 	budget += int(rules.get("budget", 0))
 	# The finale comes from dice of its own, so the season's are left alone.
 	var finales: Array = Content.FINALES.keys()
@@ -233,6 +266,11 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard") ->
 		sponsors.append(pool[rng.randi_range(0, pool.size() - 1)])
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
+
+
+## The rule of the deck the season started with: Content.DECKS' "rule", or {}.
+func deck_rule() -> Dictionary:
+	return Content.DECKS[deck_kit].get("rule", {})
 
 
 ## The broadcast for `date` ("2026-10-01"): a standard season that is the
@@ -276,6 +314,7 @@ func to_dict() -> Dictionary:
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
 		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale, "free_cuts": free_cuts,
+		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -295,7 +334,7 @@ func _stitched_in_deck() -> Dictionary:
 ## A season picked up from to_dict(), on `profile`'s Network.
 static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	var date := str(data.get("daily", ""))
-	var season := Season.new(1, profile if date.is_empty() else null, str(data["format"]))
+	var season := Season.new(1, profile if date.is_empty() else null, str(data["format"]), str(data.get("deck_kit", "house")))
 	season.daily = date
 	season.episode_index = int(data["episode_index"])
 	season.budget = int(data["budget"])
@@ -319,6 +358,9 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.tier = str(data.get("tier", ""))
 	season.free_cuts = int(data.get("free_cuts", season.free_cuts))
+	season.pitch.assign((data.get("pitch", []) as Array).filter(func(card_id: Variant) -> bool: return Content.CARDS.has(str(card_id))))
+	season.spiked.assign(data.get("spiked", []))
+	season.held.assign((data.get("held", []) as Array).filter(func(card_id: Variant) -> bool: return Content.CARDS.has(str(card_id))))
 	season.finale = str(data.get("finale", season.finale))
 	if not Content.FINALES.has(season.finale):
 		season.finale = str(Content.FINALES.keys()[0])
@@ -553,7 +595,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
 	head_start += int(night["head_start"])
-	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true}
+	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule()}
 	first_hand.clear()
 	var rooms: Array[String] = []
 	rooms.assign(night["rooms"])
@@ -565,6 +607,8 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	_recast_used = false
 	_bribes_this_call = 0
 	shop_pending = false
+	# A pitch nobody answered is off the table.
+	pitch.clear()
 	head_start = 0
 	tier = ""
 	# A finale the sponsors walk out of is played without them.
@@ -639,6 +683,7 @@ func end_episode() -> Dictionary:
 	results["rank"] = my_rank()
 	_rerolls = 0
 	_cards_bought = 0
+	_spikes_used = 0
 	# Some formats end the season the moment anyone dies.
 	results["broken"] = dead > 0 and Network.FORMATS[format].has("no_deaths")
 	if not results["passed"] or results["outranked"] or results["broken"]:
@@ -655,6 +700,9 @@ func end_episode() -> Dictionary:
 	order_target = 0.0
 	backstage_event = _roll_backstage() if state == State.PLAYING else ""
 	shop_pending = state == State.PLAYING
+	pitch.clear()
+	if state == State.PLAYING:
+		pitch = _roll_pitch()
 	return results
 
 
@@ -849,8 +897,9 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 
 ## A few cards, one sponsor (one the season doesn't have yet) and, once the
 ## Talent Agency has a prop cupboard, one prop ("gear", or "") for sale.
+## "held" are the cards put on hold in an earlier visit, offered again.
 func shop_offers() -> Dictionary:
-	var card_ids := pool_ids(Content.CARDS)
+	var card_ids := shop_pool()
 	var cards: Array[String] = []
 	for index in range(shop_cards):
 		cards.append(_roll_card(card_ids, shop_floor if index == 0 else 0))
@@ -861,14 +910,28 @@ func shop_offers() -> Dictionary:
 	var sponsor := str(open_sponsors[rng.randi_range(0, open_sponsors.size() - 1)]) if not open_sponsors.is_empty() else ""
 	var gear_ids := pool_ids(Content.GEAR)
 	var gear := gear_ids[rng.randi_range(0, gear_ids.size() - 1)] if not gear_ids.is_empty() else ""
-	return {"cards": cards, "sponsor": sponsor, "gear": gear}
+	return {"cards": cards, "sponsor": sponsor, "gear": gear, "held": held.duplicate()}
+
+
+## The cards the shop and the pitch can offer: what is unlocked, less
+## anything spiked. Never empty: spiking stops before it would be.
+func shop_pool() -> Array[String]:
+	var card_ids := pool_ids(Content.CARDS)
+	var open := card_ids.filter(func(card_id: String) -> bool: return not spiked.has(card_id))
+	if open.is_empty():
+		return card_ids
+	card_ids.assign(open)
+	return card_ids
 
 
 ## A card for the shop from `card_ids`, picked by rarity first (commoner
-## ones turn up more often: Content.RARITIES) and then evenly among the
-## cards of that rarity. `least` is the lowest rarity it can be; if the
-## season has nothing that rare, the next best it has.
-func _roll_card(card_ids: Array[String], least := 0) -> String:
+## ones turn up more often: Content.RARITIES) and then among the cards of
+## that rarity, leaning toward the kinds already in the deck
+## (Content.SHOP_LEAN). `least` is the lowest rarity it can be; if the
+## season has nothing that rare, the next best it has. `dice` are the dice
+## to roll with: the season's own by default.
+func _roll_card(card_ids: Array[String], least := 0, dice: RandomNumberGenerator = null) -> String:
+	var roller := rng if dice == null else dice
 	var by_rarity := {}
 	for card_id in card_ids:
 		var rarity := Content.rarity(card_id)
@@ -885,14 +948,113 @@ func _roll_card(card_ids: Array[String], least := 0) -> String:
 			continue
 		weights[rarity] = float(Content.RARITIES[rarity]["weight"]) * (1.0 + rarity_odds if rarity >= Content.SMASH_RARITY else 1.0)
 		total += float(weights[rarity])
-	var roll := rng.randf() * total
+	var roll := roller.randf() * total
 	var picked: Array = []
 	for rarity: int in weights:
 		picked = by_rarity[rarity]
 		roll -= float(weights[rarity])
 		if roll <= 0.0:
 			break
-	return str(picked[rng.randi_range(0, picked.size() - 1)])
+	# Within the rarity, the kinds the deck already plays come up more often.
+	var families := deck_families()
+	var leaning := picked.map(func(card_id: String) -> float: return 1.0 + (Content.SHOP_LEAN if families.has(Content.kind_family(Content.kind_of(Content.CARDS[card_id]))) else 0.0))
+	var lean_total := 0.0
+	for weight: float in leaning:
+		lean_total += weight
+	var pick := roller.randf() * lean_total
+	for index in range(picked.size()):
+		pick -= float(leaning[index])
+		if pick <= 0.0:
+			return str(picked[index])
+	return str(picked[picked.size() - 1])
+
+
+## The families of card (Content.kind_family) the deck holds, as a set.
+func deck_families() -> Dictionary:
+	var families := {}
+	for card_id in deck:
+		families[Content.kind_family(Content.kind_of(Content.card(card_id)))] = true
+	return families
+
+
+# --- The writers' pitch ------------------------------------------------------------
+
+## The cards the writers pitch after an episode: pitch_size different ones
+## (as many as the pool has), the first pitch_floor of them uncommon or
+## better. They come from dice of their own, so the shop's are left alone.
+func _roll_pitch() -> Array[String]:
+	var out: Array[String] = []
+	if pitch_size <= 0:
+		return out
+	var dice := _dice("pitch %d" % episode_index)
+	var card_ids := shop_pool()
+	var tries := 0
+	while out.size() < mini(pitch_size, card_ids.size()) and tries < 60:
+		tries += 1
+		var card_id := _roll_card(card_ids, 1 if out.size() < pitch_floor else 0, dice)
+		if not out.has(card_id):
+			out.append(card_id)
+	return out
+
+
+## Takes the pitched card at `index` into the deck for free. The rest go
+## back in the drawer.
+func take_pitch(index: int) -> bool:
+	if index < 0 or index >= pitch.size():
+		return false
+	deck.append(pitch[index])
+	pitch.clear()
+	return true
+
+
+## Turns the whole pitch down: the writers' fee stays in the budget.
+func pass_pitch() -> bool:
+	if pitch.is_empty():
+		return false
+	pitch.clear()
+	budget += Content.PITCH_PASS
+	return true
+
+
+# --- Shop tools --------------------------------------------------------------------
+
+## How many more cards can be spiked on this visit to the shop.
+func spikes_left() -> int:
+	return maxi(0, spikes - _spikes_used)
+
+
+## Spikes a card on offer: it is never offered again this season, in the
+## shop or the pitch. Returns whether it was spiked; fresh_offer() then
+## gives the card to offer in its place.
+func spike(card_id: String) -> bool:
+	if spikes_left() <= 0 or spiked.has(card_id) or not Content.CARDS.has(card_id) or shop_pool().size() <= 1:
+		return false
+	spiked.append(card_id)
+	held.erase(card_id)
+	_spikes_used += 1
+	return true
+
+
+## One more card for the shop, as its offers are rolled.
+func fresh_offer() -> String:
+	return _roll_card(shop_pool())
+
+
+## Puts a card on offer on hold: it is offered again in every shop until it
+## is bought or let go. Returns whether it was put on hold.
+func hold(card_id: String) -> bool:
+	if held.size() >= hold_slots or not Content.CARDS.has(card_id):
+		return false
+	held.append(card_id)
+	return true
+
+
+## Lets a held card go.
+func release(card_id: String) -> bool:
+	if not held.has(card_id):
+		return false
+	held.erase(card_id)
+	return true
 
 
 ## The ratings tier the last episode reached, from Content.RATINGS_TIERS,
@@ -967,6 +1129,7 @@ func buy_card(card_id: String) -> bool:
 	budget -= price
 	_cards_bought += 1
 	deck.append(card_id)
+	held.erase(card_id)
 	return true
 
 

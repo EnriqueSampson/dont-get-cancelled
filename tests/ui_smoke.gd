@@ -75,7 +75,17 @@ func _run_menu(path: String) -> void:
 	_check(_flow.menu.visible and not _flow.menu.title and str(_flow.menu.get("_pause_warning")).is_empty(), "Esc on the Network opens the pause menu, with nothing to warn about")
 	_flow.call("_unhandled_input", escape)
 	_check(not _flow.menu.visible, "and Esc again closes it")
-	_flow.network.start_season.emit("standard")
+	_flow.profile.royalties += 200
+	_check(_flow.profile.buy("yourdesk") and _flow.profile.buy("kit_wired"), "buying a second deck")
+	# The first day was given up: nothing is under way.
+	_flow.profile.season_in_progress = {}
+	_flow.network.refresh()
+	var decks: HFlowContainer = _flow.network.get("_decks")
+	_check(decks.visible and _has_button(decks, "WET & WIRED") and (_flow.network.get("_info") as Label).text.contains("DECK: THE HOUSE DECK"), "the Network offers the decks bought, beside the format")
+	_find_button(decks, "WET & WIRED").pressed.emit()
+	await process_frame
+	_find_button(_flow.network, "START SEASON 1 ▶").pressed.emit()
+	_check(_flow.season != null and _flow.season.deck_kit == "wired" and _flow.season.deck.count("buzzer") == 3, "and the season starts with the one picked")
 	_flow.call("_start_episode")
 	_flow.call("_unhandled_input", escape)
 	_check(_flow.menu.visible and not str(_flow.menu.get("_pause_warning")).is_empty(), "mid-episode the pause menu says what leaving costs")
@@ -494,6 +504,34 @@ func _run(path: String) -> void:
 		_flow.overlay.call("_close_deck")
 		_check(_flow.overlay.get("_deck") == null and (_flow.overlay.get("_shop") as Control).is_visible_in_tree(), "and shuts, back to the shop")
 		_check(_flow.overlay.get("_offers") == offers, "without the offers changing for free")
+		# The writers' pitch and the shop tools.
+		_flow.season.pitch.assign(["pit", "laser", "bucket"])
+		_flow.season.spikes = 1
+		_flow.season.hold_slots = 1
+		_flow.season.budget = 200
+		_flow.overlay.show_between(_flow.season)
+		await process_frame
+		_check(_has_button(_flow.overlay, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS) and _has_button(_flow.overlay, "SPIKE") and _has_button(_flow.overlay, "HOLD"), "the shop opens under the writers' pitch, with a spike and a hold on its cards")
+		var deck_size := _flow.season.deck.size()
+		_flow.overlay.call("_build_pitch")
+		var pitch_row: Node = (_flow.overlay.get("_pitch_box") as Node).get_child(1)
+		(pitch_row.get_child(1) as Button).pressed.emit()
+		await process_frame
+		_check(_flow.season.deck.size() == deck_size + 1 and _flow.season.deck[deck_size] == "laser" and _flow.season.pitch.is_empty() and not _has_button(_flow.overlay, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS), "a pitched card goes into the deck for free, and the pitch is put away")
+		var listed: Array = (_flow.overlay.get("_offers") as Dictionary)["listed"]
+		var spiked := str(listed[0])
+		_find_button(_flow.overlay, "SPIKE").pressed.emit()
+		await process_frame
+		_check(_flow.season.spiked == [spiked] and not ((_flow.overlay.get("_offers") as Dictionary)["listed"] as Array).has(spiked) and _find_button(_flow.overlay, "SPIKE").disabled, "a spiked card is replaced on the spot, once a visit")
+		_find_button(_flow.overlay, "HOLD").pressed.emit()
+		await process_frame
+		_check(_flow.season.held.size() == 1 and _has_button(_flow.overlay, "LET GO"), "and a card can be put on hold")
+		_flow.overlay.show_between(_flow.season)
+		await process_frame
+		_check(((_flow.overlay.get("_offers") as Dictionary)["listed"] as Array)[0] == _flow.season.held[0], "it is offered first in the next shop")
+		_find_button(_flow.overlay, "LET GO").pressed.emit()
+		_flow.season.spikes = 0
+		_flow.season.hold_slots = 0
 		_check(not _flow.season.backstage_event.is_empty(), "something has come up backstage")
 		_flow.overlay.call("_show_backstage")
 		await process_frame

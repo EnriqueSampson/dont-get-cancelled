@@ -307,9 +307,9 @@ func _on_channel_closed() -> void:
 
 ## A season opens on its first casting call; the episode starts once the
 ## player has picked their group.
-func _new_season(format_id: String) -> void:
+func _new_season(format_id: String, deck_id := "house") -> void:
 	network.visible = false
-	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id)
+	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id, deck_id)
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	overlay.show_casting(season)

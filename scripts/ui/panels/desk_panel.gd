@@ -53,30 +53,27 @@ var coach_next := false
 var coach_lock := false
 
 
+## How each kind of card (Content.kind_of) is marked.
+const KIND_MARKS := {
+	"heal": {"glyph": "✚", "color": BroadcastTheme.SAFE, "stock": Color("b9f2b0"), "kind": "A heal"},
+	"shock": {"glyph": "⚡", "color": Color("ffe14a"), "stock": Color("fff27a"), "kind": "Shock"},
+	"water": {"glyph": "≈", "color": Color("4fb4ff"), "stock": Color("9fe3f5"), "kind": "Water"},
+	"bleed": {"glyph": "♦", "color": BroadcastTheme.DANGER, "stock": Color("ffa59a"), "kind": "Bleeding"},
+	"defiance": {"glyph": "⚑", "color": Color("ff6da8"), "stock": Color("ff9fd0"), "kind": "Defiance"},
+	"setup": {"glyph": "★", "color": BroadcastTheme.GOLD, "stock": Color("f3d58a"), "kind": "A set-up"},
+	"wide": {"glyph": "?", "color": BroadcastTheme.MAGENTA, "stock": Color("e3acff"), "kind": "A wide roll"},
+	"exact": {"glyph": "◎", "color": BroadcastTheme.CYAN, "stock": Color("a8d8ff"), "kind": "Exact damage"},
+	"all": {"glyph": "✱", "color": Color("ff9a3d"), "stock": Color("ffbf80"), "kind": "Hits everyone"},
+	"plain": {"glyph": "▲", "color": BroadcastTheme.TEXT, "stock": Color("f6f1e3"), "kind": "A plain hit"},
+}
+
+
 ## A card's mark, as {glyph, color, stock, kind}: a glyph and a colour for
 ## the kind of card it is, the colour of the index card it is written on,
 ## and the kind in words. A plain hit is on cream; every other kind has a
 ## colour of its own, so a hand or a deck can be read at a glance.
 static func mark(data: Dictionary) -> Dictionary:
-	if data.has("heal_min"):
-		return {"glyph": "✚", "color": BroadcastTheme.SAFE, "stock": Color("b9f2b0"), "kind": "A heal"}
-	if data.has("shock"):
-		return {"glyph": "⚡", "color": Color("ffe14a"), "stock": Color("fff27a"), "kind": "Shock"}
-	if data.has("wet"):
-		return {"glyph": "≈", "color": Color("4fb4ff"), "stock": Color("9fe3f5"), "kind": "Water"}
-	if data.has("bleed") or data.has("per_bleed"):
-		return {"glyph": "♦", "color": BroadcastTheme.DANGER, "stock": Color("ffa59a"), "kind": "Bleeding"}
-	if data.has("calm") or data.has("rile") or data.has("cow"):
-		return {"glyph": "⚑", "color": BroadcastTheme.MAGENTA.lightened(0.25), "stock": Color("ff9fd0"), "kind": "Defiance"}
-	if str(data["target"]) == "none" or data.has("spotlight") or data.has("fear") or data.has("replay"):
-		return {"glyph": "★", "color": BroadcastTheme.GOLD, "stock": Color("f3d58a"), "kind": "A set-up"}
-	if data.has("coin") or data.has("extremes") or int(data.get("max", 0)) - int(data.get("min", 0)) >= 8:
-		return {"glyph": "?", "color": BroadcastTheme.MAGENTA, "stock": Color("e3acff"), "kind": "A wide roll"}
-	if data.has("half") or data.has("finish") or int(data.get("min", 0)) == int(data.get("max", 1)):
-		return {"glyph": "◎", "color": BroadcastTheme.CYAN, "stock": Color("a8d8ff"), "kind": "Exact damage"}
-	if str(data["target"]) == "all":
-		return {"glyph": "✱", "color": Color("ff9a3d"), "stock": Color("ffbf80"), "kind": "Hits everyone"}
-	return {"glyph": "▲", "color": BroadcastTheme.TEXT, "stock": Color("f6f1e3"), "kind": "A plain hit"}
+	return KIND_MARKS[Content.kind_of(data)]
 
 
 ## A card's rarity marks, from RARITY_MARKS, with the rarity's "name".

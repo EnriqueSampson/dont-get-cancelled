@@ -16,7 +16,10 @@ extends SceneTree
 ## bots always take that route to an episode, not the regular one. Without it, everything is unlocked. With "plug", every
 ## season has the resistance's kill switch: the cautious bot pulls the plug
 ## on every death it can, the gambler only to save someone already known,
-## and the butcher never.
+## and the butcher never. Name a deck (an id in Content.DECKS: "wired",
+## "slowburn", ...) to start every season with it, and add "pitch" for the
+## writers' pitch after every episode (the bots take the first card in it
+## that hurts, or pass).
 
 const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
 ## Roughly what a living contestant brings in per later episode, in viewers.
@@ -32,6 +35,9 @@ var _plug := false
 var _chairs: Array[String] = []
 ## Which of the routes on offer the bots take.
 var _route := 0
+## The deck every season starts with, and whether the writers pitch.
+var _deck := "house"
+var _pitch := false
 
 
 func _initialize() -> void:
@@ -40,6 +46,10 @@ func _initialize() -> void:
 	_fresh = args.has("fresh")
 	_plug = args.has("plug")
 	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
+	_pitch = args.has("pitch")
+	for arg in args:
+		if Content.DECKS.has(arg):
+			_deck = arg
 	if args.has("chairs4") or args.has("chairs5"):
 		_chairs.append_array(["agency", "chair4"])
 	if args.has("chairs5"):
@@ -75,8 +85,9 @@ func _run(bot: String, seasons: int) -> void:
 		if _fresh:
 			profile = Profile.new()
 			profile.bought.append_array(_chairs)
-		var season := Season.new(seed_value, profile)
+		var season := Season.new(seed_value, profile, "standard", _deck)
 		season.plugs = 1 if _plug else 0
+		season.pitch_size = Content.PITCH_SIZE if _pitch else 0
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 50:
 			guard += 1
@@ -247,6 +258,14 @@ func _carnage(episode: Episode, card_id: String, hit: Array[Contestant]) -> floa
 func _shop(season: Season) -> void:
 	if season.state != Season.State.PLAYING:
 		return
+	if not season.pitch.is_empty():
+		var taken := false
+		for index in range(season.pitch.size()):
+			if _hurts(Content.CARDS[season.pitch[index]]):
+				taken = season.take_pitch(index)
+				break
+		if not taken:
+			season.pass_pitch()
 	var offers := season.shop_offers()
 	if not str(offers["sponsor"]).is_empty():
 		season.buy_sponsor(str(offers["sponsor"]))

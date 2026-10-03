@@ -83,6 +83,33 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## Decks that steer the shop (October 3, 2026)
+
+More cards make a shop worse unless something steers it: three offers from a pool of seventy mostly don't fit what you're doing. This borrows from Slay the Spire (small themed pools, a free pick of three after each fight) and Balatro (starting decks, vouchers that change the shop). The notes are in `docs/research/` (`BALATRO.md`, `SLAY_THE_SPIRE.md`, `SLAY_THE_SPIRE_2.md`, and `IDEAS.md` for what to borrow and what is parked).
+
+- **Starting decks** (`Content.DECKS`). A season starts with one of six decks, picked beside the format on the Network (DECK: HOUSE, WET & WIRED, ...; the tooltip lists the cards). The house deck is the old one, and the Desk tree's deck nodes still change it, and only it. The rest are a new column on Your Desk, STARTING DECKS, bought in a chain (50 to 90 royalties):
+
+  | Deck | The pile | Its rule |
+  |---|---|---|
+  | Wet & Wired | buckets, sprinklers, three Joy Buzzers, a Dunk Tank | everyone walks into the first room of every episode wet |
+  | The Slow Burn | three Razor Wires, the Rose Bush, a Medic Intern | bleeding never kills: it stops at 1 HP |
+  | The Surgeon's Kit | three Lasers, two Tacks, Trust Fall | exactly 1 HP pays 25% more |
+  | High Rollers | Mystery Box, Loaded Dice, Rigged Coin, the Wheel | a gasp pays 50% more |
+  | Crowd Work | two Guilt Trips, Laugh Track, Adrenaline Shot, Hush Money | 1 more card in every opening hand |
+
+- **The shop leans toward your deck.** Every card has a kind (`Content.kind_of`, the same kinds the cards are coloured by; water and shock count as one). After the rarity is picked, a card of a kind the deck already holds is twice as likely as one it doesn't (`SHOP_LEAN`). Something new can still turn up.
+- **The writers' pitch** (Writers' Room, a new column, THE PITCH MEETING). After every episode the writers pitch three cards over the shop: take one into the deck for free, or pass on all of them and keep $10. A Bigger Whiteboard makes it four; A Staff Writer makes the first uncommon or better. The pitch leans toward the deck too, comes from dice of its own, survives a save, and is gone if left unanswered. The old column there is now THE SLUSH PILE.
+- **Shop tools** (Your Desk, Procurement, after A Loyalty Card). The Spike (two ranks): once a visit, spike a card on offer; another takes its place and it is never offered again that season, in the shop or the pitch. On Hold: a card on offer can be put on hold, and it is offered first in every shop (tagged ON HOLD) until it is bought or let go. Both are buttons under the cards.
+- The handbook has a line for each, the tree descriptions say what a deck is, and nodes that give a deck are coloured like formats.
+
+**Sim, 120 seasons, a new showrunner** (cautious / gambler renewals): house 31 / 21, Wet & Wired 41 / 24, Slow Burn 52 / 25, Surgeon's Kit 41 / 30, High Rollers 32 / 18, Crowd Work 55 / 28. The pitch, taken by bots that only want damage, moves the house deck to 32 / 24. High Rollers started out as a free reroll on a pile of two Mystery Boxes and two Coins, and renewed 17 / 23: too many deaths with three contestants. It now has one of each and a Laser, and pays for gasps instead. Crowd Work is the strongest for bots; it is also the last and dearest.
+
+**The house numbers are down** from 46 / 41 before the first season grew (below): the pool now holds set-ups, water and bleeding cards from the start, and the bots don't play them, so for them the shop got worse. That says more about the bots than the game. Teaching them set-ups is the next part of the balance pass.
+
+## A bigger first season (October 3, 2026)
+
+A new showrunner now has seven rooms between the Green Room and the Finale Stage (from two), so the storyboard's three routes go different ways; 23 cards (from 14) with every kind among them (Tack on the Chair, Mystery Box, Loaded Dice, Bucket of Water, Sprinkler Test, Joy Buzzer, Razor Wire, Adrenaline Shot, Hush Money); and five corridor encounters (from three). The trees that used to unlock those now unlock new things: three rooms with 3D sets (the Studio Kitchen sends everyone in wet and chilled, the Lighting Gantry spotlights the healthiest, the Press Room makes the close-up triple), six cards (One-Armed Bandit, Wheel of Misfortune, Dunk Tank, Cattle Prod, The Rose Bush, Ice Pack) and two encounters (the studio tour, catering).
+
 ## Card rarity, and the Writers' Room (October 2, 2026)
 
 Every card now has a rarity: common, uncommon, rare or a showstopper (`"rarity"` on each card, names and shop weights in `Content.RARITIES`).

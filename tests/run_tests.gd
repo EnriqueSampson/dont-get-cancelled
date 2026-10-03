@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2326,6 +2326,118 @@ func _test_first_season() -> void:
 	test.hp = 20
 	_play(cards, "icepack", 0)
 	_check(test.hp == 23 and test.chill == 2, "an Ice Pack heals and sets up the next hit")
+	_finished = true
+
+
+func _test_decks_and_pitch() -> void:
+	# Every deck is a playable pile of real cards, and the house deck is the old one.
+	var decks_ok := true
+	for deck_id: String in Content.DECKS:
+		var cards: Array = Content.DECKS[deck_id]["cards"]
+		decks_ok = decks_ok and cards.size() >= Content.MIN_DECK and cards.all(func(card_id: String) -> bool: return Content.CARDS.has(card_id))
+	_check(decks_ok and Content.DECKS["house"]["cards"] == Content.STARTING_DECK, "every starting deck is real cards, at least a minimum deck's worth")
+	# Bought on Your Desk, chosen at the start.
+	var owner := Profile.new()
+	owner.royalties = 5000
+	_check(owner.decks() == ["house"], "a new showrunner has only the house deck")
+	for node_id: String in ["yourdesk", "kit_wired", "kit_slowburn", "kit_surgeons", "kit_rollers", "kit_crowd", "sharper"]:
+		_check(owner.buy(node_id), "buying %s" % node_id)
+	_check(owner.decks().size() == Content.DECKS.size(), "Your Desk sells the other decks")
+	_check(owner.starting_deck("house").has("mimic") and not owner.starting_deck("wired").has("mimic") and owner.starting_deck("wired") == Array(Content.DECKS["wired"]["cards"], TYPE_STRING, "", null), "the deck nodes change only the house deck")
+	var plain := Season.new(5, owner)
+	var surgeons := Season.new(5, owner, "standard", "surgeons")
+	var rollers := Season.new(5, owner, "standard", "rollers")
+	var crowd := Season.new(5, owner, "standard", "crowd")
+	_check(surgeons.deck_kit == "surgeons" and surgeons.deck.count("laser") == 3 and is_equal_approx(surgeons.brink_pay, plain.brink_pay + 0.25), "the Surgeon's Kit: lasers, and 1 HP pays more")
+	_check(is_equal_approx(rollers.gasp_pay, plain.gasp_pay + 0.5), "High Rollers: gasps pay more")
+	_check(crowd.opening_hand == plain.opening_hand + 1, "Crowd Work: a bigger opening hand")
+	var saved := Season.from_dict(surgeons.to_dict(), owner)
+	_check(saved.deck_kit == "surgeons" and is_equal_approx(saved.brink_pay, surgeons.brink_pay) and saved.deck == surgeons.deck, "the deck and its rule survive a save")
+	# The rules the episode keeps.
+	var soaked := _contestant("", 20)
+	var wired := _episode([soaked], ["buzzer"], [], [], 9, {"deck_rule": Content.DECKS["wired"]["rule"]})
+	_check(soaked.wet and wired.damage_range("buzzer", soaked) == Vector2i(4, 6), "Wet & Wired: everyone walks into the first room wet")
+	var dry := _contestant("", 20)
+	_episode([dry], ["buzzer"], [], [])
+	_check(not dry.wet, "and nobody else's season does")
+	var bleeder := _contestant("", 20)
+	var burn := _episode([bleeder], ["laser"], [], [], 9, {"deck_rule": Content.DECKS["slowburn"]["rule"]})
+	bleeder.hp = 2
+	bleeder.bleed = 3
+	burn.next_room()
+	_check(bleeder.hp == 1 and bleeder.is_alive(), "the Slow Burn: a bleed stops at 1 HP")
+	var victim := _contestant("", 20)
+	var bled := _episode([victim], ["laser"], [], [])
+	victim.hp = 2
+	victim.bleed = 3
+	bled.next_room()
+	_check(not victim.is_alive(), "and anywhere else bleeding kills")
+	# The shop leans toward what the deck holds.
+	_check(Content.kind_family(Content.kind_of(Content.CARDS["bucket"])) == Content.kind_family(Content.kind_of(Content.CARDS["buzzer"])), "water and shock lean together")
+	var wet_shop := Season.new(7, null, "standard", "wired")
+	var bleed_shop := Season.new(7, null, "standard", "slowburn")
+	var wet_count := [0, 0]
+	for visit in range(300):
+		for card_id: String in wet_shop.shop_offers()["cards"]:
+			wet_count[0] += 1 if Content.kind_family(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
+		for card_id: String in bleed_shop.shop_offers()["cards"]:
+			wet_count[1] += 1 if Content.kind_family(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
+	_check(wet_count[0] > wet_count[1] * 1.4, "a wet and wired deck is offered more water and shock (%d against %d)" % wet_count)
+	# The writers' pitch.
+	var writer := Profile.new()
+	writer.royalties = 5000
+	for node_id: String in ["writers", "pitching"]:
+		_check(writer.buy(node_id), "buying %s" % node_id)
+	var pitched := Season.new(11, writer)
+	_check(pitched.pitch_size == Content.PITCH_SIZE and Season.new(11, Profile.new()).pitch_size == 0, "the pitch meeting is a Writers' Room node")
+	pitched.begin_episode()
+	pitched.episode.room = pitched.episode.room_count() - 1
+	for contestant in pitched.group:
+		contestant.spectacle = 5000.0
+	pitched.end_episode()
+	var on_table := pitched.pitch.duplicate()
+	var distinct := {}
+	for card_id in on_table:
+		distinct[card_id] = true
+	_check(on_table.size() == Content.PITCH_SIZE and distinct.size() == on_table.size(), "after an episode the writers pitch three different cards")
+	_check(Season.from_dict(pitched.to_dict(), writer).pitch == on_table, "and the pitch survives a save")
+	var deck_size := pitched.deck.size()
+	_check(pitched.take_pitch(1) and pitched.deck.size() == deck_size + 1 and pitched.deck[pitched.deck.size() - 1] == on_table[1] and pitched.pitch.is_empty() and not pitched.take_pitch(0), "one is taken for free, and the rest go")
+	pitched.pitch.assign(on_table)
+	var budget := pitched.budget
+	_check(pitched.pass_pitch() and pitched.budget == budget + Content.PITCH_PASS and pitched.deck.size() == deck_size + 1, "or the whole pitch is passed for its fee")
+	pitched.pitch.assign(on_table)
+	pitched.begin_episode()
+	_check(pitched.pitch.is_empty(), "a pitch left unanswered is gone by the next episode")
+	for node_id: String in ["whiteboard", "staffwriter"]:
+		_check(writer.buy(node_id), "buying %s" % node_id)
+	var bigger := Season.new(12, writer)
+	var floors_ok := true
+	for episode_index in range(5):
+		bigger.episode_index = episode_index
+		var rolled: Array[String] = bigger.call("_roll_pitch")
+		floors_ok = floors_ok and rolled.size() == Content.PITCH_SIZE + 1 and Content.rarity(rolled[0]) >= 1
+	_check(floors_ok, "a bigger whiteboard pitches four, and a staff writer's first is uncommon or better")
+	# Spike and hold.
+	var buyer := Profile.new()
+	buyer.royalties = 5000
+	for node_id: String in ["yourdesk", "bluepencil", "bulk", "loyalty", "spike", "onhold"]:
+		_check(buyer.buy(node_id), "buying %s" % node_id)
+	var tools := Season.new(13, buyer)
+	tools.budget = 500
+	_check(tools.spikes == 1 and tools.hold_slots == 1, "the spike and the hold are on Your Desk")
+	var first: String = tools.shop_offers()["cards"][0]
+	_check(tools.spike(first) and not tools.shop_pool().has(first) and tools.spikes_left() == 0 and not tools.spike(str(tools.shop_pool()[0])), "a spiked card leaves the pool, once a visit")
+	var never := true
+	for visit in range(100):
+		never = never and not (tools.shop_offers()["cards"] as Array).has(first)
+	_check(never and not tools.fresh_offer().is_empty(), "and is never offered again")
+	var keeper := str(tools.shop_pool()[0])
+	_check(tools.hold(keeper) and not tools.hold(str(tools.shop_pool()[1])) and (tools.shop_offers()["held"] as Array) == [keeper], "a held card is offered again in the next shop, one hold at a time")
+	_check(tools.buy_card(keeper) and tools.held.is_empty(), "until it is bought")
+	_check(tools.hold(keeper) and tools.release(keeper) and tools.held.is_empty(), "or let go")
+	var kept := Season.from_dict(tools.to_dict(), buyer)
+	_check(kept.spiked == tools.spiked, "spikes survive a save")
 	_finished = true
 
 

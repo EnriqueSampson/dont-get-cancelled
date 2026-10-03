@@ -19,7 +19,9 @@ extends RefCounted
 ## A node with "ranks" can be bought that many times. Its perks count once
 ## per rank, and each rank costs RANK_GROWTH times the one before (see
 ## rank_cost()). A node with "deck" changes the deck every season starts
-## with: {"add": [card ids], "remove": [card ids]}. A node is revealed once everything it requires is owned; until
+## with: {"add": [card ids], "remove": [card ids]} (the house deck only), and
+## a node with "starter" offers another deck to start with (an id in
+## Content.DECKS). A node is revealed once everything it requires is owned; until
 ## then the tree shows only that something is there.
 ##
 ## There are six trees (TREES). A node belongs to the one named by its
@@ -62,8 +64,8 @@ const TREES := {
 	"network": {"tab": "THE NETWORK", "name": "THE NETWORK", "columns": COLUMNS, "currency": "royalties", "about": ""},
 	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["PRECISION", "CHAOS", "FIRST AID", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
 	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS", "OPEN CALLS", "STREET CASTING", "PROPS", "THE STAGE"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
-	"writers": {"tab": "THE WRITERS' ROOM", "name": "THE WRITERS' ROOM", "columns": ["SECOND DRAFTS", "SHOWSTOPPERS", "THE PITCH"], "currency": "royalties", "about": "The Writers' Room is where better cards come from. Rare cards change how a room is played, and a showstopper changes how an episode is played. The shop offers them less often than the rest, and they cost more."},
-	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE DESK", "THE ROLL", "THE BOOKS", "THE DECK", "THE SAFETY NET", "PROCUREMENT"], "currency": "royalties", "about": "Your desk is how you play: airtime, what a close call pays, what the shop charges, the deck you start with, and what happens when you fall just short. Some of it can be bought more than once."},
+	"writers": {"tab": "THE WRITERS' ROOM", "name": "THE WRITERS' ROOM", "columns": ["SECOND DRAFTS", "SHOWSTOPPERS", "THE SLUSH PILE", "THE PITCH MEETING"], "currency": "royalties", "about": "The Writers' Room is where better cards come from. Rare cards change how a room is played, and a showstopper changes how an episode is played. The shop offers them less often than the rest, and they cost more. The pitch meeting hands you a card after every episode."},
+	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE DESK", "THE ROLL", "THE BOOKS", "THE DECK", "THE SAFETY NET", "PROCUREMENT", "STARTING DECKS"], "currency": "royalties", "about": "Your desk is how you play: airtime, what a close call pays, what the shop charges and lets you do, the decks you can start a season with, and what happens when you fall just short. Some of it can be bought more than once."},
 	"resistance": {"tab": "THE OTHER LEDGER", "name": "THE RESISTANCE", "columns": [], "currency": "trust", "about": "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."},
 }
 
@@ -141,6 +143,9 @@ const NODES := {
 	"pitch1": {"tree": "writers", "name": "A BETTER SLUSH PILE", "text": "The shop offers rare cards and showstoppers 50% more often.", "ranks": 2, "cost": 60, "requires": ["writers"], "at": Vector2i(2, 1), "perks": {"rarity_odds": 0.5}},
 	"pitch2": {"tree": "writers", "name": "A FIRST-LOOK DEAL", "text": "The first card in every shop is uncommon or better.", "cost": 110, "requires": ["pitch1"], "at": Vector2i(2, 2), "perks": {"shop_floor": 1}},
 	"pitch3": {"tree": "writers", "name": "THE HEADLINER", "text": "The extra card a SMASH puts in the shop is a showstopper, if you have unlocked one.", "cost": 180, "requires": ["pitch2"], "at": Vector2i(2, 3), "perks": {"smash_showstopper": 1}},
+	"pitching": {"tree": "writers", "name": "THE PITCH MEETING", "text": "After every episode the writers pitch you 3 cards. Take one for free, or pass on all of them and keep $10.", "cost": 70, "requires": ["writers"], "at": Vector2i(3, 1), "perks": {"pitch": 1}},
+	"whiteboard": {"tree": "writers", "name": "A BIGGER WHITEBOARD", "text": "Every pitch has 1 more card to choose from.", "cost": 90, "requires": ["pitching"], "at": Vector2i(3, 2), "perks": {"pitch_extra": 1}},
+	"staffwriter": {"tree": "writers", "name": "A STAFF WRITER", "text": "The first card in every pitch is uncommon or better.", "cost": 110, "requires": ["whiteboard"], "at": Vector2i(3, 3), "perks": {"pitch_floor": 1}},
 	# The Talent Agency: who turns up, and in what state.
 	"agency": {"tree": "talent", "name": "THE TALENT AGENCY", "text": "A small office with a big rolodex. They know everyone who would sign anything.", "cost": 30, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "prop": "phone"},
 	"scout1": {"tree": "talent", "name": "OPEN MIC NIGHTS", "cost": 30, "requires": ["agency"], "at": Vector2i(0, 1), "unlocks": ["ham", "hothead"]},
@@ -181,13 +186,21 @@ const NODES := {
 	"discount": {"tree": "desk", "name": "TRADE DISCOUNT", "text": "Cards and sponsors cost 10% less in the shop.", "ranks": 2, "cost": 60, "requires": ["adrates"], "at": Vector2i(2, 2), "perks": {"shop_discount": 0.1}},
 	"secondlook": {"tree": "desk", "name": "A SECOND LOOK", "text": "The first set of new offers in every shop visit is free.", "cost": 70, "requires": ["discount"], "at": Vector2i(2, 3), "perks": {"free_reroll": 1}},
 	"tailors": {"tree": "desk", "name": "IN-HOUSE TAILORS", "text": "Cutting and stitching cost half as much.", "cost": 80, "requires": ["secondlook"], "at": Vector2i(2, 4), "perks": {"service_discount": 0.5}},
-	"sharper": {"tree": "desk", "name": "SHARPER PROPS", "text": "One Pit of Mild Regret in your starting deck becomes a Snapping Mimic.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(3, 1), "deck": {"remove": ["pit"], "add": ["mimic"]}},
-	"thirdlaser": {"tree": "desk", "name": "A THIRD LASER", "text": "Your starting deck gains a Precision Laser.", "cost": 70, "requires": ["sharper"], "at": Vector2i(3, 2), "deck": {"add": ["laser"]}},
-	"lean": {"tree": "desk", "name": "A LEAN CREW", "text": "Paper Cut Storm leaves your starting deck: a thinner deck draws its best cards more often.", "cost": 60, "requires": ["thirdlaser"], "at": Vector2i(3, 3), "deck": {"remove": ["papercuts"]}},
+	"sharper": {"tree": "desk", "name": "SHARPER PROPS", "text": "One Pit of Mild Regret in the house deck becomes a Snapping Mimic.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(3, 1), "deck": {"remove": ["pit"], "add": ["mimic"]}},
+	"thirdlaser": {"tree": "desk", "name": "A THIRD LASER", "text": "The house deck gains a Precision Laser.", "cost": 70, "requires": ["sharper"], "at": Vector2i(3, 2), "deck": {"add": ["laser"]}},
+	"lean": {"tree": "desk", "name": "A LEAN CREW", "text": "Paper Cut Storm leaves the house deck: a thinner deck draws its best cards more often.", "cost": 60, "requires": ["thirdlaser"], "at": Vector2i(3, 3), "deck": {"remove": ["papercuts"]}},
 	"standing": {"tree": "desk", "name": "A STANDING DEAL", "text": "Every season starts with one sponsor already signed, picked at random from the ones you have unlocked.", "cost": 140, "requires": ["lean"], "at": Vector2i(3, 4), "perks": {"start_sponsor": 1}, "prop": "contract"},
 	"bluepencil": {"tree": "desk", "name": "THE BLUE PENCIL", "text": "Once a season the shop cuts a card out of your deck for free, Cutting Room or no Cutting Room.", "ranks": 3, "cost": 50, "requires": ["yourdesk"], "at": Vector2i(5, 1), "perks": {"free_cuts": 1}},
 	"bulk": {"tree": "desk", "name": "A BULK ORDER", "text": "The first card you buy in every shop is half price.", "cost": 70, "requires": ["bluepencil"], "at": Vector2i(5, 2), "perks": {"first_card_discount": 0.5}},
 	"loyalty": {"tree": "desk", "name": "A LOYALTY CARD", "text": "Sponsors cost 25% less to sign.", "cost": 90, "requires": ["bulk"], "at": Vector2i(5, 3), "perks": {"sponsor_discount": 0.25}},
+	"spike": {"tree": "desk", "name": "THE SPIKE", "text": "Once every visit to the shop, spike a card on offer: it is never offered again this season, in the shop or the pitch, and another takes its place.", "ranks": 2, "cost": 60, "requires": ["loyalty"], "at": Vector2i(5, 4), "perks": {"spikes": 1}},
+	"onhold": {"tree": "desk", "name": "ON HOLD", "text": "Put a card on offer on hold: it waits for you in every shop until you buy it or let it go.", "cost": 90, "requires": ["spike"], "at": Vector2i(5, 5), "perks": {"hold": 1}},
+	# Starting decks: what a season is about, chosen before it starts.
+	"kit_wired": {"tree": "desk", "name": "WET & WIRED", "text": "A new deck to start a season with.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(6, 1), "starter": "wired"},
+	"kit_slowburn": {"tree": "desk", "name": "THE SLOW BURN", "text": "A new deck to start a season with.", "cost": 60, "requires": ["kit_wired"], "at": Vector2i(6, 2), "starter": "slowburn"},
+	"kit_surgeons": {"tree": "desk", "name": "THE SURGEON'S KIT", "text": "A new deck to start a season with.", "cost": 70, "requires": ["kit_slowburn"], "at": Vector2i(6, 3), "starter": "surgeons"},
+	"kit_rollers": {"tree": "desk", "name": "HIGH ROLLERS", "text": "A new deck to start a season with.", "cost": 80, "requires": ["kit_surgeons"], "at": Vector2i(6, 4), "starter": "rollers"},
+	"kit_crowd": {"tree": "desk", "name": "CROWD WORK", "text": "A new deck to start a season with.", "cost": 90, "requires": ["kit_rollers"], "at": Vector2i(6, 5), "starter": "crowd"},
 	"softlaunch": {"tree": "desk", "name": "A SOFT LAUNCH", "text": "The first episode's target is 20% lower.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(4, 1), "perks": {"soft_launch": 0.2}},
 	"scheduling": {"tree": "desk", "name": "A FRIEND IN SCHEDULING", "text": "The other desks draw 5% fewer viewers.", "ranks": 3, "cost": 60, "requires": ["softlaunch"], "at": Vector2i(4, 2), "perks": {"rival_drag": 0.05}, "prop": "clock"},
 	"stay": {"tree": "desk", "name": "A STAY OF EXECUTION", "text": "Once a season, missing a target by less than 10% isn't a cancellation.", "ranks": 2, "cost": 150, "requires": ["scheduling"], "at": Vector2i(4, 3), "perks": {"stays": 1}},
@@ -252,6 +265,8 @@ static func describe(node_id: String) -> String:
 	var room := " %s" % PROPS[node["prop"]] if node.has("prop") else ""
 	if node.has("format"):
 		return "New format: %s%s" % [FORMATS[node["format"]]["text"], room]
+	if node.has("starter"):
+		return "New deck to start a season with: %s %d cards.%s" % [Content.DECKS[node["starter"]]["text"], (Content.DECKS[node["starter"]]["cards"] as Array).size(), room]
 	var unlocks: Array = node.get("unlocks", [])
 	if unlocks.is_empty():
 		return str(node["text"]) + room
@@ -292,10 +307,10 @@ static func nodes_on(tree: String) -> Array[String]:
 
 
 ## What kind of thing a node adds: "cards", "sponsors", "rooms",
-## "encounters", "backstage", "format" or "perk".
+## "encounters", "backstage", "format" (a format or a deck) or "perk".
 static func kind(node_id: String) -> String:
 	var node: Dictionary = NODES[node_id]
-	if node.has("format"):
+	if node.has("format") or node.has("starter"):
 		return "format"
 	var unlocks: Array = node.get("unlocks", [])
 	if unlocks.is_empty():

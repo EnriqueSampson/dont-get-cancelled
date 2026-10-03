@@ -13,6 +13,8 @@ We already have rarity weights, rerolls, cutting (removal), stitching (an upgrad
 
 ## Built now
 
+All five are in the game as of October 3, 2026: see the roadmap's "Decks that steer the shop".
+
 1. **Starting decks** (Balatro's decks, Slay the Spire's characters). A season starts with one of several decks, each a different pile with a theme and one small rule: the house deck, water and shock, bleeding, exact damage, wide rolls, crowd work. The first is there from the start; the rest are bought on Your Desk's tree. Choosing a deck is choosing what the season is about.
 2. **The shop knows your show** (Slay the Spire's themed pool, without locking anything away). Card offers lean toward the kinds of card already in your deck: a deck full of shock cards sees more shock cards. It is gentle (twice as likely, not certain), so something new can still turn up.
 3. **The writers' pitch** (Slay the Spire's card reward). After each episode, before the shop, you are shown three cards and may take one for free, or skip it for a little budget (Singing Bowl's idea). The three lean toward your deck's kinds too. It is a Writers' Room node, so it is an upgrade: a new showrunner buys cards, an established one is pitched them.
