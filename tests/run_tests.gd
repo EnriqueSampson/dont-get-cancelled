@@ -2585,11 +2585,13 @@ func _test_departments() -> void:
 	var wide := Content.with_banners(Content.card("coin"), ["casino"])
 	_check(bool(wide["fear"]) and Content.kind_of(wide) == "wide", "the Casino's rolls terrify, and stay wide rolls")
 	# In play.
-	var drawn := _contestant("", 30)
-	var surgery := _episode([drawn], ["laser", "blade", "blade", "blade", "blade", "blade", "blade"], [], [], 9, {"departments": ["surgery"]})
-	var before := surgery.hand.size()
-	var events := _play(surgery, "laser", 0)
-	_check(surgery.hand.size() == before and events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "draw"), "Surgery: an exact card draws a card")
+	var patient := _contestant("", 30)
+	var surgery := _episode([patient], ["laser", "blade"], [], [], 9, {"departments": ["surgery"]})
+	_play(surgery, "laser", 0)
+	_check(patient.chill == 2 and patient.primed.has("chill"), "Surgery: an exact card preps them for the next hit")
+	var warm := _episode([_contestant("", 30)], ["guilt", "laugh"], [], [], 9, {"departments": ["stagecraft"]})
+	_play(warm, "laugh", -1)
+	_check(is_equal_approx(warm.buzz, 1.0 + float(Content.DEPARTMENTS["stagecraft"]["banner"]["warmup"])) and int(warm.buzz_moments["warmup"]) == 1, "Stagecraft: a set-up warms the crowd up")
 	var crowd: Array = [_contestant("", 30), _contestant("", 30)]
 	var bigtop := _episode(crowd, ["papercuts"], [], [], 9, {"departments": ["bigtop"]})
 	_check(bigtop.damage_range("papercuts", crowd[0]) == Vector2i(2, 3), "the Big Top: hit-everyone cards deal +1, in the preview too")

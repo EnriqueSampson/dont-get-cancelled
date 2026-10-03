@@ -67,6 +67,8 @@ var _set_ups := 0
 ## Where the viewers came from, added up over every episode.
 ## The buzz each episode ended on, added up, and its moments by kind.
 var _buzz_total := 0.0
+## The cards each season added to its starting deck.
+var _added: Array[Array] = []
 var _buzz_episodes := 0
 var _buzz_moments := {}
 var _sources := {"brink": 0.0, "alive": 0.0, "gasp": 0.0, "dead": 0.0, "escaped": 0.0, "extras": 0.0, "buzz": 0.0}
@@ -112,6 +114,7 @@ func _run(seasons: int) -> void:
 		var season := Season.new(seed_value, Profile.new() if _fresh else null, "standard", _deck)
 		if not _pitch:
 			season.pitch_size = 0
+		var starting := season.deck.duplicate()
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 20:
 			guard += 1
@@ -135,6 +138,11 @@ func _run(seasons: int) -> void:
 		if season.state == Season.State.RENEWED:
 			renewed += 1
 		_final_decks.append(_kinds(season.deck))
+		# What the season added: the final deck less the cards it started with.
+		var added: Array[String] = season.deck.duplicate()
+		for card_id in starting:
+			added.erase(card_id)
+		_added.append(added)
 		printerr("season %d of %d done (%s)" % [seed_value, seasons, "renewed" if season.state == Season.State.RENEWED else "cancelled"])
 	_report(seasons, renewed, deaths, episodes, viewers, targets, passed, Time.get_ticks_msec() - started)
 
@@ -536,7 +544,7 @@ func _report(seasons: int, renewed: int, deaths: int, episodes: int, viewers: Ar
 		parts.append("%s %d%%" % [{"brink": "at 1 HP", "alive": "alive above 1 HP", "gasp": "gasps", "dead": "deaths", "escaped": "escapes", "extras": "bonuses", "buzz": "the buzz"}[key], roundi(100.0 * float(_sources[key]) / maxf(1.0, total))])
 	print("VIEWERS COME FROM: " + "  ·  ".join(parts))
 	var per := func(kind: String) -> String: return "%.2f" % (int(_buzz_moments.get(kind, 0)) / float(maxi(1, _buzz_episodes)))
-	print("BUZZ: x%.2f at the end of an episode on average  ·  per episode: scares %s, jackpots %s, set-ups paid off %s" % [_buzz_total / float(maxi(1, _buzz_episodes)), per.call("scare"), per.call("jackpot"), per.call("payoff")])
+	print("BUZZ: x%.2f at the end of an episode on average  ·  per episode: scares %s, jackpots %s, set-ups paid off %s, warm-ups %s" % [_buzz_total / float(maxi(1, _buzz_episodes)), per.call("scare"), per.call("jackpot"), per.call("payoff"), per.call("warmup")])
 	print("")
 	print("CARDS (in hand = decisions it was there for; play rate; viewers it adds straight away per airtime; edge = viewers per play over letting the greedy player carry on):")
 	var ids: Array = _cards.keys()
@@ -567,6 +575,14 @@ func _report(seasons: int, renewed: int, deaths: int, episodes: int, viewers: Ar
 			overlap += _jaccard(_final_decks[first]["_cards"], _final_decks[second]["_cards"])
 			pairs += 1
 	print("  two seasons' final decks share %d%% of their distinct cards on average (100%% = the same deck)" % roundi(100.0 * overlap / maxi(1, pairs)))
+	var added := 0.0
+	var added_pairs := 0
+	for first in range(_added.size()):
+		for second in range(first + 1, _added.size()):
+			if not _added[first].is_empty() and not _added[second].is_empty():
+				added += _jaccard(_added[first], _added[second])
+				added_pairs += 1
+	print("  and the cards two seasons added along the way share %d%%" % roundi(100.0 * added / maxi(1, added_pairs)))
 
 
 func _jaccard(first: Array, second: Array) -> float:

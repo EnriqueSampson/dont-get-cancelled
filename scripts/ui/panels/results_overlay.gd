@@ -166,10 +166,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		var why := PackedStringArray()
 		if float(results.get("buzz_start", 1.0)) > 1.0:
 			why.append("started at x%.2f" % float(results["buzz_start"]))
-		for kind: String in ["scare", "jackpot", "payoff"]:
+		for kind: String in ["scare", "jackpot", "payoff", "warmup"]:
 			var count := int(moments.get(kind, 0))
 			if count > 0:
-				why.append("%d %s" % [count, {"scare": ["scare", "scares"], "jackpot": ["jackpot", "jackpots"], "payoff": ["set-up paid off", "set-ups paid off"]}[kind][0 if count == 1 else 1]])
+				why.append("%d %s" % [count, {"scare": ["scare", "scares"], "jackpot": ["jackpot", "jackpots"], "payoff": ["set-up paid off", "set-ups paid off"], "warmup": ["warm-up", "warm-ups"]}[kind][0 if count == 1 else 1]])
 		_row("The buzz", ", ".join(why), "x %.2f" % float(results["buzz"]), BroadcastTheme.MAGENTA.lightened(0.2))
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
 		_row("The audience's favourite died", "", "x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)

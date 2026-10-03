@@ -361,10 +361,10 @@ const DECKS := {
 const DEPARTMENTS := {
 	"wired": {"name": "WATER & POWER", "kinds": ["water", "shock"], "banner": {"chill": 1}, "short": "Also chills 1.", "text": "Water and shock cards also chill 1: the next hit on them deals +1."},
 	"blood": {"name": "THE BLOOD BANK", "kinds": ["bleed"], "banner": {"bleed": 1}, "short": "Bleeds 1 more.", "text": "Bleeding cards make them bleed 1 more."},
-	"surgery": {"name": "SURGERY", "kinds": ["exact"], "banner": {"draw": 1}, "short": "Draws a card.", "text": "Exact cards draw a card."},
+	"surgery": {"name": "SURGERY", "kinds": ["exact"], "banner": {"chill": 2}, "short": "Also chills 2.", "text": "Exact cards also chill 2: they prep the patient, and the next hit on them deals +2."},
 	"casino": {"name": "THE CASINO", "kinds": ["wide"], "banner": {"fear": true}, "short": "Terrifies them.", "text": "Wide rolls also terrify them for the room: hits on them roll lowest or highest."},
 	"bigtop": {"name": "THE BIG TOP", "kinds": ["all"], "banner": {"plus": 1}, "short": "+1 damage.", "text": "Hit-everyone cards deal +1."},
-	"stagecraft": {"name": "STAGECRAFT", "kinds": ["setup", "defiance"], "banner": {"draw": 1}, "short": "Draws a card.", "text": "Set-ups and grudge cards draw a card."},
+	"stagecraft": {"name": "STAGECRAFT", "kinds": ["setup", "defiance"], "banner": {"warmup": 0.05}, "short": "Buzz +5%.", "text": "Set-ups and grudge cards warm the crowd up: each adds +5% to the buzz."},
 	"welfare": {"name": "WELFARE", "kinds": ["heal"], "banner": {"calm": 1}, "short": "Calms 1 more.", "text": "Heals also calm them by 1 more."},
 }
 const DEPARTMENT_OFFERS := 3

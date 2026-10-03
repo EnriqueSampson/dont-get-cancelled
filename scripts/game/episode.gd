@@ -402,6 +402,10 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		for contestant in contestants:
 			contestant.hits_here = 0
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: the audience has forgotten who it has seen" % data["name"]})
+	if data.has("warmup"):
+		buzz += float(data["warmup"])
+		buzz_moments["warmup"] = int(buzz_moments.get("warmup", 0)) + 1
+		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s warms the crowd up: buzz +%d%%, now x%s" % [data["name"], roundi(float(data["warmup"]) * 100.0), String.num(buzz, 2)]})
 	if data.has("safety_net"):
 		safety_net = true
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: nobody can die in this room" % data["name"]})
