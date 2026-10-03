@@ -18,7 +18,7 @@ const STARTING_GROUP := 3
 ## network expects more of a fuller stage.
 const GROUP_TARGET_SCALE := {3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [100000, 150000, 200000, 260000, 320000]
+const EPISODE_TARGETS: Array[int] = [115000, 170000, 230000, 300000, 370000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
@@ -143,7 +143,7 @@ const FIRST_DAY_CAST: Array[Dictionary] = [
 	{"name": "Gus Pennywhistle", "quirk": "came with a coupon", "perk": "lucky", "hp": 18},
 	{"name": "Priya Fenwick", "quirk": "thought this was a cooking show", "perk": "plain", "hp": 20, "defiance": 1},
 ]
-const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "finale"]
+const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "lounge", "finale"]
 const FIRST_DAY_ENCOUNTERS := {1: "rivals"}
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
@@ -361,7 +361,7 @@ const SPONSORS := {
 
 ## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.
 ## Each room's rule applies while the contestants are in it.
-const ROOMS_PER_EPISODE := 4
+const ROOMS_PER_EPISODE := 5
 const FIRST_ROOM := "green"
 const LAST_ROOM := "finale"
 const ROOMS := {

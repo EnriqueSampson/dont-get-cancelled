@@ -919,6 +919,8 @@ func _show_casting() -> void:
 		column.add_theme_constant_override("separation", 1)
 		chairs.add_child(column)
 		for line: Array in [[title, 14, ink, true], [about, 12, BroadcastTheme.TEXT.darkened(0.15), false]]:
+			if str(line[0]).is_empty():
+				continue
 			var label := Label.new()
 			label.text = str(line[0])
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -967,7 +969,7 @@ func _show_casting() -> void:
 			sitting.append({"contestant": pick, "new": true})
 			seat.call(pick.display_name.to_upper(), "NEW  ·  HP %d  ·  %s" % [pick.max_hp, pick.perk_name() if pick.perk != "plain" else "no perk"], BroadcastTheme.GOLD)
 		for empty in range(_season.group_size - sitting.size()):
-			seat.call("EMPTY CHAIR", "pick someone at the stage door", BroadcastTheme.MUTED)
+			seat.call("EMPTY CHAIR", "", BroadcastTheme.MUTED)
 		scene.people = sitting
 		scene.queue_redraw()
 	for candidate: Contestant in candidates:
@@ -976,7 +978,7 @@ func _show_casting() -> void:
 		var type := str(Content.TYPES[type_id]["name"]) if type_id != "anyone" else ""
 		var tile := _tile(pool, "", CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
-		tile.tooltip_text = ("%s\n%s%s" % [perk, "%s. %s\n" % [type, Content.TYPES[type_id]["text"]] if not type.is_empty() else "", "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
+		tile.tooltip_text = ("%s\n%s%s" % [perk, "From the open call %s. %s\n" % [type, Content.TYPES[type_id]["text"]] if not type.is_empty() else "", "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
 		# The tile's own text is left empty: a picture across the top, and the
 		# words under it.
 		var column := VBoxContainer.new()
@@ -986,7 +988,17 @@ func _show_casting() -> void:
 		tile.add_child(column)
 		var picture := FigurePicture.new()
 		picture.contestant = candidate
-		picture.notes = PackedStringArray([type.to_upper(), "BACK AGAIN" if candidate.seasons > 0 else "", "GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"] if candidate.seasons > 0 else "", "ALREADY KNOWN" if candidate.fame > 0 else ""])
+		# Where they were found (an open call, from the Talent Agency), whether
+		# they have been here before, and whether the audience knows them.
+		var notes: Array = []
+		if not type.is_empty():
+			notes.append(["OPEN CALL", BroadcastTheme.MUTED])
+			notes.append([type.to_upper(), BroadcastTheme.CYAN])
+		if candidate.seasons > 0:
+			notes.append(["GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"], BroadcastTheme.SAFE])
+		if candidate.fame > 0:
+			notes.append(["KNOWN: HITS +%d%%" % roundi(Content.FAME_BONUS * candidate.fame * 100.0), BroadcastTheme.GOLD])
+		picture.notes = notes
 		column.add_child(picture)
 		var words := Label.new()
 		# The perk comes before the quirk, which can wrap.
@@ -1048,7 +1060,7 @@ func _show_casting() -> void:
 
 ## The page after the casting call: the storyboard. Three ideas for tonight's
 ## episode are pinned to a board, each a sheet of paper with the night's
-## themes written on it, the four rooms sketched as frames, and a sticky
+## themes written on it and a sticky
 ## note saying how many viewers are already watching. One is picked. On the
 ## finale there is one sheet and no choice: the finale's rule, in full.
 ## Before that, the finale to come is named, so it can be planned for.
@@ -1086,7 +1098,7 @@ func _show_routes() -> void:
 		var danger := 2 if last else int(night["danger"])
 		var ink: Color = DeskPanel.RED_INK if danger == 2 else (Color("a85a00") if danger == 1 else DeskPanel.INK)
 		var sheet := Button.new()
-		sheet.custom_minimum_size = Vector2(0, 336)
+		sheet.custom_minimum_size = Vector2(0, 210)
 		sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sheet.focus_mode = Control.FOCUS_NONE
 		sheet.toggle_mode = true
@@ -1149,16 +1161,9 @@ func _show_routes() -> void:
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(gap)
-		# The night's four rooms, sketched in order, and what the two in the
-		# middle do: the first and the last are always the same.
-		var frames := StoryFrames.new()
-		frames.rooms.assign(night["rooms"])
-		column.add_child(frames)
-		for room_id: String in night["rooms"]:
-			if room_id == Content.FIRST_ROOM or room_id == Content.LAST_ROOM:
-				continue
-			var room: Dictionary = Content.ROOMS[room_id]
-			write.call("%s: %s" % [str(room["name"]).capitalize(), room["text"]], DeskPanel.HAND_FONT, 13, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.25))
+		# Which rooms the night goes through isn't on the board: the group
+		# finds out as it walks in.
+		write.call("The rooms: we find out on the night.", DeskPanel.HAND_FONT, 13, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.45))
 		# Tape across the top corners, and a stamp on the one being shot.
 		sheet.draw.connect(func() -> void:
 			for side: float in [0.0, 1.0]:
@@ -1196,41 +1201,6 @@ func _show_routes() -> void:
 	foot.add_child(go)
 
 
-## A storyboard's frames: the night's rooms in order, each a small sketch in
-## the room's colours with a few figures in it, and its name underneath.
-class StoryFrames:
-	extends Control
-
-	const FRAME_HEIGHT := 42.0
-
-	var rooms: Array[String] = []
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0.0, FRAME_HEIGHT + 30.0)
-
-	func _draw() -> void:
-		var gap := 10.0
-		var count := maxi(1, rooms.size())
-		var width := (size.x - gap * (count - 1)) / count
-		for index in range(rooms.size()):
-			var frame := Rect2(index * (width + gap), 0.0, width, FRAME_HEIGHT)
-			var colours: Array = StageView.PALETTES.get(rooms[index], StageView.PALETTES["green"])
-			draw_rect(frame, (colours[0] as Color).lightened(0.3))
-			draw_rect(Rect2(frame.position.x, frame.end.y - 11.0, width, 11.0), (colours[1] as Color).lightened(0.25))
-			# A few people, as a storyboard artist would: a head and a stroke.
-			for figure in range(3):
-				var foot := Vector2(frame.position.x + width * (0.25 + figure * 0.25), frame.end.y - 5.0)
-				draw_line(foot, foot + Vector2(0.0, -13.0), DeskPanel.INK, 1.5)
-				draw_line(foot + Vector2(-4.0, -9.0), foot + Vector2(4.0, -9.0), DeskPanel.INK, 1.5)
-				draw_circle(foot + Vector2(0.0, -16.0), 3.2, DeskPanel.INK)
-			draw_rect(frame, DeskPanel.INK, false, 1.5)
-			draw_string(DeskPanel.MARKER_FONT, frame.position + Vector2(3.0, 11.0), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, Color(1, 1, 1, 0.85))
-			if index > 0:
-				draw_string(DeskPanel.MARKER_FONT, Vector2(frame.position.x - gap, FRAME_HEIGHT * 0.5 + 4.0), "›", HORIZONTAL_ALIGNMENT_CENTER, gap, 14, DeskPanel.INK)
-			draw_multiline_string(DeskPanel.HAND_FONT, Vector2(frame.position.x - 3.0, FRAME_HEIGHT + 12.0), str(Content.ROOMS[rooms[index]]["name"]).capitalize(), HORIZONTAL_ALIGNMENT_CENTER, width + 6.0, 11, 2, DeskPanel.INK)
-
-
 ## Picks tonight's episode from the season's routes.
 func _pick_route(index: int) -> void:
 	_season.choose_route(index)
@@ -1247,42 +1217,47 @@ class GreenRoom:
 	var seats := 3
 	var people: Array[Dictionary] = []
 
+	## How big the figures are drawn, and the band's height: tall enough
+	## that nobody's head reaches its top edge.
+	const FIGURE_SCALE := 0.68
+	const HEIGHT := 112.0
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0.0, 86.0)
+		custom_minimum_size = Vector2(0.0, HEIGHT)
 		clip_contents = true
 
 	func _draw() -> void:
 		var wall: Color = StageView.PALETTES["green"][0]
-		var floor_y := size.y - 20.0
+		var floor_y := size.y - 16.0
 		draw_rect(Rect2(Vector2.ZERO, size), wall)
-		# A dado rail, a sign, and somewhere to sit.
-		draw_rect(Rect2(0.0, floor_y - 34.0, size.x, 3.0), wall.lightened(0.12))
-		draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(size.x - 190.0, 20.0), "QUIET PLEASE: LIVE NEXT DOOR", HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 11, wall.lightened(0.3))
+		# A dado rail and somewhere to sit.
+		draw_rect(Rect2(0.0, floor_y - 40.0, size.x, 3.0), wall.lightened(0.12))
 		var sofa := Color("8c3344")
 		var step := size.x / maxf(1.0, seats)
 		for index in range(seats):
 			var x := (index + 0.5) * step
-			draw_rect(Rect2(x - 46.0, floor_y - 44.0, 92.0, 30.0), sofa.darkened(0.25))
-			draw_rect(Rect2(x - 52.0, floor_y - 22.0, 104.0, 22.0), sofa)
-			draw_rect(Rect2(x - 56.0, floor_y - 30.0, 10.0, 30.0), sofa.darkened(0.12))
-			draw_rect(Rect2(x + 46.0, floor_y - 30.0, 10.0, 30.0), sofa.darkened(0.12))
+			draw_rect(Rect2(x - 46.0, floor_y - 40.0, 92.0, 26.0), sofa.darkened(0.25))
+			draw_rect(Rect2(x - 52.0, floor_y - 20.0, 104.0, 20.0), sofa)
+			draw_rect(Rect2(x - 56.0, floor_y - 27.0, 10.0, 27.0), sofa.darkened(0.12))
+			draw_rect(Rect2(x + 46.0, floor_y - 27.0, 10.0, 27.0), sofa.darkened(0.12))
 		draw_rect(Rect2(0.0, floor_y, size.x, size.y - floor_y), StageView.PALETTES["green"][1])
 		for index in range(seats):
 			var x := (index + 0.5) * step
 			if index >= people.size():
-				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x - 40.0, floor_y - 50.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, wall.lightened(0.35))
+				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x - 40.0, floor_y - 48.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, wall.lightened(0.35))
 				continue
 			var contestant: Contestant = people[index]["contestant"]
-			draw_set_transform(Vector2(x, floor_y + 6.0), 0.0, Vector2(0.82, 0.82))
+			draw_set_transform(Vector2(x, floor_y + 4.0), 0.0, Vector2(FIGURE_SCALE, FIGURE_SCALE))
 			StageView.WardrobeArt.paint_figure(self, StageView.look_of(contestant), "calm", str(index + 1), BroadcastTheme.HEADLINE_FONT)
 			draw_set_transform(Vector2.ZERO)
+			# Beside the head, not over it.
 			if people[index]["new"]:
-				var tag := Rect2(x + 22.0, floor_y - 78.0, 34.0, 16.0)
+				var tag := Rect2(x + 26.0, floor_y - 70.0, 34.0, 16.0)
 				draw_rect(tag, BroadcastTheme.GOLD)
 				draw_string(BroadcastTheme.HEADLINE_FONT, tag.position + Vector2(0.0, 12.5), "NEW", HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, BroadcastTheme.STUDIO)
 			elif contestant.is_star():
-				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x + 20.0, floor_y - 64.0), "★", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, BroadcastTheme.GOLD)
+				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x + 26.0, floor_y - 56.0), "★", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, BroadcastTheme.GOLD)
 
 
 ## A candidate as they will look on the stage, at the top of their tile,
@@ -1292,7 +1267,8 @@ class FigurePicture:
 	extends Control
 
 	var contestant: Contestant
-	var notes := PackedStringArray()
+	## Lines beside the figure: [text, colour].
+	var notes: Array = []
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1301,13 +1277,13 @@ class FigurePicture:
 	func _draw() -> void:
 		if contestant == null:
 			return
-		var said := Array(notes).filter(func(note: String) -> bool: return not note.is_empty())
-		var middle := size.x * 0.5 if said.is_empty() else 34.0
+		var middle := size.x * 0.5 if notes.is_empty() else 34.0
 		draw_set_transform(Vector2(middle, CANDIDATE_BAND - 2.0), 0.0, Vector2(CANDIDATE_FIGURE, CANDIDATE_FIGURE))
 		StageView.WardrobeArt.paint_figure(self, StageView.look_of(contestant), "calm", "", BroadcastTheme.HEADLINE_FONT)
 		draw_set_transform(Vector2.ZERO)
-		for index in range(said.size()):
-			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(66.0, 26.0 + index * 15.0), str(said[index]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68.0, 11, BroadcastTheme.CYAN if index == 0 and not str(notes[0]).is_empty() else BroadcastTheme.GOLD)
+		for index in range(notes.size()):
+			var line: Array = notes[index]
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(66.0, 22.0 + index * 15.0), str(line[0]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68.0, 11, line[1])
 
 
 # --- Pieces ----------------------------------------------------------------------

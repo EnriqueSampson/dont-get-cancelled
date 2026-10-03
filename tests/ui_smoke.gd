@@ -60,6 +60,10 @@ func _run_menu(path: String) -> void:
 		if page != "new":
 			_flow.call("_unhandled_input", escape)
 			_check(shown and str(_flow.menu.get("_page")) == "main" and _flow.menu.visible, "the %s page opens, and Esc goes back to the front page" % page)
+	_flow.menu.call("_show_page", "settings")
+	_find_button(_flow.menu, "CONTROLS ▶").pressed.emit()
+	_check(str(_flow.menu.get("_page")) == "controls" and _flow.menu.back() and str(_flow.menu.get("_page")) == "settings", "the settings lead to the controls, and back")
+	_flow.menu.call("_show_page", "new")
 	_check(_has_button(_flow.menu, "START HERE ▶"), "new game leads to the save slots, and an empty one says start here")
 	_flow.menu.slot_chosen.emit(2)
 	_check(not _flow.menu.visible and not _flow.network.visible and _flow.episode != null and _flow.coach.visible and _flow.profile.path == Profile.slot_path(folder, 2) and ShowFlow.GameSettings.last_slot == 2, "picking an empty slot starts a new game there: straight to the desk, on its first day")
@@ -318,17 +322,18 @@ func _run(path: String) -> void:
 	# runs while the corridors are being checked.
 	for contestant in episode.contestants:
 		contestant.defiance = 0
-	episode.encounters = {0: "rivals", 1: "straggler", 2: "door"}
+	episode.encounters = {0: "rivals", 1: "straggler", 2: "contraband", 3: "door"}
 	episode.contestants[1].hp = 0
 	# Another desk cuts in on the last room.
 	episode.cut_in = {"desk": 5, "room": Content.ROOMS_PER_EPISODE - 1, "card": "pit"}
 	_flow.call("_refresh")
 	var room_labels: Array = _flow.programme.get("_room_labels")
 	_check(str(room_labels[Content.ROOMS_PER_EPISODE - 1].text).ends_with("⚠"), "the room another desk will cut in on is marked")
+	_check(str(room_labels[1].text).begins_with(ProgrammePanel.UNSEEN_ROOM) and str(room_labels[Content.ROOMS_PER_EPISODE - 1].text).begins_with(str(Content.ROOMS[Content.LAST_ROOM]["name"])) and str(room_labels[0].text) == str(episode.room_data(0)["name"]), "the rooms ahead are unknown until the group walks in, except the Finale Stage")
 	for step in range(Content.ROOMS_PER_EPISODE - 1):
 		_flow.call("_on_next_pressed")
 		_check(_flow.encounter.visible and episode.room == step, "the corridor stops the group at an encounter")
-		# The second option each time: a swap, a straggler joining, a boarded door.
+		# The second option each time: a swap, a straggler joining, a first-aid kit used, a boarded door.
 		_flow.call("_on_encounter_chosen", 1)
 		for frame in range(SETTLE_FRAMES):
 			if episode.room > step:
@@ -631,8 +636,10 @@ func _run_first_day(path: String) -> void:
 	_flow.call("_on_encounter_chosen", 2)
 	await _walk(episode, 2)
 	_check(episode.room == 2 and not coach.visible, "and leaves the third room alone")
-	_flow.call("_on_next_pressed")
-	await _walk(episode, 3)
+	while not episode.is_last_room():
+		_check(not coach.visible, "and the rooms before the last")
+		_flow.call("_on_next_pressed")
+		await _walk(episode, episode.room + 1)
 	_check(episode.is_last_room() and coach.visible, "in the last room she has one more thing to say")
 	coach.emit_signal("ok_pressed")
 	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")), "and that is the last of her at the desk")

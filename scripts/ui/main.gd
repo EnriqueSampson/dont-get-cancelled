@@ -60,6 +60,8 @@ func _build() -> void:
 	brand.add_child(LiveBadge.new())
 	var help := Label.new()
 	help.text = "H  handbook    Esc  menu"
+	# The controls are in the menu (Esc, CONTROLS).
+	help.visible = false
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	brand.add_child(help)

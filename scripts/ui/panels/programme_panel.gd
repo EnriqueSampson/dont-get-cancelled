@@ -15,6 +15,11 @@ const TICK_SLOW := 0.2
 const NUMBER_SIZE := 56
 const COMPACT_NUMBER_SIZE := 42
 const NOTICE_SECONDS := 8.0
+## A new room's name and rule come up as the group walks in, stay this long,
+## and fade; the name along the top keeps the rule on its tooltip.
+const ROOM_TITLE_SECONDS := 5.0
+## What a room nobody has walked into yet is called along the top.
+const UNSEEN_ROOM := "? ? ?"
 ## In the compact layout, the width the stage's corner marks take up: LIVE
 ## on the left, the unrest meter on the right.
 const LIVE_MARGIN := 52
@@ -39,6 +44,8 @@ var _notice_left := 0.0
 var _caption_under_notice := ""
 var _color_under_notice := BroadcastTheme.MUTED
 var _number_size := NUMBER_SIZE
+## The fade of a room's title, while it runs.
+var _fade: Tween
 
 
 ## `compact` lays the caption, the number and the detail over the top of the
@@ -65,7 +72,7 @@ func _init(compact := false) -> void:
 			rooms.add_child(arrow)
 		var room := Label.new()
 		room.mouse_filter = Control.MOUSE_FILTER_STOP
-		BroadcastTheme.headline(room, 15 if compact else 18, BroadcastTheme.MUTED, Color(0, 0, 0, 0.6))
+		BroadcastTheme.headline(room, 13 if compact else 16, BroadcastTheme.MUTED, Color(0, 0, 0, 0.6))
 		rooms.add_child(room)
 		_room_labels.append(room)
 	stage = StageView.new()
@@ -115,16 +122,30 @@ func _init(compact := false) -> void:
 
 
 ## Names the episode's rooms along the top and lights the one on air. Each
-## name's tooltip is its rule. A room another desk will cut in on is marked.
+## name's tooltip is its rule. The rooms ahead are unknown until the group
+## walks into them, except the last, which is always the Finale Stage. A
+## room another desk will cut in on is marked.
 func set_rooms(episode: Episode) -> void:
 	for index in range(_room_labels.size()):
 		var label := _room_labels[index]
 		var data := episode.room_data(index)
 		var cut := index == episode.cut_in_room()
-		label.text = "%s ⚠" % data["name"] if cut else str(data["name"])
-		label.tooltip_text = "%s\n%s" % [data["text"], cut_in_text(episode)] if cut else str(data["text"])
+		var seen := index <= episode.room or index == episode.room_count() - 1
+		var name := str(data["name"]) if seen else UNSEEN_ROOM
+		var rule := str(data["text"]) if seen else "Nobody knows what's in there until the group walks in."
+		label.text = "%s ⚠" % name if cut else name
+		label.tooltip_text = "%s\n%s" % [rule, cut_in_text(episode)] if cut else rule
 		var color := BroadcastTheme.GOLD if index == episode.room else (BroadcastTheme.MUTED.darkened(0.3) if index < episode.room else BroadcastTheme.MUTED)
 		label.add_theme_color_override("font_color", BroadcastTheme.DANGER.lightened(0.25) if cut else color)
+
+
+## The tooltip of the room name at `pixel` along the top (the room's rule),
+## or "": the control room shows it where the pointer is on the wall.
+func room_tip_at(pixel: Vector2) -> String:
+	for label in _room_labels:
+		if label.get_global_rect().has_point(pixel):
+			return label.tooltip_text
+	return ""
 
 
 ## What the coming cut-in is, in a line: who, and how hard.
@@ -133,8 +154,9 @@ static func cut_in_text(episode: Episode) -> String:
 	return "⚠ DESK %02d CUTS IN THERE: %d-%d TO SOMEONE AT RANDOM" % [int(episode.cut_in["desk"]), span.x, span.y]
 
 
-## Nothing is rolling: show the room on air and its rule, and what's waiting
-## in the next room.
+## The group has walked into a room: its name and rule come up, and fade
+## after ROOM_TITLE_SECONDS. The caption warns of another desk's cut-in in
+## the next room, and says when this is the last.
 func idle(episode: Episode) -> void:
 	_spinning = false
 	_notice_left = 0.0
@@ -142,14 +164,35 @@ func idle(episode: Episode) -> void:
 	var data := episode.room_data()
 	_show(str(data["name"]), _room_size(), BroadcastTheme.GOLD)
 	set_detail(str(data["text"]), BroadcastTheme.TEXT)
+	_fade_title()
 	if episode.is_last_room():
 		_caption.text = "LAST ROOM"
+	elif episode.cut_in_room() == episode.room + 1:
+		_caption.text = cut_in_text(episode).replace("THERE", "IN THE NEXT ROOM")
 	else:
-		var next := episode.room_data(episode.room + 1)
-		_caption.text = "UP NEXT: %s  ·  %s" % [next["name"], next["text"]]
-		if episode.cut_in_room() == episode.room + 1:
-			_caption.text += "\n" + cut_in_text(episode)
+		_caption.text = ""
 	_caption.add_theme_color_override("font_color", _idle_color(episode))
+
+
+## Fades the room's title in, holds it, and fades it out.
+func _fade_title() -> void:
+	_number.modulate.a = 0.0
+	_detail.modulate.a = 0.0
+	_fade = create_tween()
+	_fade.tween_property(_number, "modulate:a", 1.0, 0.4)
+	_fade.parallel().tween_property(_detail, "modulate:a", 1.0, 0.4)
+	_fade.tween_interval(ROOM_TITLE_SECONDS)
+	_fade.tween_property(_number, "modulate:a", 0.0, 0.9)
+	_fade.parallel().tween_property(_detail, "modulate:a", 0.0, 0.9)
+
+
+## Anything else put on the monitor stays: a title still fading is stopped.
+func _stop_fade() -> void:
+	if _fade != null and _fade.is_valid():
+		_fade.kill()
+	_fade = null
+	_number.modulate.a = 1.0
+	_detail.modulate.a = 1.0
 
 
 ## Puts `text` on the caption line for a few seconds: what a contestant
@@ -177,6 +220,7 @@ func corridor(encounter_name: String) -> void:
 ## down across `seconds`. `risk` is the chance it kills someone.
 func spin(caption: String, values: Array[int], risk: float, seconds: float) -> void:
 	_values = values
+	_stop_fade()
 	_spinning = true
 	_notice_left = 0.0
 	_elapsed = 0.0
@@ -194,6 +238,7 @@ func spin(caption: String, values: Array[int], risk: float, seconds: float) -> v
 
 ## Stops the reel on a question mark: the held beat before the result.
 func hush() -> void:
+	_stop_fade()
 	_spinning = false
 	_number.text = "?"
 
@@ -205,6 +250,7 @@ func land(text: String, detail: String, color: Color) -> void:
 
 
 func set_detail(text: String, color: Color) -> void:
+	_stop_fade()
 	_detail.text = text
 	_detail.add_theme_color_override("font_color", color)
 
@@ -240,6 +286,7 @@ func _room_size() -> int:
 
 
 func _show(text: String, font_size: int, color: Color) -> void:
+	_stop_fade()
 	_number.text = text
 	_number.add_theme_font_size_override("font_size", font_size)
 	_number.add_theme_color_override("font_color", color)

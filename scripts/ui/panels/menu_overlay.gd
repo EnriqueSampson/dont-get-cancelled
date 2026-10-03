@@ -90,6 +90,7 @@ func show_title(folder: String, last_slot: int) -> void:
 ## would cost, or "" if nothing.
 func show_pause(warning: String) -> void:
 	title = false
+	_page = "main"
 	_pause_warning = warning
 	color = PAUSE_COLOR
 	_backdrop.visible = false
@@ -123,9 +124,16 @@ func _show_page(page: String) -> void:
 ## Backs out of a page of the title screen to its front page. Returns
 ## whether there was anything to back out of.
 func back() -> bool:
-	if not title or _page == "main":
+	if not title:
+		# The pause menu has one page of its own: the controls.
+		if _page != "controls":
+			return false
+		_page = "main"
+		_build_pause()
+		return true
+	if _page == "main":
 		return false
-	_show_page("main")
+	_show_page("settings" if _page == "controls" else "main")
 	return true
 
 
@@ -139,6 +147,8 @@ func _build_title() -> void:
 			_build_settings()
 		"credits":
 			_build_credits()
+		"controls":
+			_build_controls()
 		_:
 			_build_front()
 
@@ -278,6 +288,56 @@ func _build_settings() -> void:
 	setting.call("The window, or the whole screen.", _fullscreen_label, GameSettings.toggle_fullscreen)
 	setting.call("The rooms behind the contestants: 3D sets, or the lighter drawn ones.", GameSettings.stage_label, GameSettings.toggle_stage)
 	setting.call("Pick a different sound for any moment in the game.", func() -> String: return "SOUND DESK ▶", func() -> void: _sound_desk.call("open"))
+	setting.call("The keys and the mouse.", func() -> String: return "CONTROLS ▶", _show_page.bind("controls"))
+	_back_button()
+
+
+## What every key and click does: from the settings on the title screen, or
+## from the pause menu.
+const CONTROLS: Array[Array] = [
+	["Click a card, then a contestant", "Play the card on them. Their monitor or their figure on the PROGRAMME monitor both work."],
+	["Right-click, or Esc", "Put the card in hand back."],
+	["NEXT ROOM", "Move the group on, when the room is done with."],
+	["A / D, or the arrow keys", "Look along the control room (the 3D screen)."],
+	["S, or the down arrow", "Turn around to your corner (the 3D screen). W turns back."],
+	["Point at something", "Every monitor, room name and mark explains itself."],
+	["H", "The handbook: every rule in the game."],
+	["Esc", "This menu, and back out of anything."],
+]
+
+
+func _build_controls() -> void:
+	if title:
+		_page_heading("CONTROLS", "")
+	else:
+		var heading := Label.new()
+		heading.text = "CONTROLS"
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		BroadcastTheme.headline(heading, 44, BroadcastTheme.GOLD)
+		_box.add_child(heading)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 640
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_box.add_child(panel)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 8)
+	panel.add_child(grid)
+	for row: Array in CONTROLS:
+		var key := Label.new()
+		key.text = str(row[0]).to_upper()
+		key.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+		key.add_theme_font_size_override("font_size", 16)
+		key.add_theme_color_override("font_color", BroadcastTheme.CYAN)
+		grid.add_child(key)
+		var does := Label.new()
+		does.text = str(row[1])
+		does.custom_minimum_size.x = 360
+		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		does.add_theme_font_size_override("font_size", 14)
+		does.add_theme_color_override("font_color", BroadcastTheme.TEXT)
+		grid.add_child(does)
 	_back_button()
 
 
@@ -443,6 +503,10 @@ func _build_pause() -> void:
 	column.add_child(_button("RESUME ▶", 24, _resume))
 	column.add_child(_button("HANDBOOK", 18, func() -> void: handbook_requested.emit()))
 	column.add_child(_options_row())
+	column.add_child(_button("CONTROLS", 16, func() -> void:
+		_page = "controls"
+		_clear()
+		_build_controls()))
 	if not _pause_warning.is_empty():
 		var warning := Label.new()
 		warning.text = _pause_warning

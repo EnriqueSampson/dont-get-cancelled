@@ -82,6 +82,17 @@ Asked for by the developer and not built yet, in no fixed order:
 - **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
 - **More of the control room from the kits.** The rival desks have chairs and clutter now; the desks themselves, your own desk and the aisle are still boxes.
 
+## Rooms you find on the night, five of them, and less on screen (October 3, 2026)
+
+From the developer's notes on the last build:
+
+- **The rooms of an episode are unknown until the group walks in.** The storyboard no longer sketches them ("The rooms: we find out on the night."), and along the top of the programme monitor a room nobody has entered is "? ? ?". The Finale Stage, always last, is named. Another desk's cut-in still marks its room with ⚠, and the caption warns of it a room ahead. UP NEXT is gone.
+- **A room's name and rule fade.** They come up as the group walks in, stay five seconds and fade, so the stage is clear to watch. Pointing at a room's name along the top shows its rule again: a tooltip on the flat screen, the bubble under the wall in the control room.
+- **Five rooms an episode, not four.** The first day has the Sponsor Lounge as its fourth. A longer episode draws more viewers, so the targets rose about 15%, to 115,000, 170,000, 230,000, 300,000 and 370,000 (the first day keeps 40,000). Sim, 120 seasons (cautious / gambler): a new showrunner renews 27 / 13 (four rooms: 31 / 17), everything unlocked 46 / 25 (39 / 27). Five rooms with the old targets was 41 / 15 and 62 / 33: easier for the careful, not for the reckless, who get one more corridor to kill someone in.
+- **Less on screen.** The controls line along the top is gone; the controls are a page of their own (CONTROLS, from Settings on the title screen or from the pause menu). An empty chair's monitor says EMPTY CHAIR and nothing else. While a card is in hand, the contestants' descriptions stay hidden: the preview is all there is to read.
+- **The casting call.** The green room is taller and its figures smaller, so nobody's head is cut off by the heading; stars sit beside heads, not over them, and the QUIET PLEASE sign is gone. An empty chair just says so. A newcomer's tile says where they came from as "OPEN CALL" and the call's name (the Talent Agency's open calls: the loading dock, the bingo hall), and a known one says "KNOWN: HITS +20%" instead of "ALREADY KNOWN".
+- **The trees have room.** The root sits on its own, the column headings in a strip of their own under it, and the rows and columns have gaps between them, so nothing touches.
+
 ## A UI pass: pages that fit, a corridor with depth, and a fuller hall (October 3, 2026)
 
 - **Pages between episodes fit the window.** The button that moves you on (TO THE SHOP, TO THE CASTING CALL, START THE EPISODE, BACK TO THE NETWORK) now sits in a footer under the page, always on screen, while the page above it scrolls if it must. The ratings and the shop are two pages: the ratings end on TO THE SHOP with the budget on the button, and the shop page holds the writers' pitch, the offers and the deck. At 1280 x 800 neither scrolls. The casting call's tiles are shorter: each names the newcomer's perk, and what the perk does is written in a line under the tiles for whoever the pointer is on, instead of being cut off inside the tile.

@@ -241,6 +241,11 @@ func _point(at: Vector2) -> void:
 	for monitor in _vitals_monitors:
 		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
 			hint = monitor.panel.tooltip_text
+	# The rooms along the top of the programme monitor say their rules.
+	if hint.is_empty():
+		var pixel := _programme.pixel_at(ray[0], ray[1])
+		if pixel.x >= 0.0:
+			hint = flow.programme.room_tip_at(pixel)
 	_show_hint(hint)
 
 
@@ -428,7 +433,6 @@ func _after_ending() -> void:
 	_set_monitors_live(true)
 	for line: Label3D in [_wendell, _dana]:
 		line.visible = true
-	_help.visible = true
 	_show_wendell(not _wendell_gone())
 	_update_colleagues()
 
@@ -544,7 +548,7 @@ func _build_wall() -> void:
 	_mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
 	for slot in range(ShowFlow.SLOT_COUNT):
 		var panel := VitalsPanel.new()
-		panel.empty_chair = "EMPTY CHAIR\n\nThe Talent Agency can fill it."
+		panel.empty_chair = "EMPTY CHAIR"
 		flow.vitals.append(panel)
 		_static.append(0.0)
 		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))
@@ -691,6 +695,8 @@ func _build_hud() -> void:
 	_help = help
 	# One quiet line along the top of the wall, clear of the desk.
 	help.text = "H  handbook      Esc  menu      A / D  look around      S  your corner      right-click  put a card back"
+	# The controls are in the menu (Esc, CONTROLS); the wall stays clear.
+	help.visible = false
 	help.add_theme_font_size_override("font_size", 11)
 	help.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.3))
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)

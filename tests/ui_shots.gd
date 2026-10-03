@@ -116,6 +116,20 @@ func _run() -> void:
 	var casting_viewport := _viewport(SIZE, casting)
 	casting.show_casting(Season.new(52, everything))
 	await _save(casting_viewport, "%s/casting.png" % folder)
+	# Mid-season: three survivors in the green room, two of them stars with a
+	# grudge, and two chairs to fill.
+	var midseason := Season.new(53, everything)
+	for index in range(3):
+		var survivor: Contestant = midseason.cast.pop_back()
+		survivor.fame = 2 if index < 2 else 0
+		survivor.defiance = 3 if index < 2 else 0
+		survivor.hp = maxi(1, survivor.max_hp - 4)
+		midseason.group.append(survivor)
+	midseason.episode_index = 2
+	var later := ResultsOverlay.new()
+	var later_viewport := _viewport(SIZE, later)
+	later.show_casting(midseason)
+	await _save(later_viewport, "%s/casting_midseason.png" % folder)
 	# Every room, six to a sheet.
 	var room_ids: Array = Content.ROOMS.keys()
 	var rng := RandomNumberGenerator.new()
@@ -210,8 +224,9 @@ func _run() -> void:
 		await _shoot("%s/%s_first_day_corridor.png" % [folder, tag])
 		flow.call("_on_encounter_chosen", 2)
 		await _skip_roll(flow)
-		flow.call("_on_next_pressed")
-		await _skip_roll(flow)
+		while not flow.episode.is_last_room():
+			flow.call("_on_next_pressed")
+			await _skip_roll(flow)
 		await _shoot("%s/%s_first_day_last.png" % [folder, tag])
 		flow.coach.emit_signal("ok_pressed")
 		for contestant in flow.episode.alive():

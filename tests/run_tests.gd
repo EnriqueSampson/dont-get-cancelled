@@ -138,7 +138,7 @@ func _test_rooms() -> void:
 	rng.seed = 6
 	var every: Array[String] = []
 	var drawn := Content.draw_rooms(rng, Content.available(Content.ROOMS, every, true))
-	_check(drawn.size() == Content.ROOMS_PER_EPISODE and drawn[0] == Content.FIRST_ROOM and drawn[3] == Content.LAST_ROOM and drawn[1] != drawn[2] and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[1]) and not [Content.FIRST_ROOM, Content.LAST_ROOM].has(drawn[2]), "an episode runs the first room, two different middle rooms and the finale")
+	_check(drawn.size() == Content.ROOMS_PER_EPISODE and drawn[0] == Content.FIRST_ROOM and drawn[drawn.size() - 1] == Content.LAST_ROOM and _distinct_middle(drawn), "an episode runs the first room, different middle rooms and the finale")
 	_check(Content.draw_rooms(rng, Content.available(Content.ROOMS, every, false)).all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "a season only draws rooms it has unlocked")
 	var plain := _contestant("plain", 20)
 	var blades := _episode([plain], ["laser", "papercuts"], [], ["blades"])
@@ -1062,10 +1062,10 @@ func _test_showdown() -> void:
 	star.defiance = 3
 	var rookie := _contestant("plain", 20)
 	rookie.defiance = 5
-	var episode := _episode([star, rookie], [], [], [], 9, {"showdown": true, "encounters": {2: "door"}})
+	var episode := _episode([star, rookie], [], [], [], 9, {"showdown": true, "encounters": {Content.ROOMS_PER_EPISODE - 2: "door"}})
 	_check(episode.pending_encounter().is_empty() and episode.showdown_star() == star, "nothing happens before the last corridor; the angriest star is the one who will call it")
-	episode.next_room()
-	episode.next_room()
+	while episode.room < episode.room_count() - 2:
+		episode.next_room()
 	star.defiance = 3
 	rookie.defiance = 5
 	rookie.on_segment = false
@@ -1084,7 +1084,7 @@ func _test_showdown() -> void:
 	var other := _contestant("plain", 20)
 	other.defiance = 2
 	var mercy := _episode([calm, other], [], [], [], 9, {"showdown": true})
-	mercy.room = 2
+	mercy.room = Content.ROOMS_PER_EPISODE - 2
 	mercy.resolve_encounter(0)
 	_check(calm.defiance == 0 and other.defiance == 1 and mercy.trust == 2, "giving them the mic calms the star and the group, and earns trust")
 	mercy.next_room()
@@ -1093,15 +1093,15 @@ func _test_showdown() -> void:
 	lit.fame = 2
 	lit.defiance = 2
 	var cut := _episode([lit], [], [], [], 9, {"showdown": true})
-	cut.room = 2
+	cut.room = Content.ROOMS_PER_EPISODE - 2
 	cut.resolve_encounter(2)
 	_check(lit.defiance == 4 and is_equal_approx(lit.spotlight, 1.0), "cutting their mic makes them angrier")
 	cut.next_room()
 	_check(is_equal_approx(lit.spotlight, 2.0), "and puts them in the spotlight in the last room")
 	var nobody := _contestant("plain", 20)
 	nobody.defiance = 6
-	var quiet := _episode([nobody], [], [], [], 9, {"showdown": true, "encounters": {2: "door"}})
-	quiet.room = 2
+	var quiet := _episode([nobody], [], [], [], 9, {"showdown": true, "encounters": {Content.ROOMS_PER_EPISODE - 2: "door"}})
+	quiet.room = Content.ROOMS_PER_EPISODE - 2
 	_check(quiet.pending_encounter() == "door", "with no defiant star, the corridor is an ordinary one")
 	_finished = true
 
@@ -1400,8 +1400,8 @@ func _test_backlot_sponsors_and_rooms() -> void:
 	_check(runner.airtime_notes.has("+1 Early Bird"), "Early Bird Breakfast Cereal adds airtime in the first room")
 	runner.next_room()
 	_check(runner.hand.size() == Content.OPENING_HAND + Content.DRAW_PER_ROOM + 1 and not runner.airtime_notes.has("+1 Early Bird"), "Tick-Tock Stopwatches draws 1 more in every new room; the cereal skips the middle rooms")
-	runner.next_room()
-	runner.next_room()
+	while not runner.is_last_room():
+		runner.next_room()
 	_check(runner.airtime_notes.has("+1 Early Bird"), "and comes back for the last")
 	var top := false
 	for seed_value in range(1, 60):
@@ -1633,8 +1633,8 @@ func _test_ranks_and_desk() -> void:
 	episode.next_room()
 	_check(episode.hand.size() == mini(Content.MAX_HAND, held + Content.DRAW_PER_ROOM + 1) and episode.airtime == Content.AIRTIME_PER_ROOM, "fresh cue cards draw 1 more, and the middle rooms have the usual airtime")
 	_check(is_equal_approx(episode.gasp_rate(), Content.GASP_PER_KILL_CHANCE * 1.1), "reaction shots make gasps pay more")
-	episode.next_room()
-	episode.next_room()
+	while not episode.is_last_room():
+		episode.next_room()
 	_check(episode.is_last_room() and episode.airtime_notes.has("+1 big finish"), "the big finish adds airtime on the Finale Stage")
 	for contestant in episode.contestants:
 		contestant.hp = contestant.max_hp
@@ -2488,6 +2488,18 @@ func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_val
 ## Plays `card_id` from the hand, wherever it was drawn.
 func _play(episode: Episode, card_id: String, target: int) -> Array[Dictionary]:
 	return episode.play(episode.hand.find(card_id), target)
+
+
+## Whether the rooms between the first and the last are all different, and
+## none of them is the first or the last.
+func _distinct_middle(rooms: Array[String]) -> bool:
+	var middle := rooms.slice(1, rooms.size() - 1)
+	var seen := {}
+	for room_id: String in middle:
+		if seen.has(room_id) or room_id == Content.FIRST_ROOM or room_id == Content.LAST_ROOM:
+			return false
+		seen[room_id] = true
+	return true
 
 
 func _contestant(perk: String, hp: int) -> Contestant:

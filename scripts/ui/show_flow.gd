@@ -594,10 +594,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# title screen, a card in hand, and with nothing to back out of it
 	# opens the pause menu.
 	if escape and menu.visible:
-		if not menu.title:
+		if not menu.back() and not menu.title:
 			menu.visible = false
-		else:
-			menu.back()
 		get_viewport().set_input_as_handled()
 	elif cancel and _selected_card >= 0 and not _busy and _mid_episode():
 		_selected_card = -1
@@ -1055,6 +1053,7 @@ func _refresh_previews() -> void:
 				targets.append(slot)
 	programme.stage.set_targets(targets)
 	for panel in vitals:
+		panel.set_aiming(_selected_card >= 0)
 		if hand_index >= 0 and hand_index < episode.hand.size():
 			panel.show_preview(episode, episode.hand[hand_index], _selected_card >= 0)
 		else:

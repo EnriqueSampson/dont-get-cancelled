@@ -23,15 +23,20 @@ signal channel_requested
 
 var offer_channel := false
 
-const NODE_SIZE := Vector2(144, 54)
-const COLUMN_STEP := 152.0
+const NODE_SIZE := Vector2(138, 48)
+## Room between the columns and the rows of nodes: 18 and 20 pixels.
+const COLUMN_STEP := 156.0
 const ROW_STEP := 68.0
+## How far the first row sits under the root: the root, a gap, the strip of
+## column headings (HEADING_HEIGHT), and another gap, so none of them touch.
+const HEADING_HEIGHT := 16.0
+const ROOT_DROP := NODE_SIZE.y + 12.0 + HEADING_HEIGHT + 12.0
 ## The resistance tree is small: its columns sit wider apart, in the middle.
 const RESISTANCE_STEP := 220.0
 ## How many catalogue entries are listed by name.
 const CATALOGUE_LINES := 4
 ## Where the first column and the first row of nodes start in the tree.
-const ORIGIN := Vector2(8, 24)
+const ORIGIN := Vector2(4, 12)
 ## What a node adds, by Network.kind(), as the colour of its box and the
 ## word for it in the legend.
 const KINDS := {
@@ -110,7 +115,7 @@ func _init() -> void:
 	var tree_row := CenterContainer.new()
 	column.add_child(tree_row)
 	_tree = Control.new()
-	_tree.custom_minimum_size = Vector2(ORIGIN.x * 2.0 + COLUMN_STEP * (Network.COLUMNS.size() - 1) + NODE_SIZE.x, ORIGIN.y + ROW_STEP * 6.0)
+	_tree.custom_minimum_size = Vector2(ORIGIN.x * 2.0 + COLUMN_STEP * (Network.COLUMNS.size() - 1) + NODE_SIZE.x, ORIGIN.y + _row_y(5) + NODE_SIZE.y + 26.0)
 	_tree.draw.connect(_draw_tree)
 	tree_row.add_child(_tree)
 
@@ -281,7 +286,7 @@ func _refresh() -> void:
 	var date := ShowFlow.today()
 	_daily_way.visible = not under_way
 	_daily.text = "TODAY'S BROADCAST ▶"
-	_daily_about.text = "A ONE-OFF.  The same cast, rooms and shop for every showrunner today, with every card and sponsor unlocked and none of your Network's perks.  %s" % ("Your best today: %s viewers. Play it again to beat it." % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d royalties the first time you finish it today." % _profile.daily_bonus(date))
+	_daily_about.text = "A ONE-OFF.  The same season for everyone today: everything unlocked, none of your perks.  %s" % ("Your best today: %s viewers. Play it again to beat it." % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d royalties the first time you finish it today." % _profile.daily_bonus(date))
 	_formats.visible = _formats.visible and not under_way
 	_decks.visible = _decks.visible and not under_way
 	if under_way:
@@ -321,8 +326,8 @@ func _rebuild_tree() -> void:
 	for index in range(columns.size()):
 		var heading := Label.new()
 		heading.text = str(columns[index])
-		heading.position = Vector2(ORIGIN.x + _column_x(_tab, index) + 10.0, ORIGIN.y + ROW_STEP - 16.0)
-		heading.size = Vector2(NODE_SIZE.x - 20.0, 15)
+		heading.position = Vector2(ORIGIN.x + _column_x(_tab, index) + 6.0, ORIGIN.y + NODE_SIZE.y + 12.0)
+		heading.size = Vector2(NODE_SIZE.x - 12.0, HEADING_HEIGHT)
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -354,7 +359,7 @@ func _node_button(node_id: String) -> Button:
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.clip_text = true
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_font_size_override("font_size", 11 if str(node["name"]).length() > 19 else 12)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := BroadcastTheme.button_style(state)
 		style.content_margin_left = 6
@@ -514,10 +519,16 @@ func _place(node_id: String) -> Vector2:
 	var at: Vector2i = node["at"]
 	var tree := Network.tree_of(node_id)
 	if tree == "resistance":
-		return ORIGIN + Vector2(_middle() + (at.x - 1) * RESISTANCE_STEP, (at.y + 0.5) * ROW_STEP)
+		return ORIGIN + Vector2(_middle() + (at.x - 1) * RESISTANCE_STEP, _row_y(at.y))
 	# A root, and the top floor, sit over the middle of the tree.
 	var across := _middle() if node_id == Network.ROOT or node.get("centre", false) else _column_x(tree, at.x)
-	return ORIGIN + Vector2(across, at.y * ROW_STEP)
+	return ORIGIN + Vector2(across, _row_y(at.y))
+
+
+## How far down row `row` of a tree starts: the root on its own, then the
+## rows under the column headings.
+func _row_y(row: int) -> float:
+	return 0.0 if row <= 0 else ROOT_DROP + (row - 1) * ROW_STEP
 
 
 ## The lines from each node to what it requires: gold where both are owned.

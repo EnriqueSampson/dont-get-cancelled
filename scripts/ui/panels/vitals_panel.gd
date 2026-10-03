@@ -58,6 +58,10 @@ var coached := false:
 ## wall), or "" to hide the monitor instead. The control room's wall has a
 ## set for every chair, so it says so; the flat screen closes up.
 var empty_chair := ""
+## Whether a card is in hand and being aimed: the description of who they are
+## stays out of the way meanwhile (set_aiming()).
+var aiming := false
+var _about_text := ""
 ## Whether the monitor is showing an empty chair.
 var empty := false
 var _box: VBoxContainer
@@ -184,7 +188,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	var prop := str(Content.GEAR[contestant.gear]["name"]) if not contestant.gear.is_empty() else ""
 	_perk.text = "  ·  ".join(PackedStringArray([contestant.perk_name(), prop]).duplicate() if contestant.perk != "plain" and not prop.is_empty() else PackedStringArray([contestant.perk_name() if contestant.perk != "plain" else prop]))
 	_perk.visible = contestant.perk != "plain" or not prop.is_empty()
-	tooltip_text = about(contestant, episode)
+	_about_text = about(contestant, episode)
+	tooltip_text = "" if aiming else _about_text
 	var hp := maxi(0, contestant.hp)
 	_bar.max_value = contestant.max_hp
 	if _bar_tween != null:
@@ -409,6 +414,13 @@ func _rim(selectable: bool) -> StyleBoxFlat:
 	elif selectable:
 		style.border_color = BroadcastTheme.CYAN
 	return style
+
+
+## A card is being aimed (or not): the description of the contestant hides
+## while it is, so the preview is all there is to read.
+func set_aiming(on: bool) -> void:
+	aiming = on
+	tooltip_text = "" if on or _contestant == null else _about_text
 
 
 func clear_preview() -> void:
