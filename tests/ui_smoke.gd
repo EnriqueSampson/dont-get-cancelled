@@ -286,6 +286,27 @@ func _run(path: String) -> void:
 	episode.safety_net = false
 	target.gasp = 0.0
 	var paid := episode.payout(target)
+	# Every card that rolls damage brings a hazard on stage, and it strikes and
+	# clears once the roll has landed.
+	var no_hazard := Content.CARDS.keys().filter(func(card_id: String) -> bool: return not episode.hit_outcomes(card_id, episode.alive()[0]).is_empty() and StageView.StageHazards.kind_of(card_id).is_empty())
+	_check(no_hazard.is_empty(), "every card that rolls damage has a hazard (%s)" % str(no_hazard))
+	# On someone other than the one this run is watching, who is put back after.
+	var bystander: Contestant = episode.alive().filter(func(contestant: Contestant) -> bool: return contestant != target)[0]
+	var bystander_hp := bystander.hp
+	episode.hand.assign(["anvil"])
+	episode.airtime = 3
+	episode.safety_net = true
+	_flow.call("_play", 0, episode.contestants.find(bystander))
+	_check(_flow.programme.stage.has_hazard() and str(_flow.programme.stage.get("_hazard")["kind"]) == "anvil", "playing a card puts its hazard on stage while the reel spins")
+	for frame in range(SETTLE_FRAMES):
+		if not _flow.get("_busy"):
+			break
+		_flow.set("_skip", true)
+		await process_frame
+	_check(float(_flow.programme.stage.get("_hazard").get("struck", 0.0)) >= 0.0, "and it strikes when the roll lands")
+	episode.safety_net = false
+	bystander.hp = bystander_hp
+	_flow.programme.stage.sync_all()
 	_check(await _play("ovation", -1) and absi(episode.payout(target) - paid * 2) <= 2 and _flow.vitals[0].get("_next").text.contains("ovation"), "a standing ovation plays out, and the monitor says so")
 	var doomed := episode.contestants[4]
 	var plugs := episode.plugs_left

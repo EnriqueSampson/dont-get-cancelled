@@ -79,8 +79,17 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 
 Asked for by the developer and not built yet, in no fixed order:
 
-- **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
 - **More of the control room from the kits.** The rival desks have chairs and clutter now; the desks themselves, your own desk and the aisle are still boxes.
+
+## Hazards on the stage (October 3, 2026)
+
+The roll is the moment the game is about, and until now it was a number on a monitor and a 0.4-second flash on the figure. Now the thing a card names turns up in the room.
+
+- **It arrives before the reel spins** (half a second, `StageHazards.ARRIVE_SECONDS`), **waits through the spin** (longer on a roll that could kill, and through the held beat and the kill switch's question), and **strikes as the result lands**, in step with the flinch and the number. Then it clears away. If the plug is pulled, it leaves without striking.
+- **Twenty-two hazards, drawn over the figures** (`scripts/ui/panels/stage_hazards.gd`), so they show on both screens and with the 3D rooms switched off, and a falling anvil lands on the figure rather than behind them. A swinging blade on a rod; a trapdoor under their feet; a laser sight settling on their chest, then the beam; a mimic chest creaking open, then lunging; a wrecking ball pulled back, then swung through; a ten-tonne anvil hanging over their head while its shadow grows, then dropped; a frost vent puffing, then ice; a coin flipping, dice tumbling, a prize wheel spinning, a mystery box rattling; paper sheets circling, then slicing; barbed wire coiling round their legs; flame nozzles with pilot lights, then jets of fire; cracks spreading overhead, then rubble; sparks crackling, then a bolt; a bucket tipping, then the pour; a hose dripping from the edge of the picture, then the jet; a salt shaker; a guillotine; a confetti cannon; and for anything else, a spotlight narrowing on them, then the impact.
+- **Every card that rolls damage has one,** named in `StageHazards.CARDS` or picked by its kind of damage (a smoke check makes sure none is left out). A card that hits everyone brings it on everyone. Another desk's cut-in brings its card's hazard too.
+- `tests/ui_shots.gd` draws every hazard waiting and mid-strike (`hazards_cue_N.png`, `hazards_strike_N.png`).
+- Each play takes half a second longer for it. A click still skips the whole roll.
 
 ## Rooms you find on the night, five of them, and less on screen (October 3, 2026)
 

@@ -10,6 +10,7 @@ extends Control
 signal picked(slot: int)
 
 const StageSet := preload("res://scripts/ui/panels/stage_set.gd")
+const StageHazards := preload("res://scripts/ui/panels/stage_hazards.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
 const Wardrobe := preload("res://scripts/game/wardrobe.gd")
 const WardrobeArt := preload("res://scripts/ui/wardrobe_art.gd")
@@ -99,6 +100,9 @@ var _shout_age := -1.0
 var _stare := 0.0
 ## A hit's flourish on a figure: {style, slot, age}.
 var _effects: Array[Dictionary] = []
+## The hazard on stage, while there is one: {kind, slots, age, struck (the
+## age it struck at, or -1 while the reel spins)}. See StageHazards.
+var _hazard := {}
 ## The room as a 3D set, made the first time a room that has one comes up
 ## (see StageSet.SETS). Where there is one, its picture is drawn in place
 ## of the drawn room; the figures and everything else are drawn over it.
@@ -262,6 +266,25 @@ func brace(slots: Array[int]) -> void:
 		_actors[slot].braced = slots.has(slot)
 
 
+## The card `card_id` has been played on the figures in `slots`: the thing
+## it names turns up and waits while the reel spins. Nothing, for a card
+## that rolls no damage.
+func cue_hazard(card_id: String, slots: Array[int]) -> void:
+	var kind := StageHazards.kind_of(card_id) if not card_id.is_empty() else ""
+	_hazard = {} if kind.is_empty() or slots.is_empty() else {"kind": kind, "slots": slots.duplicate(), "age": 0.0, "struck": -1.0}
+
+
+## The roll has landed: the hazard strikes, and then clears away.
+func strike_hazard() -> void:
+	if not _hazard.is_empty() and float(_hazard["struck"]) < 0.0:
+		_hazard["struck"] = _hazard["age"]
+
+
+## Whether a hazard is on stage (cued, striking or clearing).
+func has_hazard() -> bool:
+	return not _hazard.is_empty()
+
+
 ## Shows one event from the rules on the figure in `slot`. `style` is how a
 ## hit is drawn (see style_of).
 func react(slot: int, kind: String, amount: int, text: String, style: String) -> void:
@@ -395,6 +418,12 @@ func _process(delta: float) -> void:
 		floater["age"] = float(floater["age"]) + delta
 	for effect in _effects:
 		effect["age"] = float(effect["age"]) + delta
+	if not _hazard.is_empty():
+		_hazard["age"] = float(_hazard["age"]) + delta
+		var struck := float(_hazard["struck"])
+		# Gone once it has struck and cleared, or if nothing ever came to strike.
+		if (struck >= 0.0 and float(_hazard["age"]) - struck > StageHazards.STRIKE_SECONDS + StageHazards.LEAVE_SECONDS) or float(_hazard["age"]) > 15.0:
+			_hazard = {}
 	_stare = maxf(0.0, _stare - delta)
 	if _shout_age >= 0.0:
 		_shout_age += delta
@@ -517,9 +546,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# Darker toward the top, so the caption and the number read over the room.
 	draw_rect(Rect2(0.0, 0.0, size.x, size.y * 0.5), Color(0, 0, 0, 0.28))
+	_draw_hazard("back")
 	for slot in range(_actors.size()):
 		_draw_actor(slot)
 	draw_set_transform(Vector2.ZERO)
+	_draw_hazard("front")
 	for effect in _effects:
 		_draw_effect(effect)
 	for floater in _floaters:
@@ -910,6 +941,20 @@ func _tint(actor: Actor, base: Color, grey: float) -> Color:
 	elif actor.wet:
 		colour = colour.lerp(Color("4fa8e8"), 0.22)
 	return colour.lerp(Color.WHITE, actor.flash / FLASH_SECONDS)
+
+
+## The hazard on stage, under the figures' feet ("back") or over them
+## ("front"), on every figure it was played on.
+func _draw_hazard(layer: String) -> void:
+	if _hazard.is_empty() or not _encounter.is_empty():
+		return
+	var struck := float(_hazard["struck"])
+	var strike := float(_hazard["age"]) - struck if struck >= 0.0 else -1.0
+	for slot: int in _hazard["slots"]:
+		if slot < 0 or slot >= _actors.size():
+			continue
+		StageHazards.draw(self, str(_hazard["kind"]), layer, float(_hazard["age"]), strike, _slot_x(slot), _ground(), _tall())
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_effect(effect: Dictionary) -> void:

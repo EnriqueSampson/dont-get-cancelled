@@ -154,6 +154,45 @@ func _run() -> void:
 			episode.contestants[(index + 2) % 5].defiance = 3
 			stage.sync_all()
 		await _save(viewport, "%s/rooms_%d.png" % [folder, sheet + 1])
+	# Every hazard, a card that brings it on each: waiting through the spin,
+	# then mid-strike, six to a sheet.
+	var shown: Array[String] = []
+	var hazard_cards: Array[String] = []
+	for card_id: String in StageView.StageHazards.CARDS:
+		var kind := str(StageView.StageHazards.CARDS[card_id])
+		if not shown.has(kind):
+			shown.append(kind)
+			hazard_cards.append(card_id)
+	hazard_cards.append("tack")
+	for moment: String in ["cue", "strike"]:
+		for sheet in range(ceili(hazard_cards.size() / 6.0)):
+			var board := ColorRect.new()
+			board.color = Color("0b0a12")
+			var viewport := _viewport(Vector2i(1500, 790), board)
+			board.size = Vector2(viewport.size)
+			for index in range(6):
+				if sheet * 6 + index >= hazard_cards.size():
+					break
+				var card_id := hazard_cards[sheet * 6 + index]
+				var rooms: Array[String] = ["green", "green", "green", "green", "green"]
+				var episode := Episode.new(CastGenerator.roll_cast(3, rng), ["laser"] as Array[String], [], rng, rooms)
+				var stage := StageView.new()
+				stage.position = Vector2(10.0 + (index % 2) * 745.0, 10.0 + floorf(index / 2.0) * 260.0)
+				stage.size = ROOM_SIZE
+				board.add_child(stage)
+				stage.show_episode(episode)
+				var on: Array[int] = []
+				on.assign([0, 1, 2] if str(Content.CARDS[card_id]["target"]) == "all" else [1])
+				stage.cue_hazard(card_id, on)
+				stage.set("_hazard", {"kind": StageView.StageHazards.kind_of(card_id), "slots": on, "age": 1.2 if moment == "cue" else 1.32, "struck": -1.0 if moment == "cue" else 1.2})
+				stage.set_process(false)
+				stage.queue_redraw()
+				var caption := Label.new()
+				caption.text = "%s  ·  %s" % [Content.CARDS[card_id]["name"], StageView.StageHazards.kind_of(card_id)]
+				caption.position = stage.position + Vector2(60.0, 4.0)
+				caption.add_theme_color_override("font_color", BroadcastTheme.GOLD)
+				board.add_child(caption)
+			await _save(viewport, "%s/hazards_%s_%d.png" % [folder, moment, sheet + 1])
 	# The corridor, with each thing a group can find in it, six to a sheet.
 	var finds: Array = StageView.StageSet.CORRIDOR_FINDS.keys()
 	for sheet in range(ceili(finds.size() / 6.0)):

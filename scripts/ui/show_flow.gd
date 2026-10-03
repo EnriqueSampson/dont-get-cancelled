@@ -508,9 +508,12 @@ func _cut_in() -> void:
 	programme.stage.shout("DESK %s CUTS IN" % desk)
 	sound.play("cut_in")
 	await _wait(CUT_IN_SECONDS)
+	programme.stage.cue_hazard(str(preview["card"]), slots)
+	programme.stage.brace(slots)
+	if programme.stage.has_hazard():
+		await _wait(StageView.StageHazards.ARRIVE_SECONDS)
 	var seconds := SPIN_SECONDS + (RISK_SECONDS if risk > 0.0 else 0.0)
 	programme.spin("DESK %s  ▶  %s  ▶  %s" % [desk, str(data["name"]).to_upper(), target.display_name.to_upper()], values, risk, seconds)
-	programme.stage.brace(slots)
 	if risk > 0.0:
 		sound.start_roll()
 	await _wait(seconds)
@@ -521,6 +524,7 @@ func _cut_in() -> void:
 	slots.clear()
 	programme.stage.brace(slots)
 	var events := await _offer_plug(episode.resolve_cut_in())
+	programme.stage.strike_hazard()
 	await _land(events, "DESK %s" % desk)
 	_busy = false
 	_refresh()
@@ -641,9 +645,13 @@ func _play(hand_index: int, target: int) -> void:
 	_refresh_desk()
 	_refresh_previews()
 	if not values.is_empty():
+		# The thing the card names turns up first, and waits through the spin.
+		programme.stage.cue_hazard(card_id, slots)
+		programme.stage.brace(slots)
+		if programme.stage.has_hazard():
+			await _wait(StageView.StageHazards.ARRIVE_SECONDS)
 		var seconds := SPIN_SECONDS + (RISK_SECONDS if risk > 0.0 else 0.0)
 		programme.spin("%s  ▶  %s" % [str(data["name"]).to_upper(), hit[0].display_name.to_upper() if hit.size() == 1 else "EVERYONE"], values, risk, seconds)
-		programme.stage.brace(slots)
 		if risk > 0.0:
 			sound.start_roll()
 		await _wait(seconds)
@@ -654,6 +662,7 @@ func _play(hand_index: int, target: int) -> void:
 	slots.clear()
 	programme.stage.brace(slots)
 	events = await _offer_plug(events)
+	programme.stage.strike_hazard()
 	await _land(events, str(data["name"]).to_upper())
 	_busy = false
 	_refresh()
@@ -682,6 +691,8 @@ func _offer_plug(events: Array[Dictionary]) -> Array[Dictionary]:
 		episode.let_it_air()
 		return events
 	var cut := episode.pull_plug(events)
+	# The power is off: whatever was about to land never does.
+	programme.stage.cue_hazard("", [])
 	plug_pulled.emit()
 	programme.land("PLEASE STAND BY", "TECHNICAL DIFFICULTIES", BroadcastTheme.MUTED)
 	sound.play("miss")
