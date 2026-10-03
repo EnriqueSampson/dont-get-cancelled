@@ -695,7 +695,6 @@ func end_episode() -> Dictionary:
 			if contestant.hp == 1:
 				moments += 1
 			contestant.fame += 1
-			contestant.max_hp += Content.FAME_HP
 			if contestant.is_star():
 				contestant.defiance += 1
 			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share * (Content.HARDY_HEAL if contestant.has_trait("hardy") else 1.0)))

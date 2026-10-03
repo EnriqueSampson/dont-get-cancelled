@@ -139,9 +139,6 @@ const MAX_SPONSOR_SLOTS := 4
 ## Each episode survived makes a contestant's hits count this much more: the
 ## audience knows them now.
 const FAME_BONUS := 0.2
-## And each episode survived adds this to their maximum health before they
-## heal: a star is more to work with, not less.
-const FAME_HP := 2
 ## The audience tires of watching the same person: each hit a contestant
 ## has already taken in a room takes this much off what their next one there
 ## counts for, down to OVEREXPOSURE_FLOOR. A new room is a fresh start.
@@ -395,7 +392,7 @@ const SPONSORS := {
 	"earlybird": {"name": "Early Bird Breakfast Cereal", "text": "+1 airtime in the first room and the last.", "price": 45, "tier": 3},
 	# Sponsors that grow: each episode's buzz starts "buzz_each" higher for
 	# every one of what they count ("grows") so far this season.
-	"tally": {"name": "Tally-Ho Clickers", "text": "Every episode's buzz starts +5% higher for each time anyone has ended an episode at exactly 1 HP this season.", "price": 50, "tier": 9, "grows": "moments", "buzz_each": 0.05},
+	"tally": {"name": "Tally-Ho Clickers", "text": "Every episode's buzz starts +5% higher for each time anyone has ended an episode at exactly 1 HP this season.", "price": 50, "tier": 0, "grows": "moments", "buzz_each": 0.05},
 	"frames": {"name": "Hall of Fame Frames", "text": "Every episode's buzz starts +10% higher for each legend made this season.", "price": 55, "tier": 1, "grows": "legends", "buzz_each": 0.1},
 }
 

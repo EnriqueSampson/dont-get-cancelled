@@ -2571,13 +2571,6 @@ func _test_buzz() -> void:
 		var carried := season.buzz
 		season.begin_episode()
 		_check(is_equal_approx(season.episode.buzz, carried + grown) and is_equal_approx(season.episode.buzz_start, carried + grown), "and the next episode starts there")
-	# Stars get tougher.
-	var tough := Season.new(8)
-	var first := tough.begin_episode()
-	var survivor := first.contestants[0]
-	var before := survivor.max_hp
-	tough.end_episode()
-	_check(survivor.max_hp == before + Content.FAME_HP, "every episode survived adds %d to their maximum health" % Content.FAME_HP)
 	_finished = true
 
 
