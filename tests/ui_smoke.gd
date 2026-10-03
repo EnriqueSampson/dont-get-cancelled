@@ -215,8 +215,23 @@ func _run(path: String) -> void:
 	var stage := _flow.programme.stage
 	var aired: Array[int] = []
 	stage.death_aired.connect(func(slot: int) -> void: aired.append(slot))
+	var shown := _flow.episode.contestants[0]
+	var shown_hp := shown.hp
+	var shown_gasp := shown.gasp
+	shown.hp = 5
 	stage.react(0, "gasp", 40, "", "slash")
 	_check(stage.bursting() and (stage.get("_burst_layer") as ColorRect).visible, "a gasp cuts the stage to a sunburst")
+	stage.set("_burst_age", -1.0)
+	shown.hp = 1
+	shown.gasp = 0.0
+	stage.react(0, "hit", 2, "-2", "slash")
+	var safe_burst := stage.bursting() and not _flow.episode.deck_rule.has("full_jackpot")
+	stage.set("_burst_age", -1.0)
+	shown.gasp = Content.NAILBITER_GASP
+	stage.react(0, "hit", 2, "-2", "slash")
+	_check(not safe_burst and stage.bursting(), "the gold sunburst is for the full jackpot: 1 HP after a scare, not a safe landing")
+	shown.hp = shown_hp
+	shown.gasp = shown_gasp
 	stage.react(0, "hit", 9, "-9", "slash")
 	_check((stage.get("_lines_layer") as ColorRect).visible and (stage.get("_ripple_layer") as ColorRect).visible, "a big hit brings action lines and a shockwave")
 	for frame in range(SETTLE_FRAMES):

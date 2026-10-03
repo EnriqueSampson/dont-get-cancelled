@@ -394,7 +394,9 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_remark(slot, "brink" if actor.contestant.hp == 1 else "hit", 0.8 if actor.contestant.hp == 1 else 0.3)
 			if amount >= IMPACT_FROM or actor.contestant.hp == 1:
 				impact(slot)
-			if actor.contestant.hp == 1:
+			# The gold sunburst is for the full jackpot: 1 HP after a scare
+			# (or with the Surgeon's Kit), not a safe landing.
+			if actor.contestant.hp == 1 and _episode != null and _episode.nailbiter(actor.contestant):
 				burst("brink", slot)
 		"bleed":
 			actor.flash = FLASH_SECONDS
@@ -415,7 +417,9 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 		"gasp":
 			_float(slot, "GASP!", BroadcastTheme.GOLD)
 			_remark(slot, "gasp", 0.6)
-			burst("gasp", slot)
+			# A close call that landed on 1 HP already has the jackpot's burst.
+			if actor.contestant.hp != 1:
+				burst("gasp", slot)
 		"faint":
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
 		"status":

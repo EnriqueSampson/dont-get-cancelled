@@ -583,7 +583,10 @@ func _shoot_moments(flow: ShowFlow, prefix: String) -> void:
 	var stage := flow.programme.stage
 	var target := flow.episode.contestants[1]
 	var hp := target.hp
+	var gasp := target.gasp
 	target.hp = 1
+	# A nail-biter: the full jackpot is what the sunburst is for.
+	target.gasp = Content.NAILBITER_GASP
 	stage.react(1, "hit", 5, "-5", "slash")
 	await _wait_seconds(0.12)
 	_screen.get_texture().get_image().save_png("%s_impact.png" % prefix)
@@ -599,6 +602,7 @@ func _shoot_moments(flow: ShowFlow, prefix: String) -> void:
 	_screen.get_texture().get_image().save_png("%s_death.png" % prefix)
 	await _wait_seconds(2.6)
 	target.hp = hp
+	target.gasp = gasp
 	flow.call("_refresh")
 
 
