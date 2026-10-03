@@ -1,6 +1,8 @@
 # Design notes
 
-**Updated:** September 30, 2026
+**Updated:** October 3, 2026
+
+The rules of thumb we design by, and notes on the games we borrow from, are in `research/` (`PRINCIPLES.md`, `INSCRYPTION.md`, `OTHER_GAMES.md`, `BALATRO.md`, `SLAY_THE_SPIRE.md`); the latest review of the core loop is `research/LOOP_REVIEW.md`.
 
 ## Where this came from
 
@@ -62,7 +64,8 @@ These are the layers as first listed; `ROADMAP.md` orders them into phases and a
 - ~~Is an episode's core verb right?~~ Settled by the playtest: "pick a card, pick a target, watch the roll" stays. The alternatives discussed (a Balatro-style scoring puzzle, an Inscryption-style lane duel) are dropped.
 - How much should a death pay? Today it's 1.5x once. Too high and killing is a strategy; too low and there's no temptation.
 - ~~Should the audience tire of deaths over a season?~~ Yes: each death pays 80% of the last.
-- Balance today (`tests/balance_sim.gd`, 200 seasons each). With everything unlocked: a bot that never risks a kill is renewed in 43% of seasons, one that gambles when it pays on average in 24%, one that kills on purpose in none. As a new showrunner with only the starting pool: 59%, 43% and none. So the game is gentlest at the start and unlocks add danger as well as options. Gambling wins early episodes and loses seasons, because a death costs the fame that contestant had built and raises everyone's defiance; whether that is the right trade is open. The bots play plain hits only, don't use the casting call, don't stitch and don't chase a runner. The episode targets are 40, 75, 140, 240 and 380 thousand.
+- **Should caution win?** (October 3, 2026, `research/LOOP_REVIEW.md`.) A bot that plays every card renews 48% of a new showrunner's seasons if it never risks a kill, 43% if it takes up to a 35% chance, and 20% if it takes every risk that pays on average; the old simple bots agree (22% cautious, 11% gambling). The pitch is the held breath, so the answer should be no. The review's first proposal is a jackpot that pays most after a hit that could have killed.
+- **Should a season grow?** Early episodes draw three times their target and the finale barely more than it: nothing multiplies. The review proposes hype, a multiplier built during an episode.
 - Is there enough reason to hit more than one contestant? A tester saw none. Two answers were built on October 2, 2026: the audience tires of one face (each further hit on the same contestant in a room counts 25% less, down to 40%), and the close-up (a different contestant each room whose hits count 50% more). Whether the group should also be scored as a team waits on the next playtest; see `ROADMAP.md` ("The first outside playtest").
 - ~~Is money tight enough?~~ The developer says yes (October 2, 2026), after it was cut to the square root of the viewers.
 - Is a dangerous episode a real gamble now that it has two themes? The developer found one theme easy.

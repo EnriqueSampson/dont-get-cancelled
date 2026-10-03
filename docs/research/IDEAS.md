@@ -2,6 +2,8 @@
 
 Ideas from `BALATRO.md`, `SLAY_THE_SPIRE.md` and `SLAY_THE_SPIRE_2.md` for Don't Get Cancelled, with what is being built now and what is parked. October 3, 2026.
 
+Later the same day: `INSCRYPTION.md` and `OTHER_GAMES.md` added more games, `PRINCIPLES.md` the rules of thumb we design by, and `LOOP_REVIEW.md` a review of the core loop with a bot that plays every card. Its ranked list ("What to try") is the next set of things to borrow; the roadmap's "The core loop pass" orders them. Some of the parked ideas below come back there: enchantments and card upgrades as the pitch's punch-up, relics as sponsors that grow, intents for defiance.
+
 ## The problem we are solving
 
 More cards make the shop worse unless something steers it: a shop that offers three cards from a pool of a hundred mostly offers cards that don't fit what you are doing. Both games solve this, differently.

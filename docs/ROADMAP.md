@@ -1,6 +1,37 @@
 # Roadmap
 
-**Updated:** October 2, 2026
+**Updated:** October 3, 2026
+
+## The core loop pass (proposed, October 3, 2026)
+
+The developer asked for a step back: test and balance the core loop, look at what other games do (Inscryption above all), and find the fundamentals we might have missed, so the game is as fun as possible while staying strategic and challenging, with replay value and room for many card combinations and strategies.
+
+What was done (all in `docs/research/`):
+
+- **`INSCRYPTION.md`** and **`OTHER_GAMES.md`**: notes on Inscryption, Darkest Dungeon, Into the Breach, Luck be a Landlord, Monster Train, Cobalt Core, Papers Please, Frostpunk, Buckshot Roulette, Dicey Dungeons, Hades, Vampire Survivors, Loop Hero and others, each with what to borrow. They join the Balatro and Slay the Spire notes.
+- **`PRINCIPLES.md`**: the fourteen rules of thumb we design by (Rosewater's lessons, Sid Meier's interesting decisions, input against output randomness, Slay the Spire's metrics, Balatro's explosions, MDA, Koster), what each means for this game, a nine-question checklist for any new mechanic, and the talks, books and tools worth having. There is no game-design MCP server or skill worth installing; instead, a project skill, **`design-review`** (`.claude/skills/design-review/`), runs the checklist and the sims on a proposed change.
+- **`tests/loop_report.gd`**, a new sim: a bot that plays every card by trying each play on copies of the episode. It is about twice as strong as the old bots (48% of new seasons renewed, against 22%), and it reports each card's play rate and worth, how close the choices are, where the viewers come from, and how alike two seasons' decks end up.
+- **`LOOP_REVIEW.md`**: what the two sims say, what it means, and a ranked list of things to try.
+
+**What the review found,** in short:
+
+1. **Caution is still the winning strategy.** The bot that never risks a kill renews the most (48%); one that takes every risk that pays on average renews 20%. Gasps are 2% of the winner's viewers. The fun part (the held breath) isn't the correct strategy, which breaks the first principle.
+2. **A season doesn't grow.** Early episodes draw three times their target and the finale barely more than it. Nothing multiplies, so no build ever takes off.
+3. **Bought cards rarely get played,** because the thirteen starters dominate the draws, and **seasons look alike**: two final decks share 80-89% of their cards for every starting deck. The writers' pitch makes it slightly worse.
+4. **Some families don't work:** hits on everyone, set-ups without a payoff, defiance cards, and exact damage on its own. Heals are the strongest cards in the game.
+5. **Fine as it is:** four decisions in five have more than one good play, the 1 HP jackpot is half of all viewers, and deaths are rare in good play.
+
+And seven fundamentals of the genre we don't have: a difficulty ladder, one-shot tools, something that multiplies, soft failure, telegraphed defiance, a saved run history, and build-arounds.
+
+**The proposed phase, before phase 7's art:** one playable build that answers **"Does taking the risk feel like the right call, and does a good season feel like it's taking off?"**, built and measured a step at a time, each step checked with both sims before the next:
+
+1. **Risk that pays:** a nail-biter jackpot (1 HP pays x10 only after a hit that could have killed; x6 after a safe one), close calls that make a contestant a legend for the season, and a warning before the first cancellation.
+2. **An engine:** hype, a multiplier built during an episode (set-ups landed, close calls, a streak of different contestants hit); a few sponsors that grow over a season; stars whose maximum health grows. Then retune the targets to the new shape.
+3. **Cards that matter:** a smaller starting deck without the dead starters, a pitch that can punch up or cut a card instead of only adding one, and three slots of one-shot production tools.
+4. **Variety:** two departments a season instead of one deck; department banners.
+5. **The long game:** the sweeps ladder (a stacking difficulty ladder after a first renewal), and a season log saved for reading playtests.
+
+The full list, with numbers to start from, is "What to try" in `LOOP_REVIEW.md`. None of it is built yet: this is a proposal for the developer to choose from.
 
 ## State of the build (October 1, 2026)
 
@@ -789,6 +820,10 @@ Ideas without a phase yet:
   - Combos whose set-up gets used up (wet, chill, salt on bleeding) were fine.
   Ideas for next time: only a set-up played from the hand counts, and the combo uses it up; make a fuss the first time each lands in an episode and not after; or something different altogether (a room streak for hitting different contestants, or Balatro-style recipes of card kinds).
 - Trading with colleagues: a card, a contestant, a favour.
+- **A ratings war** (Inscryption's scales): an episode, or a format, where your desk and a rival's share one meter and every hit tips it.
+- **In memoriam:** a star who dies can come back in later seasons as a card made from them (Inscryption's death cards). Your seasons write the card pool.
+- **Stars who bring their own cards** (Cobalt Core): one or two cards in the deck for as long as that star is in the group.
+- **The Network remembers:** a line from Wendell, Dana or the System about exactly what happened last season ("You let the Lucky one run. Twice."), as Hades does after every death.
 - Standing up and walking around the control room, as in Inscryption. The seat you've upgraded becomes something you can see, and the room can hold game-changing items and puzzles. Phase 6's "getting up from the desk" would start here.
 
 ## Open questions
