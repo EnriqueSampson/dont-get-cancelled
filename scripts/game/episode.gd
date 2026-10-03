@@ -559,7 +559,7 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 		var hp := maxi(0, target.hp - damage)
 		if damage >= target.hp and (target.refuses_death() or safety_net):
 			hp = 1
-		var scared := (gasp if damage > 0 else target.gasp) >= Content.NAILBITER_GASP
+		var scared := (gasp if damage > 0 else target.gasp) >= Content.NAILBITER_GASP or deck_rule.has("full_jackpot")
 		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, (gasp if damage > 0 else target.gasp) + target.hype, sponsors, 1.0, scared) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
 		if hp == 1:
 			after = roundi(after * (1.0 + _brink_pay))
@@ -885,8 +885,8 @@ func results() -> Dictionary:
 			multiplier = _escape_pay
 			label = "ESCAPED"
 		elif contestant.is_alive():
-			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, contestant.nailbiter())
-			label = Content.close_call_label(multiplier) if contestant.hp != 1 or contestant.nailbiter() else "SAFELY AT 1 HP"
+			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, nailbiter(contestant))
+			label = Content.close_call_label(multiplier) if contestant.hp != 1 or nailbiter(contestant) else "SAFELY AT 1 HP"
 		var viewers := payout(contestant)
 		total += viewers
 		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "hype": contestant.hype if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
@@ -959,8 +959,14 @@ func order_factor() -> float:
 func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
 		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
-	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale, contestant.nailbiter())
+	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale, nailbiter(contestant))
 	return roundi(viewers * brink_factor(contestant))
+
+
+## Whether `contestant` at 1 HP pays the full jackpot: after a scare
+## (Contestant.nailbiter), or always with the Surgeon's Kit.
+func nailbiter(contestant: Contestant) -> bool:
+	return contestant.nailbiter() or deck_rule.has("full_jackpot")
 
 
 ## What a contestant's payout is multiplied by for sitting at exactly 1 HP

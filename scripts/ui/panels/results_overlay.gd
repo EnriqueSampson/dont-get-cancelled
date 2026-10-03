@@ -280,7 +280,7 @@ func _build_pitch() -> void:
 		_note(_pitch_result, BroadcastTheme.MUTED, _pitch_box)
 		return
 	var heading := Label.new()
-	heading.text = "THE WRITERS' PITCH  ·  TAKE ONE FOR FREE"
+	heading.text = "THE WRITERS' PITCH  ·  ONE OF THESE, FREE"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	BroadcastTheme.headline(heading, 22, BroadcastTheme.CYAN, Color(0, 0, 0, 0.6))
 	_pitch_box.add_child(heading)
@@ -299,8 +299,21 @@ func _build_pitch() -> void:
 				_build_pitch()
 				_build_shop())
 		row.add_child(button)
-	var pass_on := _chip(row, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS)
-	pass_on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Or, instead of a new card, the writers work on one already in the deck.
+	var instead := VBoxContainer.new()
+	instead.add_theme_constant_override("separation", 6)
+	instead.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(instead)
+	var punch := _chip(instead, "PUNCH UP A CARD ▶")
+	punch.tooltip_text = "Instead of a new card, the writers improve one you have: +%d damage, more healing, or 1 airtime cheaper. A card is improved once." % Content.PUNCH_DAMAGE
+	punch.pressed.connect(_open_pitch_wall.bind("punch"))
+	var trim := _chip(instead, "CUT A CARD ▶")
+	trim.tooltip_text = "Instead of a new card, the writers cut one from your deck, for free: a thinner deck draws its best cards more often."
+	trim.disabled = _season.deck.size() <= Content.MIN_DECK
+	if trim.disabled:
+		trim.tooltip_text = "The deck can't go below %d cards." % Content.MIN_DECK
+	trim.pressed.connect(_open_pitch_wall.bind("pitch_cut"))
+	var pass_on := _chip(instead, "PASS  +$%d" % Content.PITCH_PASS)
 	pass_on.tooltip_text = "Turn the writers down and keep their fee: a thin deck draws its best cards more often."
 	pass_on.pressed.connect(func() -> void:
 		if _season.pass_pitch():
@@ -308,6 +321,23 @@ func _build_pitch() -> void:
 			_pitch_result = "You passed on the writers' pitch and kept $%d." % Content.PITCH_PASS
 			_build_pitch()
 			_build_shop())
+
+
+## Opens the deck wall to answer the pitch with a card already in the deck:
+## "punch" to punch one up, "pitch_cut" to cut one.
+func _open_pitch_wall(mode: String) -> void:
+	_show_deck()
+	_deck_mode = mode
+	_refresh()
+
+
+## The pitch has been answered from the deck wall: say so, and go back to
+## the shop.
+func _pitch_answered(result: String) -> void:
+	_pitch_result = result
+	_close_deck()
+	if _pitch_box != null and is_instance_valid(_pitch_box):
+		_build_pitch()
 
 
 func _roll_offers() -> void:
@@ -662,6 +692,10 @@ func _build_deck_wall() -> void:
 		hint = "Now click the card to sew into %s. That card is destroyed, and %s gains what its sticker says." % [host["name"], host["name"]]
 	elif _deck_mode == "stitch":
 		hint = "Check the new card on the right, then sew them together."
+	elif _deck_mode == "punch":
+		hint = "The writers will punch up one card for free. Click it to see what it becomes."
+	elif _deck_mode == "pitch_cut":
+		hint = "The writers will cut one card for free. Click it."
 	_note(hint, BroadcastTheme.MUTED, _deck)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 14)
@@ -683,9 +717,12 @@ func _build_deck_wall() -> void:
 				options["usable"] = false
 			elif _stitch_host >= 0:
 				options["tag"] = ", ".join(Content.graft_phrases(host, data))
+		if _deck_mode == "punch" and Content.punch_preview(_season.deck[index]).is_empty():
+			refusal = "Already improved once." if data.has("stitched") else "Nothing to punch up: it costs nothing and rolls nothing."
+			options["usable"] = false
 		var button := DeskPanel.card(data, options)
 		button.toggle_mode = true
-		button.button_pressed = index == _stitch_host or index == _stitch_donor or (_deck_mode == "look" and index == _inspected)
+		button.button_pressed = index == _stitch_host or index == _stitch_donor or (_deck_mode in ["look", "punch", "pitch_cut"] and index == _inspected)
 		if not refusal.is_empty():
 			button.tooltip_text = refusal
 		button.pressed.connect(_on_deck_card.bind(index))
@@ -740,6 +777,26 @@ func _build_deck_side(side: VBoxContainer) -> void:
 			close_up.call(Content.card(_season.deck[_stitch_host]))
 			say.call("Keeping this one.", BroadcastTheme.GOLD)
 		act.call("NEVER MIND", "", _cancel_stitch)
+	elif _deck_mode == "punch" or _deck_mode == "pitch_cut":
+		if _inspected >= 0:
+			var picked := _season.deck[_inspected]
+			if _deck_mode == "punch":
+				close_up.call(Content.punch_preview(picked))
+				act.call("PUNCH IT UP", "", func() -> void:
+					var before := str(Content.card(picked)["name"])
+					if _season.punch_up(_inspected):
+						SoundBoard.cue("buy")
+						_pitch_answered("The writers punched up %s." % before))
+			else:
+				close_up.call(Content.card(picked))
+				act.call("CUT IT", "", func() -> void:
+					var gone := str(Content.card(picked)["name"])
+					if _season.pitch_cut(picked):
+						SoundBoard.cue("card_back")
+						_pitch_answered("The writers cut %s from the deck." % gone))
+		else:
+			say.call("Pick a card on the wall.", BroadcastTheme.MUTED)
+		act.call("BACK TO THE PITCH", "", _close_deck)
 	elif _inspected >= 0:
 		var data := Content.card(_season.deck[_inspected])
 		close_up.call(data)
@@ -771,6 +828,8 @@ func _on_deck_card(index: int) -> void:
 				_stitch_host = index
 		elif Content.stitch_refusal(Content.card(_season.deck[_stitch_host]), Content.card(_season.deck[index])).is_empty():
 			_stitch_donor = -1 if index == _stitch_donor else index
+	elif _deck_mode == "punch" and Content.punch_preview(_season.deck[index]).is_empty():
+		return
 	else:
 		_inspected = -1 if index == _inspected else index
 	_refresh()

@@ -51,7 +51,7 @@ const PRODUCER := {"name": "DOT", "role": "LEAD PRODUCER", "look": {
 const STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've got six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "These three are yours: a monitor each. Hurting them is the show. Every point of damage is SPECTACLE, and it stays with them.\n\nThe gold number is what each one brings in if we stopped right now."},
-	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "That number is their spectacle times how close to death they are at the end. Healthy is x1. Exactly 1 HP is x10, if they've had a real scare on the way; walk them there safely and it's x6.\n\nA dead one pays once, and badly. So: hurt them a lot, scare them properly, kill them never."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "That number is their spectacle times how close to death they are at the end. Healthy is x1. Exactly 1 HP is x10, if they've had a real scare on the way; walk them there safely and it's x5.\n\nA dead one pays once, and badly. So: hurt them a lot, scare them properly, kill them never."},
 	{"wants": "play", "card": "blade", "on": "healthiest", "text": "Let's make some television.\n\nClick SWINGING BLADE on your desk, then click {who}. They can take it."},
 	{"wants": "ok", "button": "GO ON", "text": "Lovely! {first}'s gold number went up, and it won't come down.\n\nThe dots by AIRTIME are what you can spend in a room: {spent}. A card costs the dots in its corner, and they light up when you point at it. You've got {left} left. They refill in every room."},
 	{"wants": "play", "card": "pit", "on": "lucky", "text": "Now {who}. See LUCKY under the name? That's a perk. Most contestants have one, and pointing at a monitor explains it.\n\nPlay PIT OF MILD REGRET on {who} and watch."},
@@ -70,7 +70,7 @@ const STEPS: Array[Dictionary] = [
 ## casting call, and the choice of tonight's episode. ResultsOverlay shows
 ## them.
 const NOTES := {
-	"results": "And we're clear! Every viewer is money, and the shop, next, is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
+	"results": "And we're clear! Every viewer is money, and the shop, next, is where you spend it. The writers get there first with something free: a new card, or a fix for one you've got. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
 	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
 	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Anyone with a grudge can be bribed down a point here: cheap the first time, dearer every time after. Empty chairs are filled from the stage door.",
 	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The line under the board is the season finale's rule, so you've four episodes to get ready for it. You don't need me any more.",

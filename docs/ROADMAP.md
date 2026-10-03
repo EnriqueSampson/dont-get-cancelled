@@ -2,13 +2,36 @@
 
 **Updated:** October 3, 2026
 
+## The core loop pass, step 2: cards that matter (October 3, 2026)
+
+The review found that a card you buy is a card you rarely see (thirteen starters swamp it) and that seasons end with the same deck (two seasons' final decks shared 74-84% of their cards). Two changes, measured one at a time:
+
+- **Ten-card starting decks.** Every starting deck lost its three weakest cards: the house deck its Flame Jet, Paper Cut Storm and one Pit of Mild Regret (the review's dead starters); the others the same kind of thing (Wet & Wired's Sprinkler Test, the extra Paper Cut Storms). With ten cards every card in the deck comes round every episode (an episode draws thirteen), so what you buy is played. A Lean Crew (Your Desk) now takes a Pit out of the house deck, not the Paper Cut Storm it no longer has.
+- **The Surgeon's Kit is the careful build.** Its exact damage is the safe route the scare rule pays less for, so its rule is now that 1 HP always pays the full jackpot, scare or no scare (`"full_jackpot"`). The safe line is still there for whoever picks it.
+- **The writers' pitch shapes the deck, and every season has it.** After every episode, over the shop, do one thing for free: take one of the three pitched cards; **punch up** a card you already have (+1 damage, +2 on a coin, +2 healing, 1 more bleeding or calming, or 1 airtime cheaper: `Content.punch`, which reuses the stitching machinery, so a card is improved once, punched up or stitched); or **cut** a card from the deck. Or pass and keep $10. Punch-up and cut open the deck wall to pick the card. The Writers' Room's pitch meeting, which used to be what gave you the pitch, now has one card in every pitch come punched up.
+- **A safe 1 HP pays x5,** not x6 (step 1): the same as "barely breathing". 1 HP is a jackpot only after a scare. The smaller decks gave the careful player a Precision Laser in most hands, and x6 was no longer enough to make the scare worth it.
+
+**Measured** (planner = `loop_report.gd`, 40 seasons, new showrunner, house deck; old bots = `balance_sim.gd`, 120 seasons):
+
+| | Step 1 | + 10-card decks | + the new pitch | + safe x5 |
+|---|---|---|---|---|
+| Planner, never risks a kill | 13 of 40 | 23 | 21 | 16 |
+| Planner, up to 35% risk | 23 | 20 | 20 | **20** |
+| Old cautious / gambler (of 120) | 22 / 28 | 31 / 24 | 25 / 16 | 27 / 24 |
+| Two seasons' final decks share | 74-84% | 74-75% | 62-66% | **60-63%** |
+
+- **Seasons differ more:** final decks share 60-63% of their cards, from 74-84%. That's the pitch: the bot took a card about three times in four and cut one most of the rest.
+- **Bought cards get played:** a Snapping Mimic bought along the way was in hand 130 times over 40 seasons, against about 40 before.
+- **Measured risk still leads,** by less than in step 1 (20 against 16). The smaller decks favour the careful player, and the x5 safe jackpot is what kept the scare worth taking.
+- **What the sims can't say:** whether punching up feels as good as a new card (the bot hardly punches up, because it can't price a card it hasn't played), and whether ten cards feels thin in the first episode.
+
 ## The core loop pass, step 1: risk that pays (October 3, 2026)
 
 The first step of the pass below, built and measured. The question: can the held breath be the right way to play, not just the fun one (principle 1)?
 
 **What changed:**
 
-- **The jackpot needs a scare.** Exactly 1 HP pays x10 only for a contestant who has survived a roll tonight that could have killed them (a gasp of 0.15 or more, which a 5% kill chance pays: `Content.NAILBITER_GASP`). Walked down to 1 HP without one, they pay x6 (`SAFE_JACKPOT_SHARE`; Thread & Needle: x12 instead of x20). Their monitor says SAFELY AT 1 HP and "x10 if they survive a scare first"; the ratings label the row the same way.
+- **The jackpot needs a scare.** Exactly 1 HP pays x10 only for a contestant who has survived a roll tonight that could have killed them (a gasp of 0.15 or more, which a 5% kill chance pays: `Content.NAILBITER_GASP`). Walked down to 1 HP without one, they pay x6 (`SAFE_JACKPOT_SHARE`; Thread & Needle: x12 instead of x20). (Step 2 lowered this to x5.) Their monitor says SAFELY AT 1 HP and "x10 if they survive a scare first"; the ratings label the row the same way.
 - **A close call makes a legend.** Surviving a hit with a 30% or better chance of killing (`LEGEND_RISK`) makes the contestant a legend for the season: their hits count 15% more (`LEGEND_BONUS`), again for every such hit. LEGEND! on the stage, LEGEND +15% on their monitor, saved with them.
 - **One warning a season.** The first missed target isn't a cancellation (`Content.WARNINGS`): the ratings say it's a warning, and the next episode's target is 10% higher. The finale gets no warning. The Stay of Execution nodes still forgive near misses on top.
 - The handbook and Dot's line on the jackpot say all three.

@@ -918,7 +918,7 @@ func _test_episode_flow() -> void:
 	group[1].hp = 0
 	group[1].spectacle = 10.0
 	var results := episode.results()
-	_check(results["total"] == roundi(10 * 10 * Content.SAFE_JACKPOT_SHARE * Content.VIEWERS_PER_SPECTACLE) + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE), "a 1 HP survivor walked there safely pays x6; a death pays the shock once")
+	_check(results["total"] == roundi(10 * 10 * Content.SAFE_JACKPOT_SHARE * Content.VIEWERS_PER_SPECTACLE) + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE), "a 1 HP survivor walked there safely pays less; a death pays the shock once")
 	group[0].gasp = Content.NAILBITER_GASP
 	_check(int(episode.results()["total"]) == roundi(10 * 10 * (1.0 + Content.NAILBITER_GASP) * Content.VIEWERS_PER_SPECTACLE) + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE) and str(episode.results()["rows"][0]["label"]) == "HANGING BY A THREAD", "after a scare that could have killed them, 1 HP is the full x10 jackpot")
 	_finished = true
@@ -1626,7 +1626,7 @@ func _test_ranks_and_desk() -> void:
 	desk.royalties = 100000
 	for node_id: String in ["yourdesk", "coldopen", "freshcues", "bigfinish", "moneyshot", "moneyshot", "reaction", "adrates", "discount", "secondlook", "tailors", "sharper", "thirdlaser", "lean", "standing", "softlaunch", "scheduling", "stay"]:
 		_check(desk.buy(node_id), "buying %s" % node_id)
-	_check(desk.starting_deck().count("pit") == 2 and desk.starting_deck().count("mimic") == 1 and desk.starting_deck().count("laser") == 3 and not desk.starting_deck().has("papercuts") and desk.starting_deck().size() == Content.STARTING_DECK.size(), "deck nodes change the deck every season starts with")
+	_check(desk.starting_deck().count("pit") == 0 and desk.starting_deck().count("mimic") == 1 and desk.starting_deck().count("laser") == 3 and not desk.starting_deck().has("papercuts") and desk.starting_deck().size() == Content.STARTING_DECK.size(), "deck nodes change the deck every season starts with")
 	var season := Season.new(77, desk)
 	_check(season.deck == desk.starting_deck() and season.sponsors.size() == 1 and season.pool_ids(Content.SPONSORS).has(season.sponsors[0]), "a season starts with that deck and, with a standing deal, a sponsor")
 	_check(season.target() == roundi(Content.EPISODE_TARGETS[0] * float(Content.GROUP_TARGET_SCALE[Content.STARTING_GROUP]) * 0.8), "a soft launch lowers the first target")
@@ -2064,7 +2064,7 @@ func _test_overexposure_and_worth() -> void:
 	_check(daredevil.legend == 1 and events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "legend") and is_equal_approx(stunt.spectacle_weight(daredevil), weight_before * (1.0 + Content.LEGEND_BONUS)), "surviving a 30% chance of dying makes them a legend: their hits count more")
 	stunt.call("_gasp", daredevil, Content.LEGEND_RISK - 0.01)
 	_check(daredevil.legend == 1 and Contestant.from_dict(daredevil.to_dict()).legend == 1, "a smaller scare doesn't, and a legend is saved with them")
-	_check(Content.close_call_multiplier(1, 20, [], false) == 6.0 and Content.close_call_multiplier(1, 20, ["thread"], false) == 12.0 and Content.close_call_multiplier(2, 20, [], false) == Content.close_call_multiplier(2, 20, []), "the safe jackpot is 60% of the full one, and only 1 HP changes")
+	_check(Content.close_call_multiplier(1, 20, [], false) == 10.0 * Content.SAFE_JACKPOT_SHARE and Content.close_call_multiplier(1, 20, ["thread"], false) == 20.0 * Content.SAFE_JACKPOT_SHARE and Content.close_call_multiplier(2, 20, [], false) == Content.close_call_multiplier(2, 20, []), "the safe jackpot is a share of the full one, and only 1 HP changes")
 	near.hp = 4
 	var wide := pricing.hit_worth("blade", near)
 	_check(wide.x < wide.y and wide.x < 0 and wide.y > 0, "a hit that might kill is worth a range, and its low end can be a loss (%d to %d)" % [wide.x, wide.y])
@@ -2367,7 +2367,12 @@ func _test_decks_and_pitch() -> void:
 	var surgeons := Season.new(5, owner, "standard", "surgeons")
 	var rollers := Season.new(5, owner, "standard", "rollers")
 	var crowd := Season.new(5, owner, "standard", "crowd")
-	_check(surgeons.deck_kit == "surgeons" and surgeons.deck.count("laser") == 3 and is_equal_approx(surgeons.brink_pay, plain.brink_pay + 0.25), "the Surgeon's Kit: lasers, and 1 HP pays more")
+	_check(surgeons.deck_kit == "surgeons" and surgeons.deck.count("laser") == 3 and surgeons.deck_rule().has("full_jackpot"), "the Surgeon's Kit: lasers, and 1 HP pays in full without a scare")
+	var careful := _contestant("plain", 20)
+	var operating := _episode([careful], ["laser"], [], [], 9, {"deck_rule": Content.DECKS["surgeons"]["rule"]})
+	careful.hp = 1
+	careful.spectacle = 10.0
+	_check(operating.nailbiter(careful) and operating.payout(careful) == Content.payout(1, 20, 10.0, 0.0, [], 1.0, true), "a safe landing pays the full jackpot with the Surgeon's Kit")
 	_check(is_equal_approx(rollers.gasp_pay, plain.gasp_pay + 0.5), "High Rollers: gasps pay more")
 	_check(crowd.opening_hand == plain.opening_hand + 1, "Crowd Work: a bigger opening hand")
 	var saved := Season.from_dict(surgeons.to_dict(), owner)
@@ -2408,7 +2413,7 @@ func _test_decks_and_pitch() -> void:
 	for node_id: String in ["writers", "pitching"]:
 		_check(writer.buy(node_id), "buying %s" % node_id)
 	var pitched := Season.new(11, writer)
-	_check(pitched.pitch_size == Content.PITCH_SIZE and Season.new(11, Profile.new()).pitch_size == 0, "the pitch meeting is a Writers' Room node")
+	_check(pitched.pitch_size == Content.PITCH_SIZE and Season.new(11, Profile.new()).pitch_size == Content.PITCH_SIZE and pitched.pitch_punched and not Season.new(11, Profile.new()).pitch_punched, "every season has the writers' pitch; the Writers' Room's pitch meeting punches one of its cards up")
 	pitched.begin_episode()
 	pitched.episode.room = pitched.episode.room_count() - 1
 	for contestant in pitched.group:
@@ -2418,13 +2423,22 @@ func _test_decks_and_pitch() -> void:
 	var distinct := {}
 	for card_id in on_table:
 		distinct[card_id] = true
-	_check(on_table.size() == Content.PITCH_SIZE and distinct.size() == on_table.size(), "after an episode the writers pitch three different cards")
+	_check(on_table.size() == Content.PITCH_SIZE and distinct.size() == on_table.size() and on_table.any(func(card_id: String) -> bool: return Content.card(card_id).has("punched")), "after an episode the writers pitch three different cards, one punched up")
 	_check(Season.from_dict(pitched.to_dict(), writer).pitch == on_table, "and the pitch survives a save")
 	var deck_size := pitched.deck.size()
 	_check(pitched.take_pitch(1) and pitched.deck.size() == deck_size + 1 and pitched.deck[pitched.deck.size() - 1] == on_table[1] and pitched.pitch.is_empty() and not pitched.take_pitch(0), "one is taken for free, and the rest go")
 	pitched.pitch.assign(on_table)
 	var budget := pitched.budget
 	_check(pitched.pass_pitch() and pitched.budget == budget + Content.PITCH_PASS and pitched.deck.size() == deck_size + 1, "or the whole pitch is passed for its fee")
+	pitched.pitch.assign(on_table)
+	var blade_at := pitched.deck.find("blade")
+	_check(pitched.punch_up(blade_at) and Content.card(pitched.deck[blade_at]).has("punched") and int(Content.card(pitched.deck[blade_at])["min"]) == 3 + Content.PUNCH_DAMAGE and str(Content.card(pitched.deck[blade_at])["text"]).begins_with("4-8 damage") and pitched.pitch.is_empty(), "or a card in the deck is punched up: a Swinging Blade deals 4-8")
+	_check(Content.punch_preview(pitched.deck[blade_at]).is_empty() and not Content.stitch_refusal(Content.card(pitched.deck[blade_at])).is_empty(), "a card is improved once: punched up, it can't be punched up or stitched again")
+	_check(Season.from_dict(JSON.parse_string(JSON.stringify(pitched.to_dict())), writer).deck == pitched.deck and not Content.card(pitched.deck[blade_at]).is_empty(), "a punched-up card survives a save")
+	_check(int(Content.punch_preview("bandage")["heal_min"]) == 3 + Content.PUNCH_HEAL and int(Content.punch_preview("coin")["coin"]) == 10 + Content.PUNCH_COIN and int(Content.punch_preview("laugh")["cost"]) == 0 and Content.punch_preview("guilt").is_empty(), "a heal heals more, a coin hits harder, a set-up costs less; a free set-up can't be punched up")
+	pitched.pitch.assign(on_table)
+	var size_now := pitched.deck.size()
+	_check(pitched.pitch_cut("pit") and pitched.deck.size() == size_now - 1 and pitched.pitch.is_empty(), "or a card is cut from the deck, for free")
 	pitched.pitch.assign(on_table)
 	pitched.begin_episode()
 	_check(pitched.pitch.is_empty(), "a pitch left unanswered is gone by the next episode")

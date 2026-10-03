@@ -137,8 +137,10 @@ var _cards_bought := 0
 ## each episode (0 without the Writers' Room's pitch meeting), how many of
 ## them are uncommon or better at least, and what is on the table now ([]
 ## once one was taken or the pitch was passed).
-var pitch_size := 0
+var pitch_size := Content.PITCH_SIZE
 var pitch_floor := 0
+## Whether one card in every pitch comes punched up (the Writers' Room).
+var pitch_punched := false
 var pitch: Array[String] = []
 ## Shop tools from Your Desk: cards spiked this season (never offered again),
 ## how many can be spiked in each visit to the shop, and how many used in
@@ -236,8 +238,9 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard", de
 		soft_launch = profile.perk("soft_launch")
 		rival_drag = profile.perk("rival_drag")
 		stays_left = int(profile.perk("stays"))
-		pitch_size = Content.PITCH_SIZE + int(profile.perk("pitch_extra")) if profile.perk("pitch") > 0.0 else 0
+		pitch_size = Content.PITCH_SIZE + int(profile.perk("pitch_extra"))
 		pitch_floor = int(profile.perk("pitch_floor"))
+		pitch_punched = profile.perk("pitch_punched") > 0.0
 		spikes = int(profile.perk("spikes"))
 		hold_slots = int(profile.perk("hold"))
 	deck_kit = deck_id if Content.DECKS.has(deck_id) else "house"
@@ -324,13 +327,15 @@ func to_dict() -> Dictionary:
 	}
 
 
-## The stitched cards this season's deck holds, by id, for the save file.
+## The stitched and punched-up cards this season's deck, pitch and holds
+## have, by id, for the save file.
 func _stitched_in_deck() -> Dictionary:
-	var held := {}
-	for card_id in deck:
-		if Content.stitched.has(card_id):
-			held[card_id] = Content.stitched[card_id]
-	return held
+	var kept := {}
+	for list: Array[String] in [deck, pitch, held]:
+		for card_id in list:
+			if Content.stitched.has(card_id):
+				kept[card_id] = Content.stitched[card_id]
+	return kept
 
 
 ## A season picked up from to_dict(), on `profile`'s Network.
@@ -361,13 +366,13 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.tier = str(data.get("tier", ""))
 	season.free_cuts = int(data.get("free_cuts", season.free_cuts))
-	season.pitch.assign((data.get("pitch", []) as Array).filter(func(card_id: Variant) -> bool: return Content.CARDS.has(str(card_id))))
+	Content.restore_stitched(data.get("stitched", {}))
+	season.pitch.assign((data.get("pitch", []) as Array).filter(func(card_id: Variant) -> bool: return not Content.card(str(card_id)).is_empty()))
 	season.spiked.assign(data.get("spiked", []))
 	season.held.assign((data.get("held", []) as Array).filter(func(card_id: Variant) -> bool: return Content.CARDS.has(str(card_id))))
 	season.finale = str(data.get("finale", season.finale))
 	if not Content.FINALES.has(season.finale):
 		season.finale = str(Content.FINALES.keys()[0])
-	Content.restore_stitched(data.get("stitched", {}))
 	season.deck.assign(data["deck"])
 	season.sponsors = data["sponsors"]
 	season.rivals.assign(data["rivals"])
@@ -1006,6 +1011,13 @@ func _roll_pitch() -> Array[String]:
 		var card_id := _roll_card(card_ids, 1 if out.size() < pitch_floor else 0, dice)
 		if not out.has(card_id):
 			out.append(card_id)
+	# The Writers' Room's pitch meeting: one of them comes punched up.
+	if pitch_punched:
+		for index in range(out.size()):
+			var punched := Content.punch(out[index])
+			if not punched.is_empty():
+				out[index] = punched
+				break
 	return out
 
 
@@ -1015,6 +1027,29 @@ func take_pitch(index: int) -> bool:
 	if index < 0 or index >= pitch.size():
 		return false
 	deck.append(pitch[index])
+	pitch.clear()
+	return true
+
+
+## Instead of a new card, the writers punch up the card at `index` in the
+## deck (Content.punch). The pitch is answered.
+func punch_up(index: int) -> bool:
+	if pitch.is_empty() or index < 0 or index >= deck.size():
+		return false
+	var made := Content.punch(deck[index])
+	if made.is_empty():
+		return false
+	deck[index] = made
+	pitch.clear()
+	return true
+
+
+## Instead of a new card, the writers cut one from the deck, for free. The
+## pitch is answered.
+func pitch_cut(card_id: String) -> bool:
+	if pitch.is_empty() or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
+		return false
+	deck.erase(card_id)
 	pitch.clear()
 	return true
 

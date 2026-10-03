@@ -216,7 +216,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	_pays.text = LiveBadge.short_count(episode.payout(contestant))
 	_pays.tooltip_text = "What they bring in if the episode ended now."
 	if contestant.is_alive():
-		var scared := contestant.nailbiter()
+		var scared := episode.nailbiter(contestant)
 		var multiplier := Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, scared)
 		_outlook.text = "x%s  %s" % [number(multiplier), Content.close_call_label(multiplier) if contestant.hp != 1 or scared else "SAFELY AT 1 HP"]
 		# The ladder: how far down the next, better multiplier is, and what the

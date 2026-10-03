@@ -91,9 +91,10 @@ const GASP_PER_KILL_CHANCE := 3.0
 ## The 1 HP jackpot pays in full only for a nail-biter: someone who has
 ## survived a roll tonight that could have killed them (a gasp of at least
 ## NAILBITER_GASP, which a 5% kill chance pays). Walked down to 1 HP without
-## a scare, they pay SAFE_JACKPOT_SHARE of it.
+## a scare, they pay SAFE_JACKPOT_SHARE of it: x5, what "barely breathing"
+## pays anyway.
 const NAILBITER_GASP := 0.15
-const SAFE_JACKPOT_SHARE := 0.6
+const SAFE_JACKPOT_SHARE := 0.5
 ## Surviving a hit with at least LEGEND_RISK chance of killing makes a
 ## contestant a legend for the rest of the season: each time, their hits
 ## count LEGEND_BONUS more.
@@ -321,30 +322,36 @@ const CARDS := {
 	"ovation": {"name": "Standing Ovation", "cost": 2, "hype": 1.0, "target": "none", "text": "Everyone still alive pays double at the end.", "rarity": 3, "price": 100, "tier": 4},
 	"revive": {"name": "It Was All a Stunt", "cost": 2, "revive": 5, "target": "none", "text": "The last to die tonight gets up at 5 HP.", "rarity": 3, "price": 90, "tier": 4},
 }
-const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "pit", "laser", "laser", "flame", "papercuts", "bandage", "bandage", "frost", "guilt"]
+const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "laser", "laser", "frost", "bandage", "bandage", "guilt"]
 ## The decks a season can start with. The house deck is there from the
 ## start; the rest are bought on Your Desk's tree (a node with "starter").
 ## Each is a pile with a theme and one small "rule": "soak_first" (everyone
 ## walks into the first room wet), "bleed_mercy" (bleeding never takes the
-## last point of health), or a season perk added on top of the Network's
+## last point of health), "full_jackpot" (1 HP pays in full without a
+## scare: see NAILBITER_GASP), or a season perk added on top of the Network's
 ## ("brink_pay", "gasp_pay", "hand"). The Desk tree's deck nodes (the
 ## ones with "deck") change only the house deck.
 const DECKS := {
 	"house": {"name": "THE HOUSE DECK", "short": "HOUSE", "text": "The network's standard issue: a little of everything, and no rule of its own.", "cards": STARTING_DECK},
-	"wired": {"name": "WET & WIRED", "short": "WET & WIRED", "text": "Water and shock. Everyone walks into the first room of every episode wet.", "cards": ["bucket", "bucket", "sprinklers", "buzzer", "buzzer", "buzzer", "dunktank", "pit", "pit", "blade", "bandage", "bandage", "guilt"], "rule": {"soak_first": true}},
-	"slowburn": {"name": "THE SLOW BURN", "short": "SLOW BURN", "text": "Bleeding. It never takes the last point of health: a bleed stops at 1 HP.", "cards": ["razor", "razor", "razor", "rosebush", "pit", "pit", "blade", "laser", "papercuts", "medic", "bandage", "guilt", "tack"], "rule": {"bleed_mercy": true}},
-	"surgeons": {"name": "THE SURGEON'S KIT", "short": "SURGEON'S KIT", "text": "Exact damage. A contestant left at exactly 1 HP pays 25% more.", "cards": ["laser", "laser", "laser", "tack", "tack", "pit", "pit", "pit", "blade", "trustfall", "bandage", "bandage", "guilt"], "rule": {"brink_pay": 0.25}},
-	"rollers": {"name": "HIGH ROLLERS", "short": "HIGH ROLLERS", "text": "Wide rolls. A gasp (someone surviving a roll that could have killed them) pays 50% more.", "cards": ["mystery", "dice", "dice", "coin", "wheel", "laser", "pit", "pit", "blade", "blade", "bandage", "bandage", "laugh"], "rule": {"gasp_pay": 0.5}},
-	"crowd": {"name": "CROWD WORK", "short": "CROWD WORK", "text": "Set-ups and grudges. Every episode opens with 1 more card in hand.", "cards": ["guilt", "guilt", "laugh", "adrenaline", "hush", "pit", "pit", "pit", "blade", "blade", "mimic", "bandage", "papercuts"], "rule": {"hand": 1}},
+	"wired": {"name": "WET & WIRED", "short": "WET & WIRED", "text": "Water and shock. Everyone walks into the first room of every episode wet.", "cards": ["bucket", "bucket", "buzzer", "buzzer", "buzzer", "dunktank", "pit", "blade", "bandage", "guilt"], "rule": {"soak_first": true}},
+	"slowburn": {"name": "THE SLOW BURN", "short": "SLOW BURN", "text": "Bleeding. It never takes the last point of health: a bleed stops at 1 HP.", "cards": ["razor", "razor", "razor", "rosebush", "pit", "blade", "laser", "medic", "bandage", "guilt"], "rule": {"bleed_mercy": true}},
+	"surgeons": {"name": "THE SURGEON'S KIT", "short": "SURGEON'S KIT", "text": "Exact damage. Exactly 1 HP pays the full jackpot, scare or no scare.", "cards": ["laser", "laser", "laser", "tack", "tack", "pit", "pit", "blade", "bandage", "guilt"], "rule": {"full_jackpot": true}},
+	"rollers": {"name": "HIGH ROLLERS", "short": "HIGH ROLLERS", "text": "Wide rolls. A gasp (someone surviving a roll that could have killed them) pays 50% more.", "cards": ["mystery", "dice", "dice", "coin", "wheel", "laser", "pit", "blade", "bandage", "laugh"], "rule": {"gasp_pay": 0.5}},
+	"crowd": {"name": "CROWD WORK", "short": "CROWD WORK", "text": "Set-ups and grudges. Every episode opens with 1 more card in hand.", "cards": ["guilt", "guilt", "laugh", "adrenaline", "hush", "pit", "pit", "blade", "mimic", "bandage"], "rule": {"hand": 1}},
 }
 ## The shop and the writers' pitch lean toward the kinds of card already in
 ## the deck (kind_of): a card of a kind the deck has is this much more
 ## likely to be offered than one of a kind it hasn't (1.0: twice as likely).
 const SHOP_LEAN := 1.0
-## The writers' pitch: after each episode, this many cards to choose one
-## from for free; passing on all of them pays PITCH_PASS instead.
+## The writers' pitch, after every episode: take one of PITCH_SIZE cards
+## for free, punch up a card in the deck (punch()), cut one for free, or
+## pass on all of it for PITCH_PASS.
 const PITCH_SIZE := 3
 const PITCH_PASS := 10
+## What a punch-up adds to a card's damage, a coin's, a heal's.
+const PUNCH_DAMAGE := 1
+const PUNCH_COIN := 2
+const PUNCH_HEAL := 2
 
 const SPONSORS := {
 	"coffins": {"name": "Grimsby's Discount Coffins", "text": "Deaths pay double shock viewers.", "price": 50, "tier": 0},
@@ -908,6 +915,63 @@ static func stitch_preview(host_id: String, donor_id: String) -> Dictionary:
 	made["stitched"] = true
 	made["tier"] = 0
 	return made
+
+
+## The card punching up `card_id` would make, without making it, or {} if it
+## can't be: a card that rolls damage deals PUNCH_DAMAGE more (a coin
+## PUNCH_COIN), a heal heals PUNCH_HEAL more, bleeding and calming are 1
+## stronger, and anything else costs 1 airtime less if it costs any. A card
+## is improved once: punched up or stitched, not both.
+static func punch_preview(card_id: String) -> Dictionary:
+	var data := card(card_id)
+	if data.is_empty() or data.has("stitched"):
+		return {}
+	var made := data.duplicate()
+	var text := str(data["text"])
+	var note := ""
+	if data.has("min") and data.has("max"):
+		made["min"] = int(data["min"]) + PUNCH_DAMAGE
+		made["max"] = int(data["max"]) + PUNCH_DAMAGE
+		made["text"] = _retext_damage(text, made)
+		if made["text"] == text:
+			note = "+%d damage" % PUNCH_DAMAGE
+	elif data.has("coin"):
+		made["coin"] = int(data["coin"]) + PUNCH_COIN
+		made["text"] = text.replace("%d damage" % int(data["coin"]), "%d damage" % int(made["coin"]))
+	elif data.has("heal_min"):
+		made["heal_min"] = int(data["heal_min"]) + PUNCH_HEAL
+		made["heal_max"] = int(data["heal_max"]) + PUNCH_HEAL
+		note = "heals %d more" % PUNCH_HEAL
+	elif data.has("bleed"):
+		made["bleed"] = int(data["bleed"]) + 1
+		note = "1 more bleeding"
+	elif data.has("calm"):
+		made["calm"] = int(data["calm"]) + 1
+		note = "defiance falls by 1 more"
+	elif int(data["cost"]) > 0:
+		made["cost"] = int(data["cost"]) - 1
+		note = "costs 1 less"
+	else:
+		return {}
+	if not note.is_empty():
+		made["text"] = "%s Punched up: %s." % [text, note]
+	made["name"] = "%s +" % data["name"]
+	made["stitched"] = true
+	made["punched"] = true
+	made["tier"] = 0
+	return made
+
+
+## Punches up a copy of `card_id` and registers the new card. Returns its
+## id, or "" if it can't be punched up.
+static func punch(card_id: String) -> String:
+	var made := punch_preview(card_id)
+	if made.is_empty():
+		return ""
+	_stitch_count += 1
+	var id := "stitch_%d" % _stitch_count
+	stitched[id] = made
+	return id
 
 
 ## Sews `donor_id` into a copy of `host_id` and registers the new card.

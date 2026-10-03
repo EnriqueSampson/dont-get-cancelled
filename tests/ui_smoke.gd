@@ -585,13 +585,34 @@ func _run(path: String) -> void:
 		_flow.season.budget = 200
 		_flow.overlay.show_between(_flow.season)
 		await process_frame
-		_check(_has_button(_flow.overlay, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS) and _has_button(_flow.overlay, "SPIKE") and _has_button(_flow.overlay, "HOLD"), "the shop opens under the writers' pitch, with a spike and a hold on its cards")
+		_check(_has_button(_flow.overlay, "PASS  +$%d" % Content.PITCH_PASS) and _has_button(_flow.overlay, "SPIKE") and _has_button(_flow.overlay, "HOLD"), "the shop opens under the writers' pitch, with a spike and a hold on its cards")
 		var deck_size := _flow.season.deck.size()
 		_flow.overlay.call("_build_pitch")
 		var pitch_row: Node = (_flow.overlay.get("_pitch_box") as Node).get_child(1)
 		(pitch_row.get_child(1) as Button).pressed.emit()
 		await process_frame
-		_check(_flow.season.deck.size() == deck_size + 1 and _flow.season.deck[deck_size] == "laser" and _flow.season.pitch.is_empty() and not _has_button(_flow.overlay, "PASS ON ALL OF THEM\n+$%d" % Content.PITCH_PASS), "a pitched card goes into the deck for free, and the pitch is put away")
+		_check(_flow.season.deck.size() == deck_size + 1 and _flow.season.deck[deck_size] == "laser" and _flow.season.pitch.is_empty() and not _has_button(_flow.overlay, "PASS  +$%d" % Content.PITCH_PASS), "a pitched card goes into the deck for free, and the pitch is put away")
+		# Or the writers punch up a card already in the deck, from the deck wall.
+		_flow.season.pitch.assign(["pit", "laser", "bucket"])
+		_flow.overlay.call("_build_pitch")
+		_find_button(_flow.overlay, "PUNCH UP A CARD ▶").pressed.emit()
+		var blade_at := -1
+		for index in range(_flow.season.deck.size()):
+			if blade_at < 0 and not Content.punch_preview(_flow.season.deck[index]).is_empty():
+				blade_at = index
+		_flow.overlay.call("_on_deck_card", blade_at)
+		_find_button(_flow.overlay, "PUNCH IT UP").pressed.emit()
+		await process_frame
+		_check(Content.card(_flow.season.deck[blade_at]).has("punched") and _flow.season.pitch.is_empty() and _flow.overlay.get("_deck") == null, "or a card in the deck is punched up from the deck wall, and the wall closes")
+		# Or cut one.
+		_flow.season.pitch.assign(["pit", "laser", "bucket"])
+		_flow.overlay.call("_build_pitch")
+		var cut_size := _flow.season.deck.size()
+		_find_button(_flow.overlay, "CUT A CARD ▶").pressed.emit()
+		_flow.overlay.call("_on_deck_card", _flow.season.deck.find("pit"))
+		_find_button(_flow.overlay, "CUT IT").pressed.emit()
+		await process_frame
+		_check(_flow.season.deck.size() == cut_size - 1 and _flow.season.pitch.is_empty(), "or one is cut for free")
 		var listed: Array = (_flow.overlay.get("_offers") as Dictionary)["listed"]
 		var spiked := str(listed[0])
 		_find_button(_flow.overlay, "SPIKE").pressed.emit()

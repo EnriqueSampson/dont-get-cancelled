@@ -25,7 +25,7 @@ extends SceneTree
 ## It buys like a player who learns: cards it has found worth more than
 ## what the deck holds, and cuts its worst. It is slow (a few seconds a
 ## season), so the default is 30 seasons.
-##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [pitch] [risky|dangerous] [deck id] [k=N]
+##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N]
 ## "k" is how many copies each play is tried on (default 6). "risk" is the
 ## most chance of killing someone the bot will take on a play (0 to 1,
 ## default 1: it weighs every risk by what it pays and costs).
@@ -43,6 +43,8 @@ const CLOSE := 0.1
 
 var _fresh := false
 var _pitch := false
+## What the bot did with the writers' pitches: {take, cut, punch, pass}.
+var _pitches := {}
 var _route := 0
 var _deck := "house"
 var _tries := 6
@@ -82,7 +84,7 @@ func _initialize() -> void:
 		elif Content.DECKS.has(arg):
 			_deck = arg
 	_fresh = args.has("fresh")
-	_pitch = args.has("pitch")
+	_pitch = not args.has("nopitch")
 	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
 	_rng.seed = 12345
 	_run(seasons)
@@ -104,7 +106,8 @@ func _run(seasons: int) -> void:
 	var started := Time.get_ticks_msec()
 	for seed_value in range(1, seasons + 1):
 		var season := Season.new(seed_value, Profile.new() if _fresh else null, "standard", _deck)
-		season.pitch_size = Content.PITCH_SIZE if _pitch else 0
+		if not _pitch:
+			season.pitch_size = 0
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 20:
 			guard += 1
@@ -272,7 +275,7 @@ func _score(state: Episode, before: Episode) -> float:
 			continue
 		var hp := contestant.hp - doom
 		var now := float(state.payout(contestant))
-		var later := float(Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, state.sponsors, contestant.shock_scale, contestant.nailbiter()))
+		var later := float(Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, state.sponsors, contestant.shock_scale, state.nailbiter(contestant)))
 		value += later - now
 		if hp <= 0 and was_alive:
 			value -= _later(contestant)
@@ -332,14 +335,14 @@ func _greedy_room(copy: Episode) -> void:
 func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant]) -> float:
 	var gain := 0.0
 	for contestant in hit:
-		var now := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, contestant.nailbiter()))
+		var now := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, episode.nailbiter(contestant)))
 		var weight := episode.spectacle_weight(contestant)
 		var risk := episode.gasp_chance(card_id, contestant)
 		for outcome in episode.hit_outcomes(card_id, contestant):
 			var damage := int(outcome["damage"])
 			var hp := contestant.hp - damage
 			var gasp := contestant.gasp + (risk * episode.gasp_rate() if hp > 0 else 0.0)
-			gain += float(outcome["chance"]) * (Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP) - now)
+			gain += float(outcome["chance"]) * (Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP or episode.deck_rule.has("full_jackpot")) - now)
 			if hp <= 0:
 				gain -= float(outcome["chance"]) * _later(contestant)
 	return gain
@@ -388,8 +391,30 @@ func _shop(season: Season) -> void:
 				pick_worth = maxf(worth, pick_worth)
 		if pick >= 0:
 			season.take_pitch(pick)
+			_note_pitch("take")
 		else:
-			season.pass_pitch()
+			# Nothing worth adding: cut the weakest card it has seen played,
+			# or punch up the strongest it can.
+			var worst := ""
+			var worst_worth := INF
+			var best := -1
+			var best_worth := -INF
+			for index in range(season.deck.size()):
+				var card_id := season.deck[index]
+				var worth := _worth(card_id)
+				if worth >= 0.0 and int(_card(card_id)["played"]) >= 3 and worth < worst_worth:
+					worst = card_id
+					worst_worth = worth
+				if worth > best_worth and not Content.punch_preview(card_id).is_empty():
+					best = index
+					best_worth = worth
+			if not worst.is_empty() and worst_worth < middle * 0.5 and season.pitch_cut(worst):
+				_note_pitch("cut")
+			elif best >= 0 and season.punch_up(best):
+				_note_pitch("punch")
+			else:
+				season.pass_pitch()
+				_note_pitch("pass")
 	var offers := season.shop_offers()
 	if not str(offers["sponsor"]).is_empty():
 		season.buy_sponsor(str(offers["sponsor"]))
@@ -457,7 +482,7 @@ func _count_sources(episode: Episode) -> void:
 		elif contestant.hp <= 0:
 			_sources["dead"] += viewers
 		else:
-			var plain := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, 0.0, episode.sponsors, 1.0, contestant.nailbiter())) * float(row["brink"])
+			var plain := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, 0.0, episode.sponsors, 1.0, episode.nailbiter(contestant))) * float(row["brink"])
 			_sources["gasp"] += viewers - plain
 			_sources["brink" if contestant.hp == 1 else "alive"] += plain
 	for key: String in ["bonus", "encounters", "head_start", "unrest_bonus", "mutiny", "fan_club"]:
@@ -517,6 +542,8 @@ func _report(seasons: int, renewed: int, deaths: int, episodes: int, viewers: Ar
 	for kind: String in kinds:
 		kind_parts.append("%s %.1f" % [kind, float(kinds[kind])])
 	print("FINAL DECKS, average cards of each kind: " + "  ·  ".join(kind_parts))
+	if not _pitches.is_empty():
+		print("  the writers' pitch: took a card %d, punched one up %d, cut one %d, passed %d" % [int(_pitches.get("take", 0)), int(_pitches.get("punch", 0)), int(_pitches.get("cut", 0)), int(_pitches.get("pass", 0))])
 	var overlap := 0.0
 	var pairs := 0
 	for first in range(_final_decks.size()):
@@ -596,3 +623,8 @@ func _copy_contestant(contestant: Contestant, map: Dictionary) -> Contestant:
 	for name in last:
 		copy.set(name, contestant.get(name))
 	return copy
+
+
+## Counts what the bot did with each writers' pitch.
+func _note_pitch(what: String) -> void:
+	_pitches[what] = int(_pitches.get(what, 0)) + 1

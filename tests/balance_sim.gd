@@ -17,9 +17,9 @@ extends SceneTree
 ## season has the resistance's kill switch: the cautious bot pulls the plug
 ## on every death it can, the gambler only to save someone already known,
 ## and the butcher never. Name a deck (an id in Content.DECKS: "wired",
-## "slowburn", ...) to start every season with it, and add "pitch" for the
-## writers' pitch after every episode (the bots take the first card in it
-## that hurts, or pass).
+## "slowburn", ...) to start every season with it. The writers' pitch comes
+## after every episode (the bots take the first card in it that hurts, or
+## pass); "nopitch" turns it off.
 
 const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
 ## Roughly what a living contestant brings in per later episode, in viewers.
@@ -46,7 +46,7 @@ func _initialize() -> void:
 	_fresh = args.has("fresh")
 	_plug = args.has("plug")
 	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
-	_pitch = args.has("pitch")
+	_pitch = not args.has("nopitch")
 	for arg in args:
 		if Content.DECKS.has(arg):
 			_deck = arg
@@ -87,7 +87,8 @@ func _run(bot: String, seasons: int) -> void:
 			profile.bought.append_array(_chairs)
 		var season := Season.new(seed_value, profile, "standard", _deck)
 		season.plugs = 1 if _plug else 0
-		season.pitch_size = Content.PITCH_SIZE if _pitch else 0
+		if not _pitch:
+			season.pitch_size = 0
 		var guard := 0
 		while season.state == Season.State.PLAYING and guard < 50:
 			guard += 1
@@ -214,7 +215,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 		if risk > 0.0 and not allow_risk:
 			return -1.0
 		var doom := _doom(episode, contestant)
-		var now := float(Content.payout(contestant.hp - doom, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, contestant.nailbiter()))
+		var now := float(Content.payout(contestant.hp - doom, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, episode.nailbiter(contestant)))
 		var weight := episode.spectacle_weight(contestant)
 		for outcome in episode.hit_outcomes(card_id, contestant):
 			var damage := int(outcome["damage"])
@@ -223,7 +224,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 				damage = contestant.hp - 1
 			var hp := contestant.hp - damage
 			var gasp := contestant.gasp + (episode.gasp_chance(card_id, contestant) * episode.gasp_rate() if hp > 0 else 0.0)
-			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP) - now)
+			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP or episode.deck_rule.has("full_jackpot")) - now)
 			if hp <= 0:
 				# A death also throws away what they'd have earned later, as a
 				# better-known contestant each time.
