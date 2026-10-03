@@ -2,6 +2,46 @@
 
 **Updated:** October 3, 2026
 
+## The core loop pass, step 4: departments (October 3, 2026)
+
+The review's third problem, part two: seasons look alike. The shop leaned toward the kinds of card already in the deck, so the same starting deck ended as the same deck (principle 6: small rule changes are the cheapest variety). Monster Train's clans and Inscryption's totems, in our clothes.
+
+**What changed:**
+
+- **Two departments a season.** A new season opens on a page of three departments; pick two. A themed starting deck's own department is always one of the three (Wet & Wired's is Water & Power). The shop and the writers' pitch lean toward the two departments' cards (three times as likely as anything else) instead of toward the deck's kinds, so the same deck goes somewhere different each season. Plain hits belong to nobody and turn up as before.
+- **Each department flies a banner:** a rule every card of its kinds plays by all season, stamped in blue along the foot of the card (in hand, in the shop and in the pitch):
+
+  | Department | Its cards | Banner |
+  |---|---|---|
+  | Water & Power | water, shock | also chills 1 (the next hit on them deals +1) |
+  | The Blood Bank | bleeding | bleeds 1 more |
+  | Surgery | exact damage | also chills 2: preps the patient for the next hit |
+  | The Casino | wide rolls | also terrifies them for the room |
+  | The Big Top | hit everyone | +1 damage |
+  | Stagecraft | set-ups, grudges | warms the crowd up: +5% buzz |
+  | Welfare | heals | calms 1 more |
+
+  A banner's chill or terror is a set-up from the hand like any other, so the next hit pays it off for the buzz (step 3): the banners and the engine feed each other.
+- The first day has no departments (Dot has enough to explain), and today's broadcast takes the first two on offer. The handbook lists them all.
+
+**Tried and changed:** the first banners had Surgery and Stagecraft draw a card. Card draw is raw power, and it went to the careful player: the planner that never risks a kill went from 14 to 23 renewals of 40, level with the one taking small gambles (25). Chill and buzz push toward the next, bigger hit instead.
+
+**Measured** (planner = `loop_report.gd`, 40 seasons; it takes the first two departments on offer, so it doesn't use the choice):
+
+| | Before | Banners that drew cards | Final |
+|---|---|---|---|
+| New showrunner, never risks a kill | 14 of 40 | 23 | **18** |
+| New showrunner, up to 35% risk | 26 | 25 | **23** |
+| Everything unlocked, never risks a kill | 21 | 23 | **29** |
+| Everything unlocked, up to 35% risk | 20 | 30 | **30** |
+| Final decks share (new / everything unlocked) | 62% / 43% | | **55% / 41%** |
+| The cards two seasons added share | 27% / 13% | | **20% / 10%** |
+
+- **Seasons differ more,** most of all in what they add: two new showrunners' seasons now share a fifth of the cards they picked up, from over a quarter. The starting deck is still most of a final deck, so the bigger change is in play (the banners), which the overlap can't see.
+- **Risk still leads for a new showrunner** (23 against 18), by less than after step 3.
+- **A veteran's seasons got easier:** 29 and 30 renewals of 40, and the risk-taker's finale draws 4.4x its target (1.6 million viewers). Good runs now take off, which principle 5 asks for; that a veteran renews three seasons in four is what the sweeps ladder (step 5) is for.
+- **What the sims can't say:** whether picking departments feels like a choice or a form to fill in, and whether the stamp on a card is read. The bot never picks, so how much the choice is worth is untested.
+
 ## The core loop pass, step 3: an engine (October 3, 2026)
 
 The review's second problem: a season doesn't grow, nothing multiplies, and no build ever takes off (principle 5). Step 1's legends started on it; this step gives the episode a multiplier you build, lets it carry, and adds sponsors that grow. It was measured a piece at a time, and two pieces were taken out again.
