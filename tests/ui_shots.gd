@@ -140,6 +140,26 @@ func _run() -> void:
 			episode.contestants[(index + 2) % 5].defiance = 3
 			stage.sync_all()
 		await _save(viewport, "%s/rooms_%d.png" % [folder, sheet + 1])
+	# The corridor, with each thing a group can find in it, six to a sheet.
+	var finds: Array = StageView.StageSet.CORRIDOR_FINDS.keys()
+	for sheet in range(ceili(finds.size() / 6.0)):
+		var board := ColorRect.new()
+		board.color = Color("0b0a12")
+		var viewport := _viewport(Vector2i(1500, 790), board)
+		board.size = Vector2(viewport.size)
+		for index in range(6):
+			if sheet * 6 + index >= finds.size():
+				break
+			var rooms: Array[String] = ["green", "green", "green", "green"]
+			var episode := Episode.new(CastGenerator.roll_cast(5, rng), ["laser"] as Array[String], [], rng, rooms)
+			var stage := StageView.new()
+			stage.position = Vector2(10.0 + (index % 2) * 745.0, 10.0 + floorf(index / 2.0) * 260.0)
+			stage.size = ROOM_SIZE
+			board.add_child(stage)
+			stage.show_episode(episode)
+			stage.show_encounter(str(finds[sheet * 6 + index]))
+			stage.sync_all()
+		await _save(viewport, "%s/corridors_%d.png" % [folder, sheet + 1])
 	# Both game screens, a few rooms into a seeded episode, and the pages
 	# that come up over them, each in a viewport the size of the game's window.
 	ShowFlow.save_dir = ""
@@ -274,7 +294,8 @@ func _run() -> void:
 		flow.season.budget = 180
 		flow.season.can_cut = true
 		flow.season.can_stitch = true
-		flow.overlay.call("_build_shop")
+		await _shoot("%s/%s_ratings.png" % [folder, tag])
+		flow.overlay.call("_show_shop")
 		await _shoot("%s/%s_shop.png" % [folder, tag])
 		# The same shop under the writers' pitch, with the spike and the hold.
 		flow.season.pitch.assign(["toaster", "laser", "leeches"])

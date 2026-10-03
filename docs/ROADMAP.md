@@ -80,8 +80,16 @@ Phase 6 still lacked a choice inside an episode that defies the network outright
 Asked for by the developer and not built yet, in no fixed order:
 
 - **Hazards on the stage.** When a card is played, the thing it names appears in the room: a wrecking ball, a falling anvil.
-- **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
-- **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
+- **More of the control room from the kits.** The rival desks have chairs and clutter now; the desks themselves, your own desk and the aisle are still boxes.
+
+## A UI pass: pages that fit, a corridor with depth, and a fuller hall (October 3, 2026)
+
+- **Pages between episodes fit the window.** The button that moves you on (TO THE SHOP, TO THE CASTING CALL, START THE EPISODE, BACK TO THE NETWORK) now sits in a footer under the page, always on screen, while the page above it scrolls if it must. The ratings and the shop are two pages: the ratings end on TO THE SHOP with the budget on the button, and the shop page holds the writers' pitch, the offers and the deck. At 1280 x 800 neither scrolls. The casting call's tiles are shorter: each names the newcomer's perk, and what the perk does is written in a line under the tiles for whoever the pointer is on, instead of being cut off inside the tile.
+- **Empty chairs are static.** A contestant monitor with nobody in its chair is snow, with EMPTY CHAIR and "The Talent Agency can fill it" showing through.
+- **The airtime glow** on the 3D desk was a dim gold disc that mixed with the navy desk into brown. The lit dots are now saturated gold in a pale ring.
+- **Three logos redrawn:** Thread & Needle (a cream spool and needle on red, from thin lines on cream), Ruthless Talent Agency (black shades and a grin on gold, from dark on black) and Riot Gear Rentals (a bright helmet with an orange visor on navy).
+- **The corridor is a 3D set.** A backstage corridor with studio doors, an ON AIR light, strip lights (one of them failing), cable runs and an extinguisher. Whatever the group has found stands at the far end, built for each encounter (`StageSet.CORRIDOR_FINDS`): another desk's group, a straggler on the floor, a dead camera, a sponsor's booth, a first-aid kit, a tour rope, a catering table, a fan with a sign, a vending machine, an understudy in a pool of light, a sparking fuse box, stairs, a glowing exit, the finale's microphone. `tests/ui_shots.gd` shoots them all (`corridors_N.png`).
+- **The hall has furniture.** Every rival showrunner sits in an office chair from the furniture kit, and each desk has collected things: bins, boxes, a coat rack, plants; Wendell's has his radio, his books and a coffee machine, and Dana's is kept clear. The stage sets' model loader (`StageSet.model()`) is shared with the room for it.
 
 ## More cards for the thin families, and cards that fit their text (October 3, 2026)
 

@@ -13,7 +13,7 @@ extends RefCounted
 
 const BRANDS := {
 	"coffins": {"paper": Color("4b3a5e"), "ink": Color("efe6d2"), "mark": "coffin"},
-	"thread": {"paper": Color("f3ead6"), "ink": Color("b8312f"), "mark": "needle"},
+	"thread": {"paper": Color("b8312f"), "ink": Color("f6ead2"), "mark": "needle"},
 	"splat": {"paper": Color("9be22a"), "ink": Color("16210a"), "mark": "can"},
 	"ogre": {"paper": Color("2f6b3c"), "ink": Color("f2e9c9"), "mark": "shield"},
 	"intern": {"paper": Color("d8dde6"), "ink": Color("2a3550"), "mark": "badge"},
@@ -27,8 +27,8 @@ const BRANDS := {
 	"batteries": {"paper": Color("131a2e"), "ink": Color("ffe14a"), "mark": "battery"},
 	"carpet": {"paper": Color("ece4d4"), "ink": Color("c1121f"), "mark": "carpet"},
 	"obituary": {"paper": Color("e9e6dc"), "ink": Color("17161d"), "mark": "paper"},
-	"agent": {"paper": Color("0f0f14"), "ink": Color("e9c46a"), "mark": "shades"},
-	"riot": {"paper": Color("2b3a2e"), "ink": Color("c9d6c2"), "mark": "helmet"},
+	"agent": {"paper": Color("e9c46a"), "ink": Color("121218"), "mark": "shades"},
+	"riot": {"paper": Color("1b2230"), "ink": Color("e8edf2"), "mark": "helmet"},
 	"goodcop": {"paper": Color("5b3a22"), "ink": Color("f6ead2"), "mark": "mug"},
 	"ppv": {"paper": Color("c1121f"), "ink": Color("fff3d6"), "mark": "fist"},
 	"tabloid": {"paper": Color("ffe14a"), "ink": Color("c1121f"), "mark": "eye"},
@@ -105,10 +105,16 @@ static func _emblem(canvas: CanvasItem, mark: String, c: Vector2, u: float, ink:
 			_box(canvas, c, u, Vector2(0, -0.25), Vector2(0.12, 0.8), paper)
 			_box(canvas, c, u, Vector2(0, -0.4), Vector2(0.5, 0.12), paper)
 		"needle":
-			_stroke(canvas, c, u, [Vector2(-0.8, 0.8), Vector2(0.75, -0.75)], ink, 0.16)
-			_dot(canvas, c, u, Vector2(0.62, -0.62), 0.2, ink)
-			_dot(canvas, c, u, Vector2(0.62, -0.62), 0.08, paper)
-			_stroke(canvas, c, u, [Vector2(0.62, -0.62), Vector2(0.2, -0.9), Vector2(-0.5, -0.55), Vector2(-0.1, -0.1), Vector2(-0.75, 0.2), Vector2(-0.3, 0.55)], ink, 0.07)
+			# A spool of thread with a needle through it.
+			_box(canvas, c, u, Vector2(0, 0), Vector2(0.9, 1.3), ink)
+			for y: float in [-0.42, -0.14, 0.14, 0.42]:
+				_box(canvas, c, u, Vector2(0, y), Vector2(0.9, 0.06), paper)
+			for y: float in [-0.78, 0.78]:
+				_box(canvas, c, u, Vector2(0, y), Vector2(1.35, 0.24), ink)
+			_stroke(canvas, c, u, [Vector2(-1.15, 0.95), Vector2(1.1, -0.95)], paper.darkened(0.45), 0.26)
+			_stroke(canvas, c, u, [Vector2(-1.15, 0.95), Vector2(1.1, -0.95)], ink, 0.12)
+			_dot(canvas, c, u, Vector2(0.95, -0.82), 0.07, paper.darkened(0.45))
+			_stroke(canvas, c, u, [Vector2(0.45, 0.35), Vector2(0.95, 0.2), Vector2(0.8, -0.35), Vector2(0.95, -0.82)], ink, 0.06)
 		"can":
 			_box(canvas, c, u, Vector2(0, 0.1), Vector2(0.9, 1.6), ink)
 			_box(canvas, c, u, Vector2(0, -0.82), Vector2(0.7, 0.14), ink)
@@ -174,15 +180,21 @@ static func _emblem(canvas: CanvasItem, mark: String, c: Vector2, u: float, ink:
 			for line in range(4):
 				_box(canvas, c, u, Vector2(0, -0.2 + line * 0.24), Vector2(1.1, 0.07), ink)
 		"shades":
+			# Dark glasses and a grin: an agent who has already spent your fee.
 			for side: float in [-1.0, 1.0]:
-				_shape(canvas, c, u, [Vector2(side * 0.12, -0.3), Vector2(side * 0.9, -0.3), Vector2(side * 0.8, 0.25), Vector2(side * 0.3, 0.3)], ink)
-			_box(canvas, c, u, Vector2(0, -0.26), Vector2(0.4, 0.1), ink)
-			_shape(canvas, c, u, [Vector2(-0.12, 0.5), Vector2(0.12, 0.5), Vector2(0.2, 0.95), Vector2(0, 1.05), Vector2(-0.2, 0.95)], ink)
+				_shape(canvas, c, u, [Vector2(side * 0.1, -0.4), Vector2(side * 1.0, -0.4), Vector2(side * 0.9, 0.28), Vector2(side * 0.32, 0.34)], ink)
+				_stroke(canvas, c, u, [Vector2(side * 0.98, -0.36), Vector2(side * 1.25, -0.52)], ink, 0.1)
+				_stroke(canvas, c, u, [Vector2(side * 0.78, -0.24), Vector2(side * 0.6, 0.06)], paper, 0.07)
+			_box(canvas, c, u, Vector2(0, -0.33), Vector2(0.4, 0.12), ink)
+			_stroke(canvas, c, u, [Vector2(-0.5, 0.62), Vector2(0, 0.86), Vector2(0.5, 0.62)], ink, 0.13)
 		"helmet":
-			_dot(canvas, c, u, Vector2(0, 0), 0.85, ink)
-			_box(canvas, c, u, Vector2(0, 0.6), Vector2(1.8, 0.7), paper)
-			_box(canvas, c, u, Vector2(0.1, 0.22), Vector2(1.3, 0.34), ink.darkened(0.45))
-			_box(canvas, c, u, Vector2(0, 0.45), Vector2(1.5, 0.12), ink)
+			# A riot helmet, its visor down.
+			_dot(canvas, c, u, Vector2(0, 0.05), 0.85, ink)
+			_box(canvas, c, u, Vector2(0, 0.78), Vector2(1.9, 0.9), paper)
+			_box(canvas, c, u, Vector2(0.05, 0.22), Vector2(1.5, 0.4), Color("ff8a2a"))
+			_stroke(canvas, c, u, [Vector2(-0.5, 0.12), Vector2(0.1, 0.12)], Color("ffd2a8"), 0.07)
+			_box(canvas, c, u, Vector2(0, 0.5), Vector2(1.75, 0.14), ink)
+			_box(canvas, c, u, Vector2(0, -0.55), Vector2(0.14, 0.5), paper)
 		"mug":
 			_box(canvas, c, u, Vector2(-0.1, 0.3), Vector2(1.0, 1.1), ink)
 			_stroke(canvas, c, u, [Vector2(0.4, 0.05), Vector2(0.75, 0.1), Vector2(0.75, 0.55), Vector2(0.4, 0.6)], ink, 0.14)

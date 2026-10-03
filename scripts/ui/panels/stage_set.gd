@@ -322,6 +322,27 @@ const SETS := {
 		{"light": Color("eaf2ff"), "energy": 1.2, "range": 7.0, "at": 0.5, "up": 3.6, "back": 1.0, "move": {"kind": "flicker", "speed": 0.5}},
 	]},
 	# The big one: curtains, lights, a podium and a name in bulbs.
+	# Backstage: the corridor between rooms, where the encounters happen.
+	# Studio doors, strip lights (one of them going), cables and an
+	# extinguisher. What the group has found is added from CORRIDOR_FINDS.
+	"corridor": {"light": {"ambient": 0.32, "colour": Color(0.82, 0.88, 1.0), "key": 0.3, "wall": Color("2e2b38"), "floor": Color("19171f")}, "props": [
+		{"shape": "box", "size": Vector3(1.0, 0.06, 0.06), "across": 1.0, "colour": Color("4a4558"), "at": 0.5, "up": 1.05, "back": 3.24},
+		{"shape": "box", "size": Vector3(1.0, 0.3, 0.06), "across": 1.0, "colour": Color("221f2a"), "at": 0.5, "back": 3.24},
+		{"shape": "box", "size": Vector3(1.3, 2.45, 0.1), "colour": Color("17151d"), "at": 0.12, "back": 3.22, "copies": 3, "step": 0.33},
+		{"shape": "box", "size": Vector3(1.1, 2.3, 0.1), "colour": Color("494258"), "at": 0.12, "back": 3.15, "copies": 3, "step": 0.33, "shades": [0.0, 0.08, 0.16]},
+		{"shape": "sphere", "size": Vector3(0.1, 0.1, 0.1), "colour": Color("c9b27a"), "at": 0.12, "x": 0.4, "up": 1.05, "back": 3.07, "copies": 3, "step": 0.33},
+		{"sign": "STUDIO 2", "at": 0.12, "up": 2.62, "size": 84, "colour": Color(0.9, 0.9, 1.0, 0.7)},
+		{"sign": "STUDIO 3", "at": 0.45, "up": 2.62, "size": 84, "colour": Color(0.9, 0.9, 1.0, 0.7)},
+		{"sign": "PROPS", "at": 0.78, "up": 2.62, "size": 84, "colour": Color(0.9, 0.9, 1.0, 0.7)},
+		{"shape": "box", "size": Vector3(0.85, 0.28, 0.06), "colour": Color("ff2a3a"), "glow": 2.2, "at": 0.45, "up": 2.96, "back": 3.18, "move": {"kind": "blink", "speed": 0.35, "on": 0.75}},
+		{"sign": "ON AIR", "at": 0.45, "up": 2.98, "back": 3.12, "size": 76, "colour": Color(1.0, 0.95, 0.9, 0.95)},
+		{"shape": "box", "size": Vector3(1.3, 0.05, 0.18), "colour": Color("eaf3ff"), "glow": 2.4, "at": 0.15, "up": 3.55, "back": 1.6, "copies": 3, "step": 0.35},
+		{"shape": "box", "size": Vector3(1.3, 0.05, 0.18), "colour": Color("eaf3ff"), "glow": 2.4, "at": 0.85, "up": 3.55, "back": 1.6, "move": {"kind": "blink", "speed": 1.7, "on": 0.82}},
+		{"light": Color("dfe8ff"), "energy": 1.1, "range": 8.0, "at": 0.5, "up": 3.3, "back": 1.4, "move": {"kind": "flicker", "speed": 0.6}},
+		{"shape": "box", "size": Vector3(1.0, 0.05, 0.08), "across": 0.9, "colour": Color("0d0c12"), "at": 0.5, "up": 0.02, "back": 2.8},
+		{"shape": "box", "size": Vector3(1.0, 0.05, 0.08), "across": 0.6, "colour": Color("3a2420"), "at": 0.35, "up": 0.02, "back": 2.55},
+		{"shape": "cyl", "size": Vector3(0.24, 0.62, 0.24), "colour": Color("c1121f"), "at": 0.62, "up": 0.95, "back": 3.05},
+	]},
 	"finale": {"light": {"ambient": 0.34, "colour": Color(1.0, 0.9, 0.92), "key": 0.6, "wall": Color("2a0c18"), "floor": Color("1d0a12")}, "props": [
 		{"shape": "box", "size": Vector3(1.7, 5.2, 0.2), "colour": Color("b8312f"), "at": 0.03, "back": 3.0, "copies": 2, "step": 0.94},
 		{"shape": "box", "size": Vector3(1.0, 0.8, 0.25), "across": 1.05, "colour": Color("96251f"), "at": 0.5, "up": 4.0, "back": 2.95},
@@ -340,6 +361,82 @@ const SETS := {
 	]},
 }
 ## How tall the drawn figure's 100 units are in the room, in metres.
+## What the group has found in the corridor, by encounter (Content.ENCOUNTERS,
+## and "showdown"), added to the corridor's set; "_" for anything else. It
+## stands at the far right, where the group is walking to.
+const CORRIDOR_FINDS := {
+	"rivals": [
+		{"shape": "cyl", "size": Vector3(0.42, 1.25, 0.42), "colour": Color("3a3448"), "shades": [0.0, 0.15, 0.3], "at": 0.91, "back": 1.9, "copies": 3, "step": 0.035, "step_back": 0.3},
+		{"shape": "sphere", "size": Vector3(0.3, 0.32, 0.3), "colour": Color("4a4458"), "shades": [0.0, 0.15, 0.3], "at": 0.91, "up": 1.42, "back": 1.9, "copies": 3, "step": 0.035, "step_back": 0.3},
+	],
+	"straggler": [
+		{"shape": "box", "size": Vector3(1.0, 0.34, 0.5), "colour": Color("4a4458"), "at": 0.96, "back": 2.6},
+		{"shape": "sphere", "size": Vector3(0.32, 0.34, 0.32), "colour": Color("5d566e"), "at": 0.96, "x": 0.62, "up": 0.3, "back": 2.65},
+	],
+	"blindspot": [
+		{"shape": "box", "size": Vector3(0.46, 0.24, 0.26), "colour": Color("2c2f36"), "tilt": Vector3(25, -20, 0), "at": 0.96, "up": 2.9, "back": 2.95},
+		{"shape": "sphere", "size": Vector3(0.08, 0.08, 0.08), "colour": Color("ff2a3a"), "glow": 3.0, "at": 0.96, "x": -0.18, "up": 2.86, "back": 2.8, "move": {"kind": "blink", "speed": 0.6, "on": 0.15}},
+		{"crowd": 2, "at": 0.95, "step": 0.05, "back": 2.4},
+	],
+	"stunt": [
+		{"shape": "box", "size": Vector3(1.3, 1.0, 0.6), "colour": Color("ff5fa2"), "at": 0.96, "back": 2.0},
+		{"sign": "TRY IT!", "at": 0.96, "up": 1.6, "back": 1.9, "size": 110, "colour": Color(1.0, 0.95, 0.4, 0.95)},
+		{"model": "kenney_blaster_kit/crate-medium", "tall": 0.6, "at": 0.99, "back": 1.6},
+	],
+	"contraband": [
+		{"shape": "box", "size": Vector3(0.62, 0.42, 0.3), "colour": Color("f2f2ea"), "at": 0.97, "back": 1.5},
+		{"shape": "box", "size": Vector3(0.36, 0.1, 0.04), "colour": Color("d62828"), "at": 0.97, "up": 0.16, "back": 1.34},
+		{"shape": "box", "size": Vector3(0.1, 0.3, 0.04), "colour": Color("d62828"), "at": 0.97, "up": 0.06, "back": 1.34},
+	],
+	"tour": [
+		{"shape": "cyl", "size": Vector3(0.08, 0.95, 0.08), "colour": GOLD, "at": 0.9, "back": 1.5, "copies": 3, "step": 0.07},
+		{"shape": "box", "size": Vector3(1.0, 0.06, 0.06), "across": 0.14, "colour": Color("b8312f"), "at": 0.94, "up": 0.82, "back": 1.5},
+		{"sign": "TOURS", "at": 0.93, "up": 1.9, "size": 90, "colour": Color(1.0, 0.85, 0.4, 0.85)},
+		{"crowd": 2, "at": 0.97, "step": 0.04, "back": 2.3},
+	],
+	"catering": [
+		{"model": "kenney_furniture_kit/table", "at": 0.95, "back": 1.9},
+		{"model": "kenney_furniture_kit/kitchenCoffeeMachine", "at": 0.93, "up": 0.86, "back": 1.9},
+		{"model": "kenney_food_kit/turkey", "scale": 1.6, "at": 0.97, "up": 0.86, "back": 1.9},
+		{"sign": "CREW ONLY", "at": 0.95, "up": 2.0, "size": 90, "colour": Color(1.0, 1.0, 1.0, 0.6)},
+	],
+	"fan": [
+		{"crowd": 1, "at": 0.97, "back": 1.6},
+		{"sign": "WE LOVE YOU", "at": 0.96, "up": 1.9, "size": 96, "colour": Color(1.0, 0.5, 0.75, 0.95)},
+	],
+	"vending": [
+		{"shape": "box", "size": Vector3(0.95, 1.95, 0.7), "colour": Color("a3122b"), "at": 0.97, "back": 2.5},
+		{"shape": "box", "size": Vector3(0.55, 1.15, 0.04), "colour": Color("bfe9ff"), "glow": 1.4, "at": 0.97, "x": -0.12, "up": 0.55, "back": 2.13},
+		{"light": Color("bfe9ff"), "energy": 0.8, "range": 3.0, "at": 0.97, "up": 1.2, "back": 1.8},
+	],
+	"understudy": [
+		{"crowd": 1, "at": 0.97, "back": 1.6},
+		{"light": Color("ffe2a0"), "energy": 1.6, "range": 4.0, "at": 0.97, "up": 2.4, "back": 1.6},
+	],
+	"powercut": [
+		{"shape": "box", "size": Vector3(0.6, 0.8, 0.16), "colour": Color("5c616c"), "at": 0.97, "up": 1.0, "back": 3.1},
+		{"shape": "sphere", "size": Vector3(0.07, 0.07, 0.07), "colour": Color("ffe14a"), "glow": 4.0, "at": 0.97, "x": -0.15, "up": 1.0, "back": 2.95, "copies": 3, "step_x": 0.15, "step_up": 0.12, "phase_step": 0.37, "move": {"kind": "blink", "speed": 3.1, "on": 0.2}},
+	],
+	"escalator": [
+		{"model": "kenney_furniture_kit/stairsOpen", "turn": -90.0, "at": 0.96, "back": 2.3},
+		{"sign": "UP", "at": 0.97, "up": 2.4, "size": 110, "colour": Color(0.6, 1.0, 0.7, 0.9)},
+	],
+	"door": [
+		{"shape": "box", "size": Vector3(1.1, 2.3, 0.05), "colour": Color("fff2c0"), "glow": 2.6, "at": 0.97, "back": 3.08},
+		{"light": Color("fff0c0"), "energy": 1.8, "range": 5.0, "at": 0.97, "up": 1.2, "back": 2.4},
+		{"sign": "EXIT", "at": 0.97, "up": 2.62, "size": 90, "colour": Color(0.4, 1.0, 0.5, 0.95)},
+	],
+	"showdown": [
+		{"shape": "cyl", "size": Vector3(0.04, 1.4, 0.04), "colour": STEEL, "at": 0.5, "back": 1.2},
+		{"shape": "sphere", "size": Vector3(0.14, 0.18, 0.14), "colour": DARK, "at": 0.5, "up": 1.42, "back": 1.2},
+		{"shape": "cone", "size": Vector3(1.6, 3.4, 1.6), "colour": Color("fff2c0"), "glow": 1.0, "alpha": 0.12, "at": 0.5, "back": 1.2},
+		{"light": Color("ffe2a0"), "energy": 1.8, "range": 5.0, "at": 0.5, "up": 3.0, "back": 1.2},
+	],
+	"_": [
+		{"model": "kenney_platformer_kit/crate", "tall": 0.8, "at": 0.97, "back": 1.8},
+	],
+}
+
 const FIGURE_HEIGHT := 1.8
 const FIELD_OF_VIEW := 26.0
 const TILT_DEGREES := 6.0
@@ -367,9 +464,9 @@ var _framed := Vector2.ZERO
 ## One material for each of FURNITURE_COLOURS, one for every colour a shape
 ## has been given and one for every tint a model's has, shared by
 ## everything that uses them.
-var _furniture_materials := {}
+static var _furniture_materials := {}
 var _shape_materials := {}
-var _tinted := {}
+static var _tinted := {}
 ## What moves: {node, move, phase, base (its position at rest), energy}.
 var _movers: Array[Dictionary] = []
 var _time := 0.0
@@ -379,7 +476,23 @@ static var _meshes := {}
 
 
 static func has_set(id: String) -> bool:
-	return SETS.has(id)
+	return SETS.has(base_of(id))
+
+
+## The set an id names: "corridor:rivals" is the corridor (with what was
+## found in it); anything else is itself.
+static func base_of(id: String) -> String:
+	return id.get_slice(":", 0)
+
+
+## The props of the set `id` names: its room's, and in the corridor what was
+## found there.
+static func props_of(id: String) -> Array:
+	var props: Array = (SETS.get(base_of(id), {}) as Dictionary).get("props", []).duplicate()
+	if id.contains(":"):
+		var found := id.get_slice(":", 1)
+		props.append_array(CORRIDOR_FINDS.get(found, CORRIDOR_FINDS["_"]))
+	return props
 
 
 func _init() -> void:
@@ -428,7 +541,7 @@ func show_room(id: String, wall: Color, floor_colour: Color) -> void:
 	if id == room_id:
 		return
 	room_id = id
-	var light: Dictionary = SETS.get(id, {}).get("light", {})
+	var light: Dictionary = SETS.get(base_of(id), {}).get("light", {})
 	# The drawn rooms are flat colour; lit, the same colours come out darker.
 	# A set can name its own instead.
 	_wall_material.albedo_color = light.get("wall", wall.lightened(0.12))
@@ -495,7 +608,7 @@ func _dress() -> void:
 	for child in _props.get_children():
 		_props.remove_child(child)
 		child.queue_free()
-	for prop: Dictionary in SETS.get(room_id, {}).get("props", []):
+	for prop: Dictionary in props_of(room_id):
 		if prop.has("balls"):
 			_scatter_balls(int(prop["balls"]))
 			continue
@@ -558,7 +671,14 @@ func _put(node: Node3D, prop: Dictionary, place: Vector3, copy: int) -> void:
 
 ## A model from a kit, with its base (or its middle, with "centre") at the
 ## holder's origin whichever way it has been turned.
-func _model(prop: Dictionary) -> Node3D:
+## A model prop (its "model", "tall", "scale", "turn", "tilt", "centre"
+## and "tint", as in SETS) standing on the origin of the node returned.
+## The control room furnishes itself with it too.
+static func model(prop: Dictionary) -> Node3D:
+	return _model(prop)
+
+
+static func _model(prop: Dictionary) -> Node3D:
 	var path := str(prop["model"])
 	var scene: PackedScene = load(MODELS % path)
 	var holder := Node3D.new()
@@ -580,7 +700,7 @@ func _model(prop: Dictionary) -> Node3D:
 
 ## The furniture kit's materials are swapped for this game's colours; the
 ## other kits are painted from a texture, which is dimmed by `tint`.
-func _recolour(model: Node3D, furniture: bool, tint: Color) -> void:
+static func _recolour(model: Node3D, furniture: bool, tint: Color) -> void:
 	for mesh_instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for surface in range(mesh_instance.mesh.get_surface_count()):
 			var original := mesh_instance.mesh.surface_get_material(surface) as BaseMaterial3D

@@ -65,12 +65,12 @@ const STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever they're at when you press WRAP EPISODE is what counts, so bring them as low as you dare. A card that MIGHT kill pays a GASP if they live.\n\nGone too far? BANDAGE DRONE buys a little back."},
 ]
 
-## What Dot says on the pages after the episode, by page: the ratings (with
-## the shop under them), the ratings of a show that was cancelled, the
+## What Dot says on the pages after the episode, by page: the ratings (the
+## shop is the page after), the ratings of a show that was cancelled, the
 ## casting call, and the choice of tonight's episode. ResultsOverlay shows
 ## them.
 const NOTES := {
-	"results": "And we're clear! Every viewer is money, and this is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
+	"results": "And we're clear! Every viewer is money, and the shop, next, is where you spend it: buy a card if one suits you. Beat a target by half and the network calls it A HIT; double it, A SMASH. The shop gives something for both.",
 	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
 	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Anyone with a grudge can be bribed down a point here: cheap the first time, dearer every time after. Empty chairs are filled from the stage door.",
 	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The line under the board is the season finale's rule, so you've four episodes to get ready for it. You don't need me any more.",

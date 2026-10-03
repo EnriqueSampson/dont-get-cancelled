@@ -18,6 +18,9 @@ const EYE := Vector3(0.0, 1.25, 0.0)
 const FIELD_OF_VIEW := 74.0
 const DESIGN_ASPECT := 1.675
 const WALL_Z := -1.4
+## The snow on a contestant monitor with nobody in its chair: enough to read
+## as a dead camera, not so much that EMPTY CHAIR can't be read through it.
+const EMPTY_CHAIR_STATIC := 0.3
 const LOOK_YAW := 85.0
 const LOOK_SECONDS := 0.35
 const DESK_AT := Vector3(0.0, 0.85, -0.95)
@@ -44,6 +47,38 @@ const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
 const SILHOUETTE := Color("0d0c12")
 const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
+## What has piled up at each rival desk, by desk number: furniture-kit props
+## (as StageSet's "model" props), each with its "place" (metres across from
+## the desk's middle, up, and toward the aisle) and "face" (degrees turned).
+## The desk top is 0.74 up; the wall of feeds starts at 0.93, so what stands
+## on a desk is kept low. Wendell has had thirty-one years to fill his; Dana
+## keeps hers clear.
+const RIVAL_CLUTTER := {
+	1: [
+		{"model": "kenney_furniture_kit/trashcan", "tall": 0.45, "place": Vector3(1.2, 0.0, -0.2)},
+		{"model": "kenney_furniture_kit/cardboardBoxClosed", "tall": 0.4, "place": Vector3(-1.25, 0.0, -0.3), "face": 20.0},
+		{"model": "kenney_furniture_kit/cardboardBoxClosed", "tall": 0.35, "place": Vector3(-1.22, 0.4, -0.32), "face": -15.0},
+	],
+	2: [
+		{"model": "kenney_furniture_kit/pottedPlant", "tall": 1.1, "place": Vector3(-1.25, 0.0, -0.4)},
+		{"model": "kenney_furniture_kit/books", "tall": 0.16, "place": Vector3(0.75, 0.74, -0.75), "face": 15.0},
+		{"model": "kenney_furniture_kit/radio", "tall": 0.17, "place": Vector3(-0.75, 0.74, -0.8), "face": 160.0},
+		{"model": "kenney_furniture_kit/kitchenCoffeeMachine", "tall": 0.18, "place": Vector3(0.45, 0.74, -0.8)},
+		{"model": "kenney_furniture_kit/trashcan", "tall": 0.45, "place": Vector3(1.2, 0.0, -0.1)},
+	],
+	4: [
+		{"model": "kenney_furniture_kit/coatRackStanding", "tall": 1.8, "place": Vector3(1.25, 0.0, -0.2)},
+		{"model": "kenney_furniture_kit/trashcan", "tall": 0.45, "place": Vector3(-1.2, 0.0, -0.2)},
+	],
+	5: [
+		{"model": "kenney_furniture_kit/plantSmall1", "tall": 0.18, "place": Vector3(0.8, 0.74, -0.8)},
+	],
+	6: [
+		{"model": "kenney_furniture_kit/cardboardBoxClosed", "tall": 0.4, "place": Vector3(1.25, 0.0, -0.3), "face": -10.0},
+		{"model": "kenney_furniture_kit/books", "tall": 0.12, "place": Vector3(-0.8, 0.74, -0.75)},
+		{"model": "kenney_furniture_kit/pottedPlant", "tall": 1.0, "place": Vector3(-1.25, 0.0, -0.35)},
+	],
+}
 const SHOWRUNNERS := {
 	"generic": preload("res://assets/models/showrunners/generic.glb"),
 	"wendell": preload("res://assets/models/showrunners/wendell.glb"),
@@ -80,8 +115,9 @@ var _shown_second := -1
 ## What stands at each rival desk, by desk number: {parts, light, glow, tint}.
 ## A cancelled desk goes dark and its chair empties.
 var _rival_sets := {}
-## Which contestant monitors are showing static for a covered camera.
-var _no_signal: Array[bool] = []
+## How much static each contestant monitor holds: a covered camera, an
+## empty chair, or none.
+var _static: Array[float] = []
 ## Set once _ready() has built everything. Input can arrive before then (the
 ## editor's embedded game view delivers it while scripts are still running),
 ## and nothing below may touch the room until it exists.
@@ -130,12 +166,13 @@ func _process(delta: float) -> void:
 	# A description doesn't stay up under a dialog the pointer didn't move for.
 	if _bubble.visible and not _can_play():
 		_bubble.visible = false
-	# A covered camera is a monitor full of static.
+	# A covered camera is a monitor full of static, and a camera with nobody
+	# in front of it is snow with the words still showing through.
 	for slot in range(_vitals_monitors.size()):
-		var covered := flow.vitals[slot].no_signal
-		if covered != _no_signal[slot]:
-			_no_signal[slot] = covered
-			_vitals_monitors[slot].set_static(0.85 if covered else 0.0)
+		var snow := 0.85 if flow.vitals[slot].no_signal else (EMPTY_CHAIR_STATIC if flow.vitals[slot].empty else 0.0)
+		if snow != _static[slot]:
+			_static[slot] = snow
+			_vitals_monitors[slot].set_static(snow)
 	_clock += delta
 	var second := int(_clock)
 	if second == _shown_second:
@@ -509,7 +546,7 @@ func _build_wall() -> void:
 		var panel := VitalsPanel.new()
 		panel.empty_chair = "EMPTY CHAIR\n\nThe Talent Agency can fill it."
 		flow.vitals.append(panel)
-		_no_signal.append(false)
+		_static.append(0.0)
 		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))
 
 
@@ -593,8 +630,11 @@ func _build_hall() -> void:
 func _build_rival(x: float, tint: Color, seed_value: float, desk: int) -> Dictionary:
 	_box(Vector3(2.0, 0.05, 1.0), Vector3(x, 0.715, -0.95), FURNITURE)
 	_box(Vector3(2.0, 0.7, 0.05), Vector3(x, 0.35, -0.47), FURNITURE)
-	_box(Vector3(0.5, 0.95, 0.08), Vector3(x, 0.75, 0.22), SILHOUETTE)
-	_box(Vector3(0.46, 0.06, 0.46), Vector3(x, 0.46, 0.1), SILHOUETTE)
+	# A proper office chair, and the things a desk collects (RIVAL_CLUTTER).
+	_furnish({"model": "kenney_furniture_kit/chairDesk", "tall": 1.0}, Vector3(x, 0.0, 0.18), 180.0)
+	for item: Dictionary in RIVAL_CLUTTER[desk]:
+		var place: Vector3 = item["place"]
+		_furnish(item, Vector3(x + place.x, place.y, place.z), float(item.get("face", 0.0)))
 	# The person: modelled in Blender (tools/blender/showrunner.py). Two of
 	# them you know: Wendell (Desk 02) in his cardigan, hunched over
 	# thirty-one years of this, and Dana (Desk 05), upright, sharp haircut.
@@ -693,6 +733,16 @@ func _build_hud() -> void:
 	root.add_child(flow.menu)
 	flow.handbook = HandbookOverlay.new()
 	root.add_child(flow.handbook)
+
+
+## A piece of furniture from the kit (a StageSet "model" prop), standing at
+## `at`, turned `face` degrees.
+func _furnish(prop: Dictionary, at: Vector3, face: float) -> Node3D:
+	var piece := StageView.StageSet.model(prop)
+	piece.position = at
+	piece.rotation_degrees.y = face
+	add_child(piece)
+	return piece
 
 
 func _box(extent: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

@@ -85,7 +85,7 @@ func _init() -> void:
 	_face(_dot_row)
 	add_child(_dot_row)
 	for index in range(MAX_DOTS):
-		var halo := _text("●", 110, BroadcastTheme.GOLD, 0.08)
+		var halo := _text("●", 96, BroadcastTheme.GOLD, 0.08)
 		halo.position.z = -0.001
 		halo.visible = false
 		_dot_row.add_child(halo)
@@ -234,10 +234,12 @@ func _light_dots() -> void:
 			dot.scale = Vector3.ONE
 			continue
 		var glow := BroadcastTheme.DANGER if short else BroadcastTheme.GOLD
-		dot.modulate = glow.lightened(0.3 + 0.4 * beat)
+		# A saturated dot in a pale ring: a dim gold disc over the navy desk
+		# mixes to brown, so the ring is lightened and kept fairly opaque.
+		dot.modulate = glow.lightened(0.15 * beat)
 		dot.scale = Vector3.ONE * (1.0 + 0.15 * beat)
-		halo.modulate = Color(glow, 0.2 + 0.2 * beat)
-		halo.scale = Vector3.ONE * (1.0 + 0.2 * beat)
+		halo.modulate = Color(glow.lightened(0.55), 0.3 + 0.3 * beat)
+		halo.scale = Vector3.ONE * (0.9 + 0.2 * beat)
 
 
 ## The pointer moved along this world-space ray.

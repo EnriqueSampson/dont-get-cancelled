@@ -478,6 +478,8 @@ func _run(path: String) -> void:
 			_flow.call("_open_network", {})
 			_check(_flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST", "on the flat screen an ending's note comes straight up")
 	if _flow.season.state == Season.State.PLAYING:
+		_check(_has_button(_flow.overlay, "TO THE SHOP  ·  $%d ▶" % _flow.season.budget) and _flow.overlay.get("_shop") == null, "the ratings lead on to the shop, a page of its own")
+		_flow.overlay.call("_show_shop")
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
 		var offers: Dictionary = _flow.overlay.get("_offers").duplicate(true)

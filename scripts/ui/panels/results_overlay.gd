@@ -21,7 +21,7 @@ var producer_notes := {}
 ## How wide the page is, and a candidate's tile on the casting call: five
 ## to a row, so the biggest call (nine) is two rows.
 const PAGE_WIDTH := 1080
-const CANDIDATE_SIZE := Vector2(192, 212)
+const CANDIDATE_SIZE := Vector2(192, 150)
 ## How big a candidate's figure is drawn on their tile, and the height of
 ## the band across the top of the tile it stands in.
 const CANDIDATE_FIGURE := 0.66
@@ -31,6 +31,12 @@ const CANDIDATE_BAND := 78.0
 var _box: VBoxContainer
 ## The page scrolls if it ever gets taller than the window.
 var _scroll: ScrollContainer
+## The way on from a page (its big buttons), under the scrolling part so it
+## is always on screen.
+var _footer: HBoxContainer
+## What the contestants have written on the shop's receipt, for the shop
+## page after the ratings.
+var _receipt := ""
 ## The ratings, as rows of who, how and how many.
 var _ledger: GridContainer
 var _season: Season
@@ -87,7 +93,13 @@ func _init() -> void:
 	# fit, the bar goes, the page widens, the rows grow again. That loop
 	# overflows the engine's message queue and crashes it.
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
-	panel.add_child(_scroll)
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 8)
+	panel.add_child(frame)
+	frame.add_child(_scroll)
+	_footer = HBoxContainer.new()
+	_footer.add_theme_constant_override("separation", 10)
+	frame.add_child(_footer)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 8)
@@ -97,7 +109,8 @@ func _init() -> void:
 ## Keeps the page as tall as what's on it, up to the height of the window.
 func _process(_delta: float) -> void:
 	if visible:
-		_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, get_viewport_rect().size.y - 70.0)
+		var footer := _footer.get_combined_minimum_size().y + 8.0 if _footer.visible and _footer.get_child_count() > 0 else 0.0
+		_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, get_viewport_rect().size.y - 70.0 - footer)
 
 
 ## Shows the episode `results` (from Season.end_episode) and, depending on
@@ -172,7 +185,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_note("Desk %02d came last and has been cancelled. You are %s of %d." % [int(results["cancelled_desk"]), _ordinal(int(results["rank"])), season.desks_running()], BroadcastTheme.MUTED)
 	if season.state == Season.State.PLAYING:
 		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
-		_add_shop(note)
+		_receipt = note
+		_button("TO THE SHOP  ·  $%d ▶" % season.budget, _show_shop)
 	else:
 		var stars := PackedStringArray()
 		for contestant in season.group:
@@ -211,10 +225,8 @@ func show_between(season: Season, note := "") -> void:
 	_stitch_host = -1
 	_stitch_donor = -1
 	if season.shop_pending:
-		_clear()
-		_heading("BACK IN THE SHOP", 40, BroadcastTheme.CYAN)
-		_note("Episode %d is in the can. Episode %d is next: %s viewers to beat." % [season.episode_index, season.episode_index + 1, LiveBadge.format_count(season.target())], BroadcastTheme.MUTED)
-		_add_shop(note)
+		_receipt = note
+		_show_shop()
 	elif not season.backstage_event.is_empty():
 		_show_backstage()
 	else:
@@ -222,7 +234,17 @@ func show_between(season: Season, note := "") -> void:
 	visible = true
 
 
-## The shop and the way on from it, at the foot of whatever page is open.
+## The page after the ratings: the writers' pitch, if there is one, the
+## shop, and the way on.
+func _show_shop() -> void:
+	_stitch_host = -1
+	_stitch_donor = -1
+	_clear()
+	_note("Episode %d is in the can. Episode %d is next: %s viewers to beat." % [_season.episode_index, _season.episode_index + 1, LiveBadge.format_count(_season.target())], BroadcastTheme.MUTED)
+	_add_shop(_receipt)
+
+
+## The shop and the way on from it, at the foot of the page.
 func _add_shop(note: String) -> void:
 	_pitch_box = null
 	_pitch_result = ""
@@ -550,6 +572,7 @@ func _show_deck() -> void:
 		if child is Control and (child as Control).visible:
 			_parked.append(child)
 			(child as Control).visible = false
+	_footer.visible = false
 	_deck = VBoxContainer.new()
 	_deck.add_theme_constant_override("separation", 8)
 	_box.add_child(_deck)
@@ -571,6 +594,7 @@ func _close_deck() -> void:
 		if is_instance_valid(child):
 			child.visible = true
 	_parked.clear()
+	_footer.visible = true
 	_deck_mode = "look"
 	_stitch_host = -1
 	_stitch_donor = -1
@@ -835,7 +859,7 @@ func _show_casting() -> void:
 	# A page for reading and choosing: the music steps back.
 	SoundBoard.hush_music(true)
 	_clear()
-	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.CYAN)
+	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 32, BroadcastTheme.CYAN)
 	if producer_notes.has("casting"):
 		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["casting"])))
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())
@@ -874,6 +898,16 @@ func _show_casting() -> void:
 	pool.add_theme_constant_override("h_separation", 8)
 	pool.add_theme_constant_override("v_separation", 8)
 	_box.add_child(pool)
+	# A tile names a newcomer's perk; what it does is read here, for whoever
+	# the pointer is on.
+	var detail := Label.new()
+	var idle := "Point at a newcomer to read what their perk does."
+	detail.text = idle
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.custom_minimum_size.y = 36
+	detail.add_theme_font_size_override("font_size", 13)
+	detail.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	_box.add_child(detail)
 	var go := Button.new()
 	go.custom_minimum_size = Vector2(0, 54)
 	go.add_theme_font_size_override("font_size", 24)
@@ -955,7 +989,7 @@ func _show_casting() -> void:
 		picture.notes = PackedStringArray([type.to_upper(), "BACK AGAIN" if candidate.seasons > 0 else "", "GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"] if candidate.seasons > 0 else "", "ALREADY KNOWN" if candidate.fame > 0 else ""])
 		column.add_child(picture)
 		var words := Label.new()
-		words.text = "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, perk]
+		words.text = "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, candidate.perk_name().to_upper() if candidate.perk != "plain" else "NO PERK"]
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -970,6 +1004,13 @@ func _show_casting() -> void:
 			words.add_theme_color_override("font_color", BroadcastTheme.STUDIO if tile.button_pressed or tile.is_hovered() else BroadcastTheme.TEXT)
 		tile.mouse_entered.connect(recolour)
 		tile.mouse_exited.connect(recolour)
+		var about := "%s  ·  %s" % [candidate.display_name, tile.tooltip_text.replace("\n", "  ")]
+		tile.mouse_entered.connect(func() -> void:
+			detail.text = about
+			detail.add_theme_color_override("font_color", BroadcastTheme.TEXT))
+		tile.mouse_exited.connect(func() -> void:
+			detail.text = idle
+			detail.add_theme_color_override("font_color", BroadcastTheme.MUTED))
 		tile.toggled.connect(func(_pressed: bool) -> void: recolour.call_deferred())
 		recolour.call_deferred()
 		tile.toggle_mode = true
@@ -994,11 +1035,13 @@ func _show_casting() -> void:
 			if _season.recast():
 				_picks.clear()
 				_show_casting())
-		_box.add_child(again)
+		again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_footer.add_child(again)
 	# The casting call leads to the choice of tonight's episode, and that to
 	# the episode. The picks are kept until then, in case of a change of mind.
 	go.pressed.connect(_show_routes)
-	_box.add_child(go)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer.add_child(go)
 	update.call()
 
 
@@ -1133,9 +1176,7 @@ func _show_routes() -> void:
 			_pick_route(index))
 	if not last:
 		_note("The season finale will be %s.  %s" % [finale["name"], finale["text"]], BroadcastTheme.MAGENTA.lightened(0.3))
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
-	_box.add_child(foot)
+	var foot := _footer
 	var back := Button.new()
 	back.text = "◀  THE CASTING CALL"
 	back.custom_minimum_size = Vector2(260, 54)
@@ -1207,7 +1248,7 @@ class GreenRoom:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(0.0, 104.0)
+		custom_minimum_size = Vector2(0.0, 86.0)
 		clip_contents = true
 
 	func _draw() -> void:
@@ -1272,10 +1313,16 @@ class FigurePicture:
 
 func _clear() -> void:
 	_deck = null
+	_shop = null
 	_parked.clear()
 	for child in _box.get_children():
 		_box.remove_child(child)
 		child.queue_free()
+	for child in _footer.get_children():
+		_footer.remove_child(child)
+		child.queue_free()
+	_footer.visible = true
+	_scroll.scroll_vertical = 0
 
 
 func _heading(text: String, font_size: int, color: Color) -> void:
@@ -1363,8 +1410,9 @@ func _button(text: String, action: Callable) -> void:
 	button.text = text
 	button.custom_minimum_size = Vector2(0, 54)
 	button.add_theme_font_size_override("font_size", 24)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(action)
-	_box.add_child(button)
+	_footer.add_child(button)
 
 
 static func _ordinal(place: int) -> String:

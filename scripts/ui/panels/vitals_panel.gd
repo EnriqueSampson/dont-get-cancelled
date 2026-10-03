@@ -58,6 +58,8 @@ var coached := false:
 ## wall), or "" to hide the monitor instead. The control room's wall has a
 ## set for every chair, so it says so; the flat screen closes up.
 var empty_chair := ""
+## Whether the monitor is showing an empty chair.
+var empty := false
 var _box: VBoxContainer
 var _empty: Label
 var _chip: Portrait
@@ -95,8 +97,8 @@ func _init() -> void:
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
-	_empty.add_theme_font_size_override("font_size", 18)
-	_empty.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
+	_empty.add_theme_font_size_override("font_size", 22)
+	_empty.add_theme_color_override("font_color", BroadcastTheme.TEXT.darkened(0.15))
 	_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_empty.visible = false
 	add_child(_empty)
@@ -162,6 +164,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	visible = contestant != null or not empty_chair.is_empty()
 	_box.visible = contestant != null
 	_empty.visible = contestant == null
+	empty = contestant == null and visible
 	if contestant == null:
 		_empty.text = empty_chair
 		tooltip_text = ""

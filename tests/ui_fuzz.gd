@@ -181,6 +181,10 @@ func _between_episodes() -> void:
 		_note("season over")
 		_flow.overlay.season_over.emit()
 		return
+	# On to the shop, from the ratings, most of the time.
+	if _rng.randf() < 0.8 and _find_button(_flow.overlay, "TO THE SHOP  ·  $%d ▶" % season.budget) != null:
+		_note("shop page")
+		_flow.overlay.call("_show_shop")
 	# The writers' pitch: take one, pass, or leave it.
 	if not season.pitch.is_empty():
 		var answer := _rng.randf()

@@ -424,16 +424,23 @@ func _process(delta: float) -> void:
 
 ## Keeps the set, where the room has one, showing that room at this size.
 func _update_set() -> void:
+	var corridor := _corridor_set()
 	var leaving := _slide < 1.0 and StageSet.has_set(_previous_room)
-	if not GameSettings.stage_3d or size.x < 20.0 or not (StageSet.has_set(_room) or leaving):
+	if not GameSettings.stage_3d or size.x < 20.0 or not (not corridor.is_empty() or StageSet.has_set(_room) or leaving):
 		return
 	if _set == null:
 		_set = StageSet.new()
 		add_child(_set)
-	var shown := _room if StageSet.has_set(_room) else _previous_room
-	var colours: Array = PALETTES.get(shown, PALETTES["green"])
+	var shown := corridor if not corridor.is_empty() else (_room if StageSet.has_set(_room) else _previous_room)
+	var colours: Array = PALETTES.get(StageSet.base_of(shown), PALETTES["green"])
 	_set.show_room(shown, colours[0], colours[1])
 	_set.frame(size, _ground(), _tall())
+
+
+## The set for the corridor the group has stopped in ("corridor:" and what
+## they found), or "" when they're in a room.
+func _corridor_set() -> String:
+	return "" if _encounter.is_empty() else "corridor:%s" % _encounter
 
 
 ## What a figure's face is doing beyond its expression (WardrobeArt's
@@ -501,7 +508,7 @@ func _draw() -> void:
 		return
 	var eased := 1.0 - pow(1.0 - _slide, 3.0)
 	if not _encounter.is_empty():
-		_draw_room("corridor", 0.0)
+		_draw_backdrop(_corridor_set(), 0.0)
 	elif _slide < 1.0:
 		_draw_backdrop(_previous_room, -eased * size.x)
 		_draw_backdrop(_room, (1.0 - eased) * size.x)
@@ -541,7 +548,8 @@ func _draw_backdrop(room_id: String, offset: float) -> void:
 		_draw_room(room_id, offset)
 
 
-func _draw_room(room_id: String, offset: float) -> void:
+func _draw_room(id: String, offset: float) -> void:
+	var room_id := StageSet.base_of(id)
 	draw_set_transform(Vector2(offset, 0.0))
 	var colours: Array = PALETTES.get(room_id, PALETTES["green"])
 	var wall: Color = colours[0]
