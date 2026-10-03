@@ -850,17 +850,17 @@ static func department_of(kind: String) -> String:
 
 
 ## `data` (a card) with the banners of `departments` it falls under: their
-## keys added to its own (numbers add up, anything else is set), its text
-## saying so, and "banner" naming the department. Unchanged if none fly.
+## keys added to its own (numbers add up, anything else is set), "banner"
+## naming the department (a card shows its "short" at its foot) and
+## "banner_kind" the kind it was printed as. Unchanged if none fly.
 static func with_banners(data: Dictionary, departments: Array) -> Dictionary:
 	if data.is_empty() or departments.is_empty():
 		return data
 	var department_id := department_of(kind_of(data))
 	if department_id.is_empty() or not departments.has(department_id):
 		return data
-	var department: Dictionary = DEPARTMENTS[department_id]
 	var out := data.duplicate()
-	var banner: Dictionary = department["banner"]
+	var banner: Dictionary = DEPARTMENTS[department_id]["banner"]
 	for key: String in banner:
 		var value: Variant = banner[key]
 		if (value is int or value is float) and out.has(key) and not (out[key] is bool):
@@ -869,7 +869,6 @@ static func with_banners(data: Dictionary, departments: Array) -> Dictionary:
 			out[key] = value
 	out["banner"] = department_id
 	out["banner_kind"] = kind_of(data)
-	out["text"] = "%s %s" % [data["text"], department["short"]]
 	return out
 
 

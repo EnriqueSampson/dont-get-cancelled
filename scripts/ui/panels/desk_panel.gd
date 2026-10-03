@@ -18,6 +18,8 @@ const MARKER_FONT: FontFile = preload("res://assets/fonts/PermanentMarker-Regula
 const HAND_FONT: FontFile = preload("res://assets/fonts/PatrickHand-Regular.ttf")
 const INK := Color("17161d")
 const RED_INK := Color("c4281c")
+## The ink a department's banner is stamped in.
+const BANNER_INK := Color("1f4fa8")
 ## A card that can't be played, or a price that can't be paid: the card
 ## stock goes this far toward grey.
 const SPENT := Color("77757d")
@@ -132,6 +134,8 @@ static func card(data: Dictionary, options := {}) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not usable
 	button.tooltip_text = "%s.  %s.  %s" % [rarity_mark(data)["name"], mark(data)["kind"], data["text"]]
+	if data.has("banner"):
+		button.tooltip_text += "\n%s's banner: %s" % [str(Content.DEPARTMENTS[data["banner"]]["name"]).capitalize(), Content.DEPARTMENTS[data["banner"]]["text"]]
 	dress(button, data)
 	button.add_child(_face(data, reason, usable, zoom, str(options.get("tag", ""))))
 	return button
@@ -259,6 +263,9 @@ static func _face(data: Dictionary, reason: String, usable: bool, zoom: float, t
 	body.custom_minimum_size.y = 4.0
 	body.clip_text = true
 	column.add_child(body)
+	# A department's banner over it, stamped along the foot.
+	if data.has("banner"):
+		column.add_child(_written(str(Content.DEPARTMENTS[data["banner"]]["short"]).to_upper(), MARKER_FONT, roundi(10 * zoom), BANNER_INK if usable else ink))
 	if not reason.is_empty():
 		column.add_child(_written(reason, MARKER_FONT, roundi(10 * zoom), RED_INK))
 	if not tag.is_empty():

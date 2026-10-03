@@ -2579,7 +2579,7 @@ func _test_buzz() -> void:
 func _test_departments() -> void:
 	# Banners: every card of a department's kinds gets its rule.
 	var wet := Content.with_banners(Content.card("bucket"), ["wired"])
-	_check(int(wet["chill"]) == 1 and str(wet["banner"]) == "wired" and Content.kind_of(wet) == "water" and str(wet["text"]).ends_with(str(Content.DEPARTMENTS["wired"]["short"])), "Water & Power: a water card also chills, says so, and is still a water card")
+	_check(int(wet["chill"]) == 1 and str(wet["banner"]) == "wired" and Content.kind_of(wet) == "water" and wet["text"] == Content.card("bucket")["text"], "Water & Power: a water card also chills, is marked with the banner, and is still a water card")
 	_check(Content.with_banners(Content.card("bucket"), ["blood"]) == Content.card("bucket") and Content.with_banners(Content.card("blade"), ["wired", "blood"]) == Content.card("blade"), "a banner only flies over its own kinds, and plain hits have none")
 	_check(int(Content.with_banners(Content.card("razor"), ["blood"])["bleed"]) == int(Content.card("razor")["bleed"]) + 1, "the Blood Bank adds to bleeding")
 	var wide := Content.with_banners(Content.card("coin"), ["casino"])
