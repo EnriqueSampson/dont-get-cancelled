@@ -969,16 +969,15 @@ func _show_casting() -> void:
 			sitting.append({"contestant": pick, "new": true})
 			seat.call(pick.display_name.to_upper(), "NEW  ·  HP %d  ·  %s" % [pick.max_hp, pick.perk_name() if pick.perk != "plain" else "no perk"], BroadcastTheme.GOLD)
 		for empty in range(_season.group_size - sitting.size()):
-			seat.call("EMPTY CHAIR", "", BroadcastTheme.MUTED)
+			# The sofa in the picture says it; the column keeps the seats lined up.
+			seat.call("", "", BroadcastTheme.MUTED)
 		scene.people = sitting
 		scene.queue_redraw()
 	for candidate: Contestant in candidates:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
-		var type_id := str(StageView.look_of(candidate).get("type", "anyone"))
-		var type := str(Content.TYPES[type_id]["name"]) if type_id != "anyone" else ""
 		var tile := _tile(pool, "", CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
-		tile.tooltip_text = ("%s\n%s%s" % [perk, "From the open call %s. %s\n" % [type, Content.TYPES[type_id]["text"]] if not type.is_empty() else "", "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
+		tile.tooltip_text = ("%s\n%s" % [perk, "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
 		# The tile's own text is left empty: a picture across the top, and the
 		# words under it.
 		var column := VBoxContainer.new()
@@ -988,12 +987,10 @@ func _show_casting() -> void:
 		tile.add_child(column)
 		var picture := FigurePicture.new()
 		picture.contestant = candidate
-		# Where they were found (an open call, from the Talent Agency), whether
-		# they have been here before, and whether the audience knows them.
+		# Only what changes how they play: whether they got out of the show
+		# before, and whether the audience already knows them. (Which open call
+		# they came from only shaped their perk and their clothes.)
 		var notes: Array = []
-		if not type.is_empty():
-			notes.append(["OPEN CALL", BroadcastTheme.MUTED])
-			notes.append([type.to_upper(), BroadcastTheme.CYAN])
 		if candidate.seasons > 0:
 			notes.append(["GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"], BroadcastTheme.SAFE])
 		if candidate.fame > 0:
@@ -1245,7 +1242,6 @@ class GreenRoom:
 		for index in range(seats):
 			var x := (index + 0.5) * step
 			if index >= people.size():
-				draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(x - 40.0, floor_y - 48.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, wall.lightened(0.35))
 				continue
 			var contestant: Contestant = people[index]["contestant"]
 			draw_set_transform(Vector2(x, floor_y + 4.0), 0.0, Vector2(FIGURE_SCALE, FIGURE_SCALE))
