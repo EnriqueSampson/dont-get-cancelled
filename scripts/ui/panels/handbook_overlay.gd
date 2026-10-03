@@ -152,6 +152,10 @@ static func pages() -> Array[Dictionary]:
 			{"heading": "ROOMS", "lines": [
 				"Every room has a rule, and the next room's rule is on the programme monitor before you send them in. NEXT ROOM moves the group on; airtime you haven't spent is lost.",
 			]},
+			{"heading": "COMBOS", "lines": [
+				"Some cards set a contestant up and others cash in on it. When a hit lands on someone in the right state, it is a combo: it has a name, and its spectacle counts %d%% more. A card that would make one has a COMBO sticker, and pointing at it says on whom." % roundi(Content.COMBO_BONUS * 100.0),
+				"\n".join(Content.COMBOS.values().map(func(combo: Dictionary) -> String: return "        %s.  %s" % [combo["name"], combo["how"]])),
+			]},
 			{"heading": "WHAT CARDS LEAVE BEHIND", "lines": [
 				"BLEEDING.  They take that much damage on entering each room. A heal stops it.",
 				"WET.  Their next shock hit is doubled.",

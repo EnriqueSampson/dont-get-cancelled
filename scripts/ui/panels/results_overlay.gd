@@ -154,6 +154,15 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		var met: bool = results.get("demand_met", false)
 		_row("%s wanted" % season.episode.demand_sponsor, str(Content.DEMANDS[season.episode.demand]["text"]), "+$%d" % season.episode.demand_pays() if met else "not this time", BroadcastTheme.SAFE if met else BroadcastTheme.MUTED, _sponsor_named(season.episode.demand_sponsor))
 	var target := int(results["target"])
+	# The combos landed, by name: one of each, with how many times.
+	if not season.episode.combos.is_empty():
+		var counted := {}
+		for name in season.episode.combos:
+			counted[name] = int(counted.get(name, 0)) + 1
+		var named := PackedStringArray()
+		for name: String in counted:
+			named.append("%s%s" % [name.capitalize(), " x%d" % int(counted[name]) if int(counted[name]) > 1 else ""])
+		_note("COMBOS LANDED:  %s  (each +%d%% on that hit)" % ["  ·  ".join(named), roundi(Content.COMBO_BONUS * 100.0)], BroadcastTheme.MAGENTA.lightened(0.3))
 	var tier: Dictionary = results.get("tier", {})
 	_heading("%s VIEWERS  ·  TARGET %s%s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target), "  ·  %s!" % tier["name"] if not tier.is_empty() else ""], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
 	if not tier.is_empty() and season.state == Season.State.PLAYING:

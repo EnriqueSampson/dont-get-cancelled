@@ -8,7 +8,8 @@ extends RefCounted
 ## Kinds: "hit", "bleed", "dodge", "blocked", "death", "saved", "gasp",
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
-## "mutiny", "cutin", "plug", "closeup", "sulk", "incite", "revived".
+## "mutiny", "cutin", "plug", "closeup", "sulk", "incite", "revived",
+## "combo" (with "combo", its id in Content.COMBOS).
 
 var contestants: Array[Contestant] = []
 var sponsors: Array = []
@@ -125,6 +126,8 @@ var _dead: Array[Contestant] = []
 ## Nothing Can Go Wrong: for this room a hit that would kill leaves them at
 ## 1 HP.
 var safety_net := false
+## The combos landed this episode, by name, in order (a name once per time).
+var combos: Array[String] = []
 var _rng: RandomNumberGenerator
 
 
@@ -394,8 +397,12 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			targets = standing()
 	# The odds are taken before anything lands, so the gasp matches the preview.
 	var risks: Array[float] = []
+	# And the combos: what earlier cards set up, not what this one does on
+	# the way (a spotlight sewn into a hit is one card, not a combo).
+	var primed: Array[String] = []
 	for target in targets:
 		risks.append(gasp_chance(card_id, target))
+		primed.append(combo_for(data, target))
 	if data.has("room_bonus"):
 		room_bonus += float(data["room_bonus"])
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: +%d%% spectacle this room" % [data["name"], roundi(float(data["room_bonus"]) * 100.0)]})
@@ -430,7 +437,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			target.defiance = maxi(0, target.defiance - 1)
 		var rolls := _rolls(data, target)
 		if not rolls.is_empty():
-			events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
+			events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data, primed[index]))
 		if target.is_alive():
 			events.append_array(_afflict(target, data))
 		if data.has("cow"):
@@ -537,7 +544,7 @@ func exposure(target: Contestant) -> float:
 ## in there too, and can make the least a loss.
 func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 	var now := payout(target)
-	var weight := spectacle_weight(target)
+	var weight := spectacle_weight(target) * (1.0 + Content.COMBO_BONUS if not combo_for(Content.card(card_id), target).is_empty() else 1.0)
 	var least := 0
 	var most := 0
 	var first := true
@@ -1108,6 +1115,38 @@ func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
 	return mini(damage, maxi(0, target.hp - 1)) if data.has("insured") else damage
 
 
+## The combo (an id in Content.COMBOS) a hit from the card `data` would make
+## on `target` as they are now, or "" for none. Only a card that rolls
+## damage can make one.
+func combo_for(data: Dictionary, target: Contestant) -> String:
+	if data.is_empty() or _rolls(data, target).is_empty() or target == null or not target.is_alive():
+		return ""
+	if data.has("shock") and target.wet:
+		return "electric"
+	if target.chill > 0 and not data.has("half") and not data.has("finish"):
+		return "coldsnap"
+	if data.has("per_bleed") and target.bleed > 0:
+		return "rubitin"
+	var wide := data.has("extremes") or data.has("coin") or (data.has("min") and int(data["max"]) - int(data["min"]) >= 3)
+	if wide and is_terrified(target):
+		return "nailbiter"
+	if target.spotlight > 1.0:
+		return "starturn"
+	if str(data["target"]) == "all" and room_bonus > 0.0:
+		return "crowdpleaser"
+	return ""
+
+
+## Whether `card_id` would make a combo on anyone it can reach right now:
+## for the mark on the card.
+func combo_anywhere(card_id: String) -> bool:
+	var data: Dictionary = Content.card(card_id)
+	for contestant in standing():
+		if not combo_for(data, contestant).is_empty():
+			return true
+	return false
+
+
 ## Chance one hit from `card_id` would take `target` to 0, before Ogre-Shield.
 func _lethal_chance(card_id: String, target: Contestant) -> float:
 	var chance := 0.0
@@ -1119,7 +1158,9 @@ func _lethal_chance(card_id: String, target: Contestant) -> float:
 
 ## Lands one rolled hit from the card `data`: misses, blocks and dodges first,
 ## then the damage.
-func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary]:
+## `primed` is the combo the hit makes, worked out before the card did
+## anything else; by default it is worked out here.
+func _hit(target: Contestant, rolled: int, data: Dictionary, primed := "?") -> Array[Dictionary]:
 	if not target.is_alive():
 		return []
 	if rolled <= 0:
@@ -1127,6 +1168,8 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	if target.shielded:
 		target.shielded = false
 		return [{"kind": "blocked", "who": target, "amount": 0, "text": "Shielded by a fellow contestant!"}]
+	# What the earlier cards set up is read before this hit uses it up.
+	var combo := combo_for(data, target) if primed == "?" else primed
 	if target.has_trait("lucky") and (_rigged_dodge or _rng.randf() < Content.LUCKY_DODGE_CHANCE):
 		_rigged_dodge = false
 		# The crowd loves a near miss: part of the hit counts anyway.
@@ -1142,7 +1185,13 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	# Hi-Lo Bookmakers pay out on a card's top roll, if it has more than one.
 	var rolls := _rolls(data, target)
 	var top_roll := sponsors.has("bookies") and rolls.size() > 1 and rolled == int(rolls.max())
-	return _wound(target, damage, "hit", 2.0 if top_roll else 1.0)
+	var weight := (2.0 if top_roll else 1.0) * (1.0 + Content.COMBO_BONUS if not combo.is_empty() else 1.0)
+	var landed := _wound(target, damage, "hit", weight)
+	if combo.is_empty() or not landed.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "hit"):
+		return landed
+	combos.append(str(Content.COMBOS[combo]["name"]))
+	landed.push_front({"kind": "combo", "who": target, "amount": roundi(Content.COMBO_BONUS * 100.0), "text": "%s! %s +%d%% spectacle" % [Content.COMBOS[combo]["name"], Content.COMBOS[combo]["how"], roundi(Content.COMBO_BONUS * 100.0)], "combo": combo})
+	return landed
 
 
 ## Takes `damage` off `target` as an event of `kind` ("hit" or "bleed"),

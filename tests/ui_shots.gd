@@ -212,7 +212,7 @@ func _run() -> void:
 		episode.contestants[1].spectacle = 9.0
 		episode.contestants[2].hp = 0
 		episode.contestants[3].on_segment = true
-		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "bandage", "bigredbutton"])
+		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "buzzer", "bigredbutton"])
 		flow.call("_refresh")
 		# Someone speaking, over the room's rule.
 		flow.programme.stage.say(1, "Can I phone a friend?")
@@ -220,6 +220,10 @@ func _run() -> void:
 		flow.call("_on_card_pressed", 0)
 		await _shoot("%s/%s_card_chosen.png" % [folder, tag])
 		flow.call("_on_card_pressed", 0)
+		# A card that would make a combo, pointed at: the wet one is marked.
+		flow.call("_on_card_hovered", episode.hand.find("buzzer"))
+		await _shoot("%s/%s_combo.png" % [folder, tag])
+		flow.call("_on_card_hovered", -1)
 		episode.encounters = {0: "straggler"}
 		flow.call("_on_next_pressed")
 		await _shoot("%s/%s_encounter.png" % [folder, tag])

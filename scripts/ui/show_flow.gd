@@ -103,6 +103,8 @@ var _beat := {}
 ## How the stage draws the hits of the card being played (StageView.style_of).
 var _style := "slash"
 var _rng := RandomNumberGenerator.new()
+## Whether a combo has been shouted for the play being shown.
+var _combo_shouted := false
 ## The first day being run on this episode, or null.
 var _orientation: Tutor
 
@@ -766,6 +768,7 @@ func _wait(seconds: float) -> void:
 
 
 func _begin_line() -> void:
+	_combo_shouted = false
 	_line = ""
 	_line_priority = 0
 	_notices.clear()
@@ -834,6 +837,17 @@ func _show_event(event: Dictionary) -> void:
 		"status":
 			_flash(slot, str(event["text"]), BroadcastTheme.CYAN)
 			sound.play("click")
+		"combo":
+			_flash(slot, str(Content.COMBOS[event["combo"]]["name"]), BroadcastTheme.MAGENTA.lightened(0.2))
+			# A card that hits everyone can make the same combo on each of them:
+			# the stage shouts it once.
+			if not _combo_shouted:
+				_combo_shouted = true
+				programme.stage.shout("%s!" % Content.COMBOS[event["combo"]]["name"])
+				sound.play("combo")
+			if _line_priority < 3:
+				_line = str(Content.COMBOS[event["combo"]]["quip"])
+				_line_priority = 3
 		"revived":
 			_flash(slot, "BACK!", BroadcastTheme.GOLD)
 			sound.play("fanfare")

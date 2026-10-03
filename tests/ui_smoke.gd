@@ -258,6 +258,12 @@ func _run(path: String) -> void:
 	target.bleed = 0
 	_check(await _play("scapegoat", 0) and target.defiance >= 3, "a card that moves defiance plays out")
 	target.defiance = 0
+	# A combo, through the screen: a wet contestant and a shock card.
+	target.perk = "plain"
+	target.shielded = false
+	target.hp = 20
+	target.wet = true
+	_check(await _play("buzzer", 0) and episode.combos.has("ELECTRIC SLIDE") and str(_flow.programme.stage.get("_shout")).contains("ELECTRIC SLIDE"), "a combo plays out, and the stage shouts its name")
 	# The rarer cards.
 	target.perk = "plain"
 	target.shielded = false
