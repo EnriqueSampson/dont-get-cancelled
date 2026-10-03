@@ -83,6 +83,24 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## More cards for the thin families, and cards that fit their text (October 3, 2026)
+
+With the shop now leaning toward the deck, a bigger pool helps instead of drowning the offers. Water had 4 cards, shock 5, bleeding 5 and hits on everyone 5, and none of water, shock or bleeding had a rare. Nine new cards (91 in all), each unlocked by a node that already unlocked its family, so no new nodes:
+
+| Card | Kind, rarity | What it does | Unlocked by |
+|---|---|---|---|
+| Wave Pool | water, uncommon, 2 | 2-3 to everyone, all wet | Waterworks |
+| Jumper Cables | shock, uncommon, 1 | 1 shock (2 if wet), their hits +50% this room | Waterworks |
+| Tesla Coil | shock, rare, 2 | 3-5 shock to everyone | The Electricians |
+| Ice Bath | water, rare, 1 | no damage, wet, next hit +3 | The Fire Brigade |
+| Paper Shredder | bleeding, uncommon, 2 | 1 to everyone, all bleed 1 | Sharp Objects |
+| The Long Goodbye | bleeding, rare, 1 | they bleed 3 a room | The Glaziers |
+| Stampede | everyone, uncommon, 2 | 2-5 to everyone | Heavy Rigging |
+| Group Hug | heal, uncommon, 1 | heal everyone 1-2, defiance -2 | Human Resources |
+| Studio Earthquake | everyone, rare, 3 | 3-7 to everyone, never the last point | The Punch-Up (Writers' Room) |
+
+All of them are data: their effects were already in the game. `tests/ui_shots.gd` now also renders every card in the game on one sheet (`cards.png`, sorted by kind). It showed thirteen cards whose text ran off the bottom of the card (Open Mic, Standing Ovation, It Was All a Stunt, Nothing Can Go Wrong, The Finishing Touch and others). Their wording is shorter now; what they do hasn't changed.
+
 ## A flatter season (October 3, 2026)
 
 The sims showed the season's shape was wrong. What an episode can draw hardly grows across a season: its ceiling is roughly "everyone ends at 1 HP", and a new showrunner's cautious bot drew a median of 182k, 196k, 311k, 258k and 258k. The targets grew 9.5 times, from 40,000 to 380,000. So episodes 1 and 2 were a SMASH almost every time (95% and 86%), each handing over a free reroll and a rare card, and then the finale decided the season on its own.

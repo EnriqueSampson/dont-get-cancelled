@@ -92,6 +92,21 @@ func _run() -> void:
 		if tab == "desk":
 			network.call("_describe", "yourdesk")
 		await _save(viewport, "%s/network_%s.png" % [folder, tab])
+	# Every card in the game, as the shop shows it, sorted by kind.
+	var card_sheet := ColorRect.new()
+	card_sheet.color = BroadcastTheme.STUDIO
+	card_sheet.theme = BroadcastTheme.build()
+	card_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var flow_of_cards := HFlowContainer.new()
+	flow_of_cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	flow_of_cards.add_theme_constant_override("h_separation", 6)
+	flow_of_cards.add_theme_constant_override("v_separation", 6)
+	card_sheet.add_child(flow_of_cards)
+	var card_ids: Array = Content.CARDS.keys()
+	card_ids.sort_custom(func(a: String, b: String) -> bool: return Content.kind_of(Content.CARDS[a]) + a < Content.kind_of(Content.CARDS[b]) + b)
+	for card_id: String in card_ids:
+		flow_of_cards.add_child(DeskPanel.card(Content.CARDS[card_id], {"tag": "$%d" % int(Content.CARDS[card_id]["price"])}))
+	await _save(_viewport(Vector2i(1820, 1240), card_sheet), "%s/cards.png" % folder)
 	# The busiest casting call there is: everything owned, nine candidates.
 	var everything := Profile.new()
 	for node_id: String in Network.NODES:

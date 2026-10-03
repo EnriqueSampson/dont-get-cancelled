@@ -2439,6 +2439,33 @@ func _test_decks_and_pitch() -> void:
 	_check(tools.hold(keeper) and tools.release(keeper) and tools.held.is_empty(), "or let go")
 	var kept := Season.from_dict(tools.to_dict(), buyer)
 	_check(kept.spiked == tools.spiked, "spikes survive a save")
+	# The thin families got more cards, each unlocked by a node.
+	var unlocked := {}
+	for node_id: String in Network.NODES:
+		for id: String in Network.NODES[node_id].get("unlocks", []):
+			unlocked[id] = true
+	var new_cards: Array[String] = ["wavepool", "jumper", "tesla", "icebath", "shredder", "goodbye", "stampede", "grouphug", "earthquake"]
+	_check(new_cards.all(func(card_id: String) -> bool: return Content.CARDS.has(card_id) and unlocked.has(card_id)), "every new card is unlocked somewhere")
+	var wet_one := _contestant("", 20)
+	var wet_two := _contestant("", 20)
+	var family := _episode([wet_one, wet_two], ["wavepool", "tesla", "icebath", "jumper"], [], [])
+	family.hand.assign(["wavepool", "tesla", "icebath", "jumper"])
+	_play(family, "wavepool", -1)
+	_check(wet_one.wet and wet_two.wet and wet_one.hp <= 18, "the Wave Pool soaks everyone")
+	_check(family.damage_range("tesla", wet_one) == Vector2i(6, 10), "a Tesla Coil doubles on the wet")
+	_play(family, "icebath", 1)
+	_check(wet_two.chill == 3, "an Ice Bath chills")
+	_play(family, "jumper", 0)
+	_check(is_equal_approx(wet_one.spotlight, 1.5), "Jumper Cables put them in the spotlight")
+	var shaken := _contestant("", 3)
+	var steady := _contestant("", 3)
+	var quake := _episode([shaken, steady], ["earthquake", "grouphug"], [], [])
+	quake.hand.assign(["earthquake", "grouphug"])
+	_play(quake, "earthquake", -1)
+	_check(shaken.hp == 1 and steady.hp == 1, "a Studio Earthquake never takes the last point")
+	shaken.defiance = 3
+	_play(quake, "grouphug", -1)
+	_check(shaken.defiance == 1 and shaken.hp >= 2, "a Group Hug heals and calms everyone")
 	_finished = true
 
 
