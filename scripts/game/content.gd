@@ -228,25 +228,25 @@ const CARDS := {
 	"guilt": {"name": "Guilt Trip", "cost": 0, "spotlight": 1.0, "target": "one", "text": "No damage. Their hits this room count double.", "rarity": 1, "price": 30, "tier": 0},
 	"laugh": {"name": "Laugh Track", "cost": 1, "room_bonus": 0.5, "target": "none", "text": "Every hit this room is worth +50% spectacle.", "rarity": 1, "price": 30, "tier": 0},
 	# Precision: land exactly where you mean to.
-	"tack": {"name": "Tack on the Chair", "cost": 0, "min": 1, "max": 1, "target": "one", "text": "Exactly 1 damage.", "rarity": 1, "price": 35, "tier": 1},
+	"tack": {"name": "Tack on the Chair", "cost": 0, "min": 1, "max": 1, "target": "one", "text": "Exactly 1 damage.", "rarity": 1, "price": 35, "tier": 0},
 	"half": {"name": "Measured Drop", "cost": 2, "half": true, "target": "one", "text": "Half their HP, rounded down. Ignores perks.", "rarity": 1, "price": 40, "tier": 1},
 	"trustfall": {"name": "Trust Fall", "cost": 1, "min": 1, "max": 1, "target": "all", "text": "Exactly 1 damage to everyone.", "rarity": 0, "price": 25, "tier": 1},
 	# Chaos: wide rolls and big gasps.
-	"mystery": {"name": "Mystery Box", "cost": 1, "min": 1, "max": 12, "target": "one", "text": "1-12 damage. Nobody knows.", "rarity": 0, "price": 25, "tier": 1},
-	"dice": {"name": "Loaded Dice", "cost": 1, "min": 1, "max": 6, "extremes": true, "target": "one", "text": "1 damage or 6. Nothing between.", "rarity": 0, "price": 25, "tier": 1},
+	"mystery": {"name": "Mystery Box", "cost": 1, "min": 1, "max": 12, "target": "one", "text": "1-12 damage. Nobody knows.", "rarity": 0, "price": 25, "tier": 0},
+	"dice": {"name": "Loaded Dice", "cost": 1, "min": 1, "max": 6, "extremes": true, "target": "one", "text": "1 damage or 6. Nothing between.", "rarity": 0, "price": 25, "tier": 0},
 	"dare": {"name": "The Dare", "cost": 0, "fear": true, "target": "one", "text": "No damage. Terrified this room: hits roll lowest or highest.", "rarity": 1, "price": 25, "tier": 2},
 	"sudden": {"name": "Sudden Death Round", "cost": 1, "gasp_bonus": 1.0, "target": "none", "text": "Gasps this room pay double.", "rarity": 1, "price": 35, "tier": 2},
 	# Yo-yo: patch them up and hurt them again.
-	"adrenaline": {"name": "Adrenaline Shot", "cost": 1, "heal_min": 2, "heal_max": 4, "spotlight": 0.5, "target": "one", "text": "Heal 2-4. Their hits this room count +50%.", "rarity": 1, "price": 30, "tier": 1},
+	"adrenaline": {"name": "Adrenaline Shot", "cost": 1, "heal_min": 2, "heal_max": 4, "spotlight": 0.5, "target": "one", "text": "Heal 2-4. Their hits this room count +50%.", "rarity": 1, "price": 30, "tier": 0},
 	"wind": {"name": "Second Wind", "cost": 2, "heal_min": 8, "heal_max": 12, "target": "one", "text": "Heal 8-12. Back on your feet!", "rarity": 1, "price": 35, "tier": 2},
 	# Water and electricity.
-	"bucket": {"name": "Bucket of Water", "cost": 0, "min": 1, "max": 1, "wet": true, "target": "one", "text": "1 damage. They're wet.", "rarity": 0, "price": 25, "tier": 1},
-	"sprinklers": {"name": "Sprinkler Test", "cost": 1, "wet": true, "target": "all", "text": "No damage. Everyone is wet.", "rarity": 0, "price": 20, "tier": 1},
-	"buzzer": {"name": "Joy Buzzer", "cost": 1, "min": 2, "max": 3, "shock": true, "target": "one", "text": "2-3 shock damage. Double on the wet.", "rarity": 0, "price": 25, "tier": 1},
+	"bucket": {"name": "Bucket of Water", "cost": 0, "min": 1, "max": 1, "wet": true, "target": "one", "text": "1 damage. They're wet.", "rarity": 0, "price": 25, "tier": 0},
+	"sprinklers": {"name": "Sprinkler Test", "cost": 1, "wet": true, "target": "all", "text": "No damage. Everyone is wet.", "rarity": 0, "price": 20, "tier": 0},
+	"buzzer": {"name": "Joy Buzzer", "cost": 1, "min": 2, "max": 3, "shock": true, "target": "one", "text": "2-3 shock damage. Double on the wet.", "rarity": 0, "price": 25, "tier": 0},
 	"toaster": {"name": "Bathtub Toaster", "cost": 2, "min": 4, "max": 8, "shock": true, "target": "one", "text": "4-8 shock damage. Double on the wet.", "rarity": 1, "price": 35, "tier": 2},
 	"wirefloor": {"name": "Live Wire Floor", "cost": 2, "min": 1, "max": 3, "shock": true, "target": "all", "text": "1-3 shock damage to everyone. Double on the wet.", "rarity": 1, "price": 40, "tier": 2},
 	# Bleed: damage that keeps coming, room after room.
-	"razor": {"name": "Razor Wire", "cost": 1, "min": 1, "max": 2, "bleed": 1, "target": "one", "text": "1-2 damage. They bleed 1 entering each room.", "rarity": 0, "price": 25, "tier": 1},
+	"razor": {"name": "Razor Wire", "cost": 1, "min": 1, "max": 2, "bleed": 1, "target": "one", "text": "1-2 damage. They bleed 1 entering each room.", "rarity": 0, "price": 25, "tier": 0},
 	"leeches": {"name": "Leech Tank", "cost": 1, "bleed": 2, "target": "one", "text": "No damage now. They bleed 2 entering each room.", "rarity": 1, "price": 30, "tier": 2},
 	# Shock value: deaths as a business plan.
 	"guillotine": {"name": "Budget Guillotine", "cost": 2, "min": 8, "max": 16, "target": "one", "text": "8-16 damage. It was on sale.", "rarity": 1, "price": 35, "tier": 2},
@@ -270,10 +270,17 @@ const CARDS := {
 	"pep": {"name": "Pep Talk", "cost": 1, "calm": 1, "target": "all", "text": "No damage. Everyone's defiance falls by 1.", "rarity": 0, "price": 30, "tier": 3},
 	"scapegoat": {"name": "The Scapegoat", "cost": 1, "rile": 3, "cow": 2, "target": "one", "text": "No damage. Their defiance rises by 3. Everyone else's falls by 2.", "rarity": 1, "price": 30, "tier": 3},
 	# Defiance: a grudge is a resource.
-	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "rarity": 1, "price": 25, "tier": 2},
+	"hush": {"name": "Hush Money", "cost": 1, "calm": 2, "target": "one", "text": "No damage. Their defiance falls by 2.", "rarity": 1, "price": 25, "tier": 0},
 	"example": {"name": "Make an Example", "cost": 2, "min": 3, "max": 6, "cow": 1, "target": "one", "text": "3-6 damage. Everyone else's defiance falls by 1.", "rarity": 1, "price": 35, "tier": 2},
 	"openmic": {"name": "Open Mic", "cost": 0, "spotlight": 2.0, "rile": 2, "target": "one", "text": "No damage. Their hits this room count triple. Their defiance rises by 2.", "rarity": 1, "price": 30, "tier": 2},
 	"montage": {"name": "Tearful Montage", "cost": 1, "death_bonus": 1.0, "target": "none", "text": "Deaths this room pay double.", "rarity": 1, "price": 30, "tier": 2},
+	# What the first trees unlock now that their old cards are open from the start.
+	"slots": {"name": "One-Armed Bandit", "cost": 2, "coin": 14, "target": "one", "text": "50%: 14 damage. 50%: nothing. Pull the lever.", "rarity": 1, "price": 30, "tier": 1},
+	"wheel": {"name": "Wheel of Misfortune", "cost": 1, "min": 1, "max": 10, "extremes": true, "target": "one", "text": "1 damage or 10. Nothing between.", "rarity": 1, "price": 30, "tier": 1},
+	"dunktank": {"name": "Dunk Tank", "cost": 1, "min": 2, "max": 4, "wet": true, "target": "one", "text": "2-4 damage. They're wet.", "rarity": 0, "price": 25, "tier": 1},
+	"prod": {"name": "Cattle Prod", "cost": 0, "min": 2, "max": 2, "shock": true, "target": "one", "text": "Exactly 2 shock damage. Double on the wet.", "rarity": 1, "price": 30, "tier": 1},
+	"rosebush": {"name": "The Rose Bush", "cost": 1, "min": 1, "max": 1, "bleed": 2, "target": "one", "text": "1 damage. They bleed 2 entering each room.", "rarity": 1, "price": 30, "tier": 1},
+	"icepack": {"name": "Ice Pack", "cost": 1, "heal_min": 3, "heal_max": 3, "chill": 2, "target": "one", "text": "Heal 3. Their next hit deals +2.", "rarity": 0, "price": 25, "tier": 1},
 	# The Writers' Room: better drafts, and the cards a season is remembered for.
 	"cameratwo": {"name": "Camera Two", "cost": 0, "closeup": true, "target": "one", "text": "No damage. The close-up moves to them: their hits count +50% this room.", "rarity": 1, "price": 30, "tier": 4},
 	"surgeon": {"name": "Keyhole Surgery", "cost": 1, "min": 4, "max": 4, "target": "one", "text": "Exactly 4 damage.", "rarity": 2, "price": 50, "tier": 4},
@@ -326,16 +333,19 @@ const ROOMS := {
 	"blades": {"name": "BLADE HALL", "text": "Single-target hits can roll 2 higher.", "single_max": 2, "tier": 0},
 	"splash": {"name": "THE SPLASH ZONE", "text": "Everyone enters wet: their next shock hit is doubled.", "enter_wet": true, "tier": 0},
 	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1},
-	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 1},
-	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 1},
-	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 1},
-	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 1},
-	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 1},
+	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 0},
+	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 0},
+	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 0},
+	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 0},
+	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 0},
 	"gallery": {"name": "THE VIEWING GALLERY", "text": "The audience is right there: gasps pay +50% here.", "gasp_bonus": 0.5, "tier": 3},
 	"armoury": {"name": "THE PROP ARMOURY", "text": "Draw 1 more card on the way in.", "draw": 1, "tier": 3},
 	"ballpit": {"name": "THE BALL PIT", "text": "Hit-everyone cards deal +1 here.", "all_bonus": 1, "tier": 3},
 	"chapel": {"name": "THE CHAPEL OF REST", "text": "Deaths here pay double. Everyone's defiance falls by 1 on the way in.", "death_bonus": 1.0, "enter_calm": 1, "tier": 3},
 	"lift": {"name": "THE SERVICE LIFT", "text": "1 less airtime, but every hit is worth +50% spectacle.", "airtime": -1, "room_bonus": 0.5, "tier": 3},
+	"kitchen": {"name": "THE STUDIO KITCHEN", "text": "Everyone enters wet and chilled: their next hit deals +1, and the next shock hit is doubled.", "enter_wet": true, "enter_chill": 1, "tier": 1},
+	"gantry": {"name": "THE LIGHTING GANTRY", "text": "The healthiest contestant is in the spotlight: their hits count double.", "spotlight_highest": true, "tier": 1},
+	"press": {"name": "THE PRESS ROOM", "text": "The cameras are hungry: the close-up's hits count triple here, not +50%.", "closeup_bonus": 2.0, "tier": 1},
 	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0},
 }
 
@@ -427,7 +437,7 @@ const ENCOUNTERS := {
 		{"label": "SPRING A TRAP", "text": "Everyone takes 1-3 damage. +30,000 viewers. Defiance rises by 2.", "damage": [1, 3], "viewers": 30000, "defiance": 2, "trust": -1},
 		{"label": "CUT TO COMMERCIAL", "text": "+$15. Nobody sees a thing.", "budget": 15},
 	]},
-	"blindspot": {"tier": 1, "name": "A CAMERA BLIND SPOT", "text": "The group has found a corner the cameras can't see, and sat down in it.", "options": [
+	"blindspot": {"tier": 0, "name": "A CAMERA BLIND SPOT", "text": "The group has found a corner the cameras can't see, and sat down in it.", "options": [
 		{"label": "LET THEM REST", "text": "Everyone heals 3. 1 less airtime in the next room.", "heal": 3, "airtime": -1, "trust": 1},
 		{"label": "FLUSH THEM OUT", "text": "Everyone takes 1 damage. +1 airtime in the next room. Defiance rises by 1.", "damage": [1, 1], "airtime": 1, "defiance": 1},
 		{"label": "PRETEND YOU DIDN'T SEE", "text": "Everyone's defiance falls by 1.", "defiance": -1, "trust": 1},
@@ -437,10 +447,20 @@ const ENCOUNTERS := {
 		{"label": "DO IT TWICE", "text": "+$60. Everyone takes 2-4 damage. Defiance rises by 1.", "budget": 60, "damage": [2, 4], "defiance": 1},
 		{"label": "DECLINE POLITELY", "text": "Nothing happens.", "trust": 1},
 	]},
-	"contraband": {"tier": 1, "name": "CONTRABAND", "text": "One of them has been hiding a first-aid kit since the green room.", "options": [
+	"contraband": {"tier": 0, "name": "CONTRABAND", "text": "One of them has been hiding a first-aid kit since the green room.", "options": [
 		{"label": "CONFISCATE IT", "text": "A Bandage Drone goes into your hand. Defiance rises by 1.", "card": "bandage", "defiance": 1},
 		{"label": "LET THEM USE IT", "text": "Your weakest contestant heals 5. Everyone's defiance falls by 1.", "heal_lowest": 5, "defiance": -1, "trust": 1},
 		{"label": "MAKE IT A SEGMENT", "text": "+15,000 viewers. Everyone heals 2.", "viewers": 15000, "heal": 2},
+	]},
+	"tour": {"tier": 1, "name": "A STUDIO TOUR", "text": "A tour group has taken a wrong turn into the corridor and is filming everything on their phones.", "options": [
+		{"label": "PUT ON A SHOW", "text": "Everyone takes 1-2 damage. +15,000 viewers.", "damage": [1, 2], "viewers": 15000},
+		{"label": "SELL THEM MERCHANDISE", "text": "+$20. Everyone's defiance rises by 1.", "budget": 20, "defiance": 1},
+		{"label": "LET THEM PASS", "text": "Nothing happens. One of them waves.", "trust": 1},
+	]},
+	"catering": {"tier": 1, "name": "THE CATERING TROLLEY", "text": "Someone has left the crew's lunch in the corridor. The contestants have seen it.", "options": [
+		{"label": "LET THEM EAT", "text": "Everyone heals 3. Everyone's defiance falls by 1.", "heal": 3, "defiance": -1, "trust": 1},
+		{"label": "TAKE IT FOR THE CREW", "text": "+$10. Everyone's defiance rises by 1.", "budget": 10, "defiance": 1},
+		{"label": "BOOBY-TRAP THE SANDWICHES", "text": "Everyone takes 1-3 damage. +20,000 viewers. Defiance rises by 1.", "damage": [1, 3], "viewers": 20000, "defiance": 1, "trust": -1},
 	]},
 	"fan": {"tier": 3, "name": "A FAN WHO GOT IN", "text": "Someone in a homemade T-shirt has got past security and is hugging your contestants one at a time.", "options": [
 		{"label": "AIR THE HUGS", "text": "+15,000 viewers. Everyone heals 1.", "viewers": 15000, "heal": 1},

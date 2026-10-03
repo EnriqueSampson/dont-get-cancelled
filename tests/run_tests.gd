@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -592,7 +592,7 @@ func _test_network_tree() -> void:
 	_check(profile.owns(Network.ROOT) and profile.revealed("shelf2") and not profile.revealed("idle1") and not profile.can_buy("shelf2"), "a new profile owns the pilot, sees one step ahead and can afford nothing")
 	profile.royalties = 100
 	_check(profile.buy("shelf2") and profile.royalties == 70 and profile.rerun_slots() == Network.RERUN_SLOTS + 2 and profile.revealed("idle1") and not profile.buy("shelf2"), "buying a node spends royalties, applies it and reveals what's behind it")
-	_check(not profile.buy("royalty1") and profile.buy("precision") and profile.unlocks().has("tack") and profile.buy("budget1") and is_equal_approx(profile.perk("budget"), 20.0), "nodes unlock content and add up as perks; a hidden node can't be bought")
+	_check(not profile.buy("royalty1") and profile.buy("precision") and profile.unlocks().has("half") and profile.buy("budget1") and is_equal_approx(profile.perk("budget"), 20.0), "nodes unlock content and add up as perks; a hidden node can't be bought")
 	profile.royalties = 500
 	for node_id: String in ["heal", "cutting", "offers", "wardrobe"]:
 		profile.buy(node_id)
@@ -602,7 +602,7 @@ func _test_network_tree() -> void:
 
 func _test_profile_seasons() -> void:
 	var fresh := Season.new(41, Profile.new())
-	_check(fresh.pool_ids(Content.CARDS).size() == 14 and fresh.pool_ids(Content.SPONSORS).size() == 5 and fresh.pool_ids(Content.ENCOUNTERS).size() == 3 and fresh.budget == 0, "a new showrunner's season has only the starting pool")
+	_check(fresh.pool_ids(Content.CARDS).size() == 23 and fresh.pool_ids(Content.SPONSORS).size() == 5 and fresh.pool_ids(Content.ENCOUNTERS).size() == 5 and fresh.budget == 0, "a new showrunner's season has only the starting pool")
 	fresh.begin_episode()
 	_check(fresh.episode.rooms.size() == Content.ROOMS_PER_EPISODE and fresh.episode.rooms.all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "and only the starting rooms")
 	var veteran := Profile.new()
@@ -610,7 +610,7 @@ func _test_profile_seasons() -> void:
 	for node_id: String in ["budget1", "casting", "budget2", "hand", "heal", "cutting", "offers", "precision", "sales1", "sales2", "sales3", "slot4", "rooms1"]:
 		veteran.buy(node_id)
 	var season := Season.new(42, veteran)
-	_check(season.budget == 50 and season.sponsor_slots == Content.MAX_SPONSOR_SLOTS and season.can_cut and not season.can_stitch and season.pool_ids(Content.CARDS).has("tack") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
+	_check(season.budget == 50 and season.sponsor_slots == Content.MAX_SPONSOR_SLOTS and season.can_cut and not season.can_stitch and season.pool_ids(Content.CARDS).has("half") and season.pool_ids(Content.ROOMS).has("boiler") and (season.shop_offers()["cards"] as Array).size() == 4 and is_equal_approx(season.heal_between_episodes(), Content.HEAL_BETWEEN_EPISODES + 0.1), "the Network's nodes shape a season: budget, slots, pool, shop and healing")
 	_check(season.casting_call().size() == season.group_size + Content.CASTING_EXTRA + 1, "and its casting calls")
 	season.begin_episode()
 	_check(season.episode.hand.size() == Content.OPENING_HAND + 1, "and its opening hand")
@@ -775,14 +775,14 @@ func _test_season_save() -> void:
 		contestant.spectacle = 50.0
 		contestant.hp = 4
 	season.end_episode()
-	season.buy_card("tack")
+	season.buy_card("half")
 	season.casting_call()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
 	var resumed := Season.from_dict(saved, profile)
 	var same := resumed.episode_index == 1 and resumed.budget == season.budget and resumed.total_viewers == season.total_viewers and resumed.deck == season.deck and resumed.trust == season.trust
 	same = same and resumed.cast.size() == season.cast.size() and resumed.candidates.size() == season.candidates.size() and resumed.group.size() == season.group_size
 	same = same and resumed.group[0].display_name == season.group[0].display_name and resumed.group[0].hp == season.group[0].hp and resumed.group[0].fame == 1
-	same = same and resumed.desks_running() == season.desks_running() and resumed.my_rank() == season.my_rank() and resumed.pool_ids(Content.CARDS).has("tack")
+	same = same and resumed.desks_running() == season.desks_running() and resumed.my_rank() == season.my_rank() and resumed.pool_ids(Content.CARDS).has("half")
 	_check(same, "a season saved between episodes comes back as it was")
 	_check(resumed.rng.randi() == season.rng.randi() and resumed.begin_episode().rooms == season.begin_episode().rooms, "down to what it will roll next")
 	profile.season_in_progress = saved
@@ -2293,6 +2293,39 @@ func _test_rarity() -> void:
 	var back := _play(stunt, "revive", -1)
 	_check(mortal.is_alive() and mortal.hp == 5 and is_equal_approx(mortal.spectacle, spectacle) and back.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "revived") and stunt.last_dead() == null and stunt.deaths_here == 1, "and they get up, with everything that was done to them still counting")
 	_check(Content.close_call_multiplier(mortal.hp, mortal.max_hp, []) > 1.0 and stunt.payout(mortal) > 0, "alive again, they pay by how close to death they are")
+	_finished = true
+
+
+func _test_first_season() -> void:
+	# A new showrunner's season has more to it.
+	var fresh := Season.new(8, Profile.new())
+	var middle := fresh.pool_ids(Content.ROOMS).filter(func(room_id: String) -> bool: return room_id != Content.FIRST_ROOM and room_id != Content.LAST_ROOM)
+	var kinds := {}
+	for card_id in fresh.pool_ids(Content.CARDS):
+		kinds[str(DeskPanel.mark(Content.CARDS[card_id])["kind"])] = true
+	_check(middle.size() >= 7 and kinds.has("Water") and kinds.has("Shock") and kinds.has("Bleeding") and kinds.has("Defiance") and kinds.has("A wide roll"), "a first season has seven rooms to go through and a card of every kind (%d rooms, %s)" % [middle.size(), str(kinds.keys())])
+	var routes := fresh.routes()
+	_check(routes[0]["rooms"] != routes[1]["rooms"] or routes[1]["rooms"] != routes[2]["rooms"], "so tonight's three episodes can go different ways")
+	# The new rooms.
+	var weak := _contestant("", 10)
+	var strong := _contestant("", 30)
+	var gantry := _episode([weak, strong], ["laser"], [], ["gantry"])
+	_check(is_equal_approx(gantry.spectacle_weight(strong), 2.0) and is_equal_approx(gantry.spectacle_weight(weak), 1.0), "the Lighting Gantry spotlights the healthiest")
+	var press := _episode([weak, strong], ["laser"], [], ["press"], 9, {"closeup": true})
+	_check(is_equal_approx(press.spectacle_weight(press.closeup), 3.0), "the Press Room makes the close-up triple")
+	var kitchen := _episode([weak], ["buzzer"], [], ["kitchen"])
+	_check(weak.wet and weak.chill == 1 and kitchen.damage_range("buzzer", weak) == Vector2i(6, 8), "the Studio Kitchen sends everyone in wet and chilled")
+	# And the cards the first trees unlock now.
+	var test := _contestant("", 30)
+	var cards := _episode([test], ["slots", "wheel", "dunktank", "prod", "rosebush", "icepack"], [], [])
+	cards.hand.assign(["slots", "wheel", "dunktank", "prod", "rosebush", "icepack"])
+	_check(cards.damage_range("wheel", test) == Vector2i(1, 10) and cards.damage_range("prod", test) == Vector2i(2, 2) and cards.damage_range("slots", test) == Vector2i(0, 14), "the new cards roll what they say")
+	_play(cards, "rosebush", 0)
+	_play(cards, "dunktank", 0)
+	_check(test.bleed == 2 and test.wet, "the Rose Bush makes them bleed, the Dunk Tank makes them wet")
+	test.hp = 20
+	_play(cards, "icepack", 0)
+	_check(test.hp == 23 and test.chill == 2, "an Ice Pack heals and sets up the next hit")
 	_finished = true
 
 

@@ -167,7 +167,7 @@ func _run(path: String) -> void:
 		_check(_flow.profile.owns("yourdesk") and not ((wall[0] as Monitor).get("_tape") as Node3D).visible, "the room changes as soon as a node is bought: Your Desk services the sets")
 		_flow.profile.royalties = 30
 	_flow.call("_new_season", "standard")
-	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("tack"), "a season opens on the casting call, with what the Network has unlocked")
+	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("half"), "a season opens on the casting call, with what the Network has unlocked")
 	_flow.call("_start_episode", false)
 	_check(int(_flow.profile.season_in_progress.get("episode_index", -1)) == 0, "the season is saved as each episode starts")
 	_flow.call("_open_network", {})
@@ -606,7 +606,7 @@ func _run_first_day(path: String) -> void:
 	_check(_flow.overlay.producer_notes.has("routes") and _flow.season.routes().size() == 3 and _flow.season.route == 2, "then tonight's episode is picked from three")
 	_flow.call("_start_episode", false)
 	_check(_flow.episode.themes == night["themes"] and _flow.episode.themes.size() == 2 and _flow.episode.head_start == int(night["head_start"]) and _flow.episode.head_start > 0, "and the dangerous one opens with both its themes and viewers already watching")
-	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3 and _flow.episode.closeup != null, "after that she is gone for good, and the season carries on")
+	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3 and (_flow.episode.closeup != null or _flow.episode.twist_has("no_closeup")), "after that she is gone for good, and the season carries on")
 	# Sent away.
 	_flow.profile.seen.erase(ShowFlow.ORIENTATION_SEEN)
 	_flow.call("_begin_first_day")

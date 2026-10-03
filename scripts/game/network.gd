@@ -87,15 +87,15 @@ const NODES := {
 	"celebrity": {"name": "CELEBRITY SEASON", "text": "A new format.", "cost": 80, "requires": ["wardrobe"], "at": Vector2i(2, 5), "format": "celebrity"},
 	"shoestring": {"name": "SHOESTRING SEASON", "text": "A new format.", "cost": 80, "requires": ["hand"], "at": Vector2i(1, 5), "format": "shoestring"},
 	# Cards.
-	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["tack", "half", "trustfall"]},
-	"medical": {"name": "THE MEDICAL WING", "cost": 40, "requires": ["precision"], "at": Vector2i(3, 2), "unlocks": ["adrenaline", "wind"]},
-	"sharp": {"name": "SHARP OBJECTS", "cost": 55, "requires": ["medical"], "at": Vector2i(3, 3), "unlocks": ["razor", "leeches"]},
-	"labour": {"name": "LABOUR RELATIONS", "cost": 70, "requires": ["sharp"], "at": Vector2i(3, 4), "unlocks": ["hush", "example", "openmic", "riot", "goodcop", "ppv"]},
-	"chaos": {"name": "STANDARDS & MALPRACTICE", "cost": 30, "requires": ["pilot"], "at": Vector2i(4, 1), "unlocks": ["mystery", "dice"]},
+	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["half", "trustfall"]},
+	"medical": {"name": "THE MEDICAL WING", "cost": 40, "requires": ["precision"], "at": Vector2i(3, 2), "unlocks": ["icepack", "wind"]},
+	"sharp": {"name": "SHARP OBJECTS", "cost": 55, "requires": ["medical"], "at": Vector2i(3, 3), "unlocks": ["leeches", "rosebush"]},
+	"labour": {"name": "LABOUR RELATIONS", "cost": 70, "requires": ["sharp"], "at": Vector2i(3, 4), "unlocks": ["example", "openmic", "riot", "goodcop", "ppv"]},
+	"chaos": {"name": "STANDARDS & MALPRACTICE", "cost": 30, "requires": ["pilot"], "at": Vector2i(4, 1), "unlocks": ["slots", "wheel"]},
 	"chaos2": {"name": "LIVE WITHOUT A NET", "cost": 55, "requires": ["chaos"], "at": Vector2i(4, 2), "unlocks": ["dare", "sudden"]},
 	"shock": {"name": "SHOCK VALUE", "cost": 80, "requires": ["chaos2"], "at": Vector2i(4, 3), "unlocks": ["guillotine", "montage"]},
 	"bloodsport": {"name": "BLOOD SPORT", "text": "A new format.", "cost": 120, "requires": ["shock"], "at": Vector2i(4, 4), "format": "bloodsport"},
-	"water": {"name": "WATERWORKS", "cost": 35, "requires": ["pilot"], "at": Vector2i(5, 1), "unlocks": ["bucket", "sprinklers", "buzzer"]},
+	"water": {"name": "WATERWORKS", "cost": 35, "requires": ["pilot"], "at": Vector2i(5, 1), "unlocks": ["dunktank", "prod"]},
 	"electric": {"name": "THE ELECTRICIANS", "cost": 60, "requires": ["water"], "at": Vector2i(5, 2), "unlocks": ["toaster", "wirefloor"]},
 	"cooler": {"name": "THE WATER COOLER", "cost": 45, "requires": ["electric"], "at": Vector2i(5, 3), "unlocks": ["fanmail", "lunch", "phone", "medic"], "prop": "cooler"},
 	# Sponsors.
@@ -104,10 +104,10 @@ const NODES := {
 	"sales3": {"name": "GLOBAL SALES", "cost": 85, "requires": ["sales2"], "at": Vector2i(6, 3), "unlocks": ["cola", "batteries", "carpet", "obituary", "agent"]},
 	"slot4": {"name": "A FOURTH AD SLOT", "text": "Every season can hold a fourth sponsor.", "cost": 150, "requires": ["sales3"], "at": Vector2i(6, 4), "perks": {"sponsor_slots": 1}},
 	# Rooms and corridors.
-	"rooms1": {"name": "THE EAST WING", "cost": 30, "requires": ["pilot"], "at": Vector2i(7, 1), "unlocks": ["boiler", "infirmary"]},
-	"rooms2": {"name": "THE WEST WING", "cost": 50, "requires": ["rooms1"], "at": Vector2i(7, 2), "unlocks": ["lounge", "confessional"]},
-	"rooms3": {"name": "THE BASEMENT", "cost": 70, "requires": ["rooms2"], "at": Vector2i(7, 3), "unlocks": ["dark", "locker"]},
-	"corridors": {"name": "THE BACK CORRIDORS", "cost": 60, "requires": ["rooms3"], "at": Vector2i(7, 4), "unlocks": ["blindspot", "contraband", "door"]},
+	"rooms1": {"name": "THE EAST WING", "cost": 30, "requires": ["pilot"], "at": Vector2i(7, 1), "unlocks": ["kitchen", "gantry"]},
+	"rooms2": {"name": "THE WEST WING", "cost": 50, "requires": ["rooms1"], "at": Vector2i(7, 2), "unlocks": ["press"]},
+	"rooms3": {"name": "THE BASEMENT", "cost": 70, "requires": ["rooms2"], "at": Vector2i(7, 3), "unlocks": ["dark"]},
+	"corridors": {"name": "THE BACK CORRIDORS", "cost": 60, "requires": ["rooms3"], "at": Vector2i(7, 4), "unlocks": ["door", "tour", "catering"]},
 	# The top of the ladder. Owning it is the loyal ending.
 	"head": {"name": "HEAD OF PROGRAMMING", "text": "The top floor. All royalties are doubled, and the System reports to you.", "cost": 400, "requires": ["royalty1", "budget2", "sales3"], "at": Vector2i(3, 5), "centre": true, "perks": {"royalty_bonus": 1.0}, "prop": "office"},
 	# The Backlot: more of everything the show is made of.

@@ -30,6 +30,9 @@ const PALETTES := {
 	"ballpit": [Color("1d3a4f"), Color("122431")],
 	"chapel": [Color("2e2a33"), Color("19171d")],
 	"lift": [Color("33363b"), Color("1b1d20")],
+	"kitchen": [Color("3a4a52"), Color("232c31")],
+	"gantry": [Color("1c1a24"), Color("100f15")],
+	"press": [Color("27324a"), Color("161d2c")],
 	"finale": [Color("4b1327"), Color("2a0a16")],
 	"corridor": [Color("25222d"), Color("131118")],
 }
@@ -557,6 +560,27 @@ func _draw_room(room_id: String, offset: float) -> void:
 			for leaf in range(3):
 				draw_circle(Vector2(width * (0.05 + leaf * 0.02), ground - height * (0.3 + 0.06 * (leaf % 2))), height * 0.07, Color("4f9a5d"))
 			draw_rect(Rect2(width * 0.28, height * 0.16, width * 0.12, height * 0.2), wall.lightened(0.1))
+		"kitchen":
+			# Counters, cupboards and a hob that glows.
+			draw_rect(Rect2(0.0, ground - height * 0.22, width, height * 0.22), wall.lightened(0.2))
+			for door in range(8):
+				draw_rect(Rect2(width * (0.02 + door * 0.12), height * 0.12, width * 0.1, height * 0.2), wall.lightened(0.12))
+			draw_rect(Rect2(width * 0.62, ground - height * 0.24, width * 0.12, height * 0.03), Color(1.0, 0.45, 0.15, 0.6 + 0.3 * sin(_time * 6.0)))
+		"gantry":
+			draw_line(Vector2(0.0, height * 0.18), Vector2(width, height * 0.18), Color("3a3d46"), 4.0)
+			for lamp in range(4):
+				var swing := sin(_time * 0.9 + lamp * 1.1) * 0.08
+				var at := Vector2(width * (0.12 + lamp * 0.25), height * 0.18)
+				var hang := at + Vector2(sin(swing), cos(swing)) * height * 0.12
+				draw_line(at, hang, Color("3a3d46"), 2.0)
+				draw_rect(Rect2(hang - Vector2(8.0, 0.0), Vector2(16.0, 10.0)), Color("6a6e78"))
+			draw_colored_polygon(PackedVector2Array([Vector2(width * 0.46, height * 0.3), Vector2(width * 0.54, height * 0.3), Vector2(width * 0.66, ground), Vector2(width * 0.34, ground)]), Color(1.0, 0.95, 0.7, 0.08))
+		"press":
+			draw_rect(Rect2(width * 0.38, ground - height * 0.2, width * 0.24, height * 0.2), wall.lightened(0.15))
+			draw_string(BroadcastTheme.HEADLINE_FONT, Vector2(width * 0.38, height * 0.32), "PRESS", HORIZONTAL_ALIGNMENT_CENTER, width * 0.24, roundi(height * 0.14), wall.lightened(0.35))
+			for flash in range(5):
+				if fmod(_time * 2.3 + flash * 0.71, 1.0) < 0.06:
+					draw_circle(Vector2(width * (0.1 + flash * 0.2), height * 0.6), height * 0.05, Color(1, 1, 1, 0.8))
 		"blades":
 			for blade in range(4):
 				var pivot := Vector2(width * (0.1 + blade * 0.27), 0.0)

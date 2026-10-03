@@ -565,7 +565,7 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 func spectacle_weight(target: Contestant) -> float:
 	var weight := (target.spotlight + room_bonus) * (1.0 if twist_has("no_fame") else 1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
 	if target == closeup:
-		weight *= 1.0 + Content.CLOSEUP_BONUS
+		weight *= 1.0 + float(room_data().get("closeup_bonus", Content.CLOSEUP_BONUS))
 	if target.has_trait("dramatic"):
 		weight *= 1.5
 	if target.has_trait("pleader") and target.hp <= Content.NERVE_HP:
@@ -1021,6 +1021,13 @@ func _enter_room() -> Array[Dictionary]:
 		if rule.has("enter_calm"):
 			contestant.defiance = maxi(0, contestant.defiance - int(rule["enter_calm"]))
 	var weakest := _weakest()
+	var strongest: Contestant = null
+	for contestant in alive():
+		if strongest == null or contestant.hp > strongest.hp:
+			strongest = contestant
+	if rule.has("spotlight_highest") and strongest != null:
+		strongest.spotlight += 1.0
+		events.append({"kind": "bonus", "who": strongest, "amount": 0, "text": "%s is in the spotlight" % strongest.display_name})
 	if rule.has("spotlight_lowest") and weakest != null:
 		weakest.spotlight += 1.0
 		events.append({"kind": "bonus", "who": weakest, "amount": 0, "text": "%s is in the spotlight" % weakest.display_name})

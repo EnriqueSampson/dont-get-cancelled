@@ -97,6 +97,53 @@ const SETS := {
 		{"shape": "cone", "size": Vector3(1.3, 0.95, 0.07), "colour": Color("aab2c2"), "shades": [0.0, 0.22, 0.1, 0.32], "tilt": Vector3(180, 0, 0), "centre": true, "at": 0.23, "up": 1.75, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
 		{"shape": "box", "size": Vector3(1.34, 0.12, 0.1), "colour": Color("4a4f5c"), "centre": true, "at": 0.23, "up": 2.2, "pivot": 4.7, "back": 0.5, "copies": 4, "step": 0.18, "step_back": 0.42, "move": {"kind": "swing", "by": 30.0, "speed": 1.7}},
 	]},
+	# A cooking segment's kitchen: counters along the back, the hob on, and
+	# water dripping off the extractor.
+	"kitchen": {"light": {"ambient": 0.6, "colour": Color(1.0, 0.95, 0.85), "key": 0.8}, "props": [
+		{"model": "kenney_furniture_kit/kitchenCabinet", "at": 0.05, "back": 2.9, "copies": 5, "step_x": 0.8},
+		{"model": "kenney_furniture_kit/kitchenStove", "at": 0.05, "x": 4.0, "back": 2.9},
+		{"model": "kenney_furniture_kit/kitchenSink", "at": 0.05, "x": 1.6, "back": 2.9},
+		{"model": "kenney_furniture_kit/kitchenCabinetUpper", "at": 0.05, "up": 1.9, "back": 3.05, "copies": 4, "step_x": 0.8},
+		{"model": "kenney_furniture_kit/hoodModern", "at": 0.05, "x": 4.0, "up": 1.75, "back": 3.0},
+		{"model": "kenney_furniture_kit/kitchenFridge", "at": 0.93, "back": 2.9},
+		{"model": "kenney_furniture_kit/kitchenMicrowave", "at": 0.05, "x": 0.8, "up": 0.92, "back": 2.95},
+		{"model": "kenney_furniture_kit/kitchenBlender", "at": 0.05, "x": 2.4, "up": 0.92, "back": 2.95},
+		{"model": "kenney_furniture_kit/toaster", "at": 0.05, "x": 3.2, "up": 0.92, "back": 2.95},
+		{"shape": "box", "size": Vector3(0.6, 0.05, 0.4), "colour": Color("ff7a2a"), "glow": 2.0, "at": 0.05, "x": 4.0, "up": 0.93, "back": 2.9},
+		{"shape": "sphere", "size": Vector3(0.05, 0.05, 0.05), "colour": Color("9fe3f5"), "at": 0.05, "x": 1.6, "up": 1.6, "back": 2.8, "move": {"kind": "drip", "by": 0.7, "speed": 1.2}},
+		{"shape": "box", "size": Vector3(1.0, 0.02, 7.0), "across": 1.3, "colour": Color("bfe9ff"), "alpha": 0.25, "up": 0.02, "back": 0.6},
+		{"sign": "TODAY: SOMETHING COLD", "at": 0.62, "up": 2.55, "size": 60, "colour": Color(0.9, 0.97, 1.0, 0.55)},
+	]},
+	# Up among the lights: a ladder, a rail, lamps that swing, and one big
+	# lamp picking out whoever is healthiest.
+	"gantry": {"light": {"ambient": 0.35, "key": 0.6}, "props": [
+		{"shape": "box", "size": Vector3(1.0, 0.1, 0.1), "across": 1.2, "colour": Color("2c2f36"), "at": 0.5, "up": 3.2, "back": 1.8},
+		{"shape": "box", "size": Vector3(1.0, 0.06, 0.06), "across": 1.2, "colour": Color("2c2f36"), "at": 0.5, "up": 2.4, "back": 2.6},
+		{"model": "kenney_furniture_kit/lampSquareCeiling", "at": 0.12, "up": 2.7, "pivot": 3.2, "back": 1.8, "copies": 4, "step": 0.25, "move": {"kind": "swing", "by": 6.0, "speed": 0.9}},
+		{"light": Color(1.0, 0.9, 0.6), "energy": 2.2, "range": 4.0, "at": 0.5, "up": 2.8, "back": 1.2, "move": {"kind": "flicker", "speed": 0.7}},
+		{"model": "kenney_platformer_kit/ladder", "tall": 3.2, "at": 0.06, "back": 2.4},
+		{"model": "kenney_platformer_kit/ladder", "tall": 3.2, "at": 0.94, "back": 2.4},
+		{"model": "kenney_furniture_kit/stairsOpen", "at": 0.8, "back": 3.0},
+		{"model": "kenney_platformer_kit/crate", "tall": 0.7, "at": 0.3, "back": 2.9, "copies": 2, "step": 0.12},
+		{"shape": "cone", "size": Vector3(1.6, 3.0, 1.6), "colour": Color(1.0, 0.95, 0.7), "alpha": 0.08, "centre": true, "at": 0.5, "up": 1.5, "back": 1.4},
+		{"sign": "MIND YOUR HEAD", "at": 0.33, "up": 2.0, "size": 56, "colour": Color(1.0, 0.85, 0.3, 0.6)},
+	]},
+	# A press conference: rows of reporters' chairs facing a desk with a
+	# microphone, and the camera flashes going off.
+	"press": {"light": {"ambient": 0.5, "colour": Color(0.92, 0.94, 1.0), "key": 0.8}, "props": [
+		{"model": "kenney_furniture_kit/desk", "at": 0.5, "back": 2.8},
+		{"model": "kenney_furniture_kit/radio", "at": 0.45, "up": 0.78, "back": 2.8},
+		{"model": "kenney_furniture_kit/laptop", "at": 0.56, "up": 0.78, "back": 2.8},
+		{"model": "kenney_furniture_kit/chairDesk", "turn": 180.0, "at": 0.5, "back": 3.3},
+		{"model": "kenney_furniture_kit/chair", "turn": 180.0, "at": 0.08, "back": 1.9, "copies": 3, "step": 0.09},
+		{"model": "kenney_furniture_kit/chair", "turn": 180.0, "at": 0.74, "back": 1.9, "copies": 3, "step": 0.09},
+		{"model": "kenney_furniture_kit/televisionModern", "at": 0.15, "up": 1.4, "back": 3.2},
+		{"model": "kenney_furniture_kit/televisionModern", "at": 0.85, "up": 1.4, "back": 3.2},
+		{"model": "kenney_furniture_kit/coatRackStanding", "at": 0.96, "back": 2.6},
+		{"shape": "box", "size": Vector3(2.2, 0.5, 0.04), "colour": Color("1f2a44"), "at": 0.5, "up": 2.3, "back": 3.25},
+		{"sign": "PRESS", "at": 0.5, "up": 2.18, "back": 3.2, "size": 90, "colour": Color(1.0, 1.0, 1.0, 0.9)},
+		{"shape": "sphere", "size": Vector3(0.12, 0.12, 0.12), "colour": Color("ffffff"), "glow": 6.0, "at": 0.12, "up": 1.3, "back": 1.6, "copies": 5, "step": 0.19, "move": {"kind": "blink", "speed": 2.3, "on": 0.08}},
+	]},
 	# Water over the floor, and more coming.
 	"splash": {"light": {"ambient": 0.5, "colour": Color(0.75, 0.88, 1.0), "key": 0.7}, "props": [
 		{"shape": "box", "size": Vector3(1.0, 0.03, 9.0), "across": 1.3, "colour": Color("40b0ff"), "alpha": 0.42, "up": 0.1, "back": 0.5, "move": {"kind": "bob", "by": 0.03, "speed": 2.0}},
