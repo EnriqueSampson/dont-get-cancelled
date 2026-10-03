@@ -181,12 +181,10 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		# A card that can't be played says why on a strip of tape along its
 		# foot, in red.
 		var reason := episode.blocked_reason(hand_index)
-		var combo := reason.is_empty() and episode.combo_anywhere(episode.hand[hand_index])
-		if (wanted and enabled) or (combo and not wanted):
-			# The orientation's card, or one that would make a combo: a yellow
-			# sticker says so.
+		if wanted and enabled:
+			# The orientation's card: a yellow sticker says so.
 			card.add_child(_slab(Vector2(CARD_SIZE.x * 0.62, 0.02), 0.003, _flat(Color("fff07a")), -CARD_SIZE.y * 0.5 + 0.014))
-			var sticker := _text("PLAY ME" if wanted else "COMBO", 21, DeskPanel.RED_INK, CARD_SIZE.x, DeskPanel.MARKER_FONT)
+			var sticker := _text("PLAY ME", 21, DeskPanel.RED_INK, CARD_SIZE.x, DeskPanel.MARKER_FONT)
 			sticker.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.014, 0.006)
 			card.add_child(sticker)
 		elif not reason.is_empty():

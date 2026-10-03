@@ -83,27 +83,6 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
-## Combos (October 2, 2026)
-
-Several cards already set a contestant up for another: water before a shock card, Frost Vent before any hit, bleeding before Salt in the Wound. Nothing on screen said so. Now those pairs are combos with names, and they pay (`Content.COMBOS`, `Episode.combo_for`):
-
-| Combo | Set up | Cashed in |
-|---|---|---|
-| Electric Slide | wet (Bucket of Water, Sprinkler Test, Fire Hose, the Splash Zone) | a shock card |
-| Cold Snap | chilled (Frost Vent) | any hit |
-| Rub It In | bleeding (Razor Wire, Leech Tank, Broken Glass Floor) | Salt in the Wound |
-| Nail-Biter | terrified (The Dare, Blindfold Round, the Dark Corridor, Stage Fright) | a wide roll: lowest or highest, nothing between |
-| Star Turn | in the spotlight (Guilt Trip, Open Mic, Adrenaline Shot, Sympathy Vote, the Confessional) | any hit |
-| Crowd Pleaser | a bonus on every hit in the room (Laugh Track) | a hit-everyone card |
-
-- **What it pays:** the hit's spectacle counts 25% more (`COMBO_BONUS`), on top of whatever the set-up already did (a shock on the wet is still double). One combo a hit.
-- **Before you play:** a card that would make a combo on someone has a COMBO sticker in the hand, on both desks. Point at it and that contestant's monitor leads its preview with the combo's name ("ELECTRIC SLIDE! · WORTH +11K VIEWERS"), and the worth counts the bonus.
-- **When it lands:** the stage shouts its name, a sting plays (a new cue on the sound desk, "A combo"; the pick is Kenney's HIT05, chosen by name, so listen to it), the monitor flashes it and the System has a line for each. The ratings page lists the combos landed ("COMBOS LANDED: Electric Slide x2 · Star Turn").
-- **What isn't one:** a card that is its own set-up (a spotlight stitched into a hit) is one card, not a combo; a blocked or dodged hit lands none. Another desk's cut-in can make one: the spectacle is yours either way.
-- The handbook has a COMBOS section listing them.
-
-Not built: combo cards. The rarity tiers are where they would go: a rare that makes every shock a combo, a showstopper that pays for every combo landed this episode.
-
 ## Card rarity, and the Writers' Room (October 2, 2026)
 
 Every card now has a rarity: common, uncommon, rare or a showstopper (`"rarity"` on each card, names and shop weights in `Content.RARITIES`).

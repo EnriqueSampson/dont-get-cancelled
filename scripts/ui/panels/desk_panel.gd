@@ -363,9 +363,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		var data: Dictionary = Content.card(episode.hand[hand_index])
 		var reason := episode.blocked_reason(hand_index)
 		var wanted := coach_lock and episode.hand[hand_index] == coached_card
-		# A card that would make a combo on someone says so on a sticker.
-		var tag := "PLAY ME" if wanted and not locked else ("COMBO" if reason.is_empty() and episode.combo_anywhere(episode.hand[hand_index]) else "")
-		var button := card(data, {"reason": reason, "usable": not locked and reason.is_empty() and (wanted or not coach_lock), "tag": tag})
+		var button := card(data, {"reason": reason, "usable": not locked and reason.is_empty() and (wanted or not coach_lock), "tag": "PLAY ME" if wanted and not locked else ""})
 		button.toggle_mode = true
 		button.button_pressed = hand_index == selected
 		button.tooltip_text = str(data["text"])

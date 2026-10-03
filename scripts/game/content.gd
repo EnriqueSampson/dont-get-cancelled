@@ -202,25 +202,6 @@ const PPV_VIEWERS := 40000
 ## stock of the show. Rare ones change how a room is played. A showstopper
 ## changes how an episode is played. The Writers' Room (a tree on the
 ## Network) unlocks the newest of each.
-## Combos: a card that cashes in on what an earlier one set up. When a hit
-## lands on someone in the state a combo asks for, it has the combo's name,
-## and its spectacle counts COMBO_BONUS more. One combo a hit, the first in
-## this list that applies (see Episode.combo_for):
-##   electric     a shock hit on someone wet (it already does double);
-##   coldsnap     any hit on someone chilled (it already deals more);
-##   rubitin      Salt in the Wound on someone bleeding;
-##   nailbiter    a wide roll on someone terrified: lowest or highest;
-##   starturn     any hit on someone in the spotlight;
-##   crowdpleaser a hit-everyone card in a room with a bonus on every hit.
-const COMBO_BONUS := 0.25
-const COMBOS := {
-	"electric": {"name": "ELECTRIC SLIDE", "how": "Wet, then a shock card.", "quip": "Water and electricity. The audience has been waiting all night for that."},
-	"coldsnap": {"name": "COLD SNAP", "how": "Chilled, then any hit.", "quip": "Frozen, then smashed. Textbook."},
-	"rubitin": {"name": "RUB IT IN", "how": "Bleeding, then Salt in the Wound.", "quip": "Salt, meet wound. The focus group is weeping with joy."},
-	"nailbiter": {"name": "NAIL-BITER", "how": "Terrified, then a wide roll: it lands on its lowest or its highest.", "quip": "All or nothing, live. This is why people watch."},
-	"starturn": {"name": "STAR TURN", "how": "In the spotlight, then any hit.", "quip": "Lit, framed and flattened. Beautiful television."},
-	"crowdpleaser": {"name": "CROWD PLEASER", "how": "A room bonus on every hit (Laugh Track), then a hit-everyone card.", "quip": "Everyone, at once, with the laugh track on. Comedy."},
-}
 ## The rarities, commonest first: the name, and how likely the shop is to
 ## offer one (against the others it could offer).
 const RARITIES: Array[Dictionary] = [

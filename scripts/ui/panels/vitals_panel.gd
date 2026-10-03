@@ -349,10 +349,6 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	# The second line is the answer to "why this card, on them?": what the
 	# hit would add to (or take from) tonight's viewers.
 	var worth := worth_text(episode.hit_worth(card_id, _contestant))
-	# A hit that cashes in on what was set up says so first.
-	var combo := episode.combo_for(data, _contestant)
-	if not combo.is_empty() and not _contestant.shielded:
-		worth = "%s!  ·  %s" % [Content.COMBOS[combo]["name"], worth]
 	if _contestant.shielded:
 		_set_preview("SHIELDED  ·  THIS HIT IS BLOCKED", BroadcastTheme.CYAN)
 	elif risk >= 0.999:

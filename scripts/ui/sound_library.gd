@@ -61,7 +61,6 @@ const CUES := {
 	"target_met": {"group": 3, "name": "Target met", "about": "The ratings are in and the episode passed.", "banks": ["jingles"], "pick": "jingles/jingles_PIZZI02", "db": -4.0},
 	"renewed": {"group": 3, "name": "Renewed", "about": "The season's last episode passes.", "banks": ["jingles"], "pick": "jingles/jingles_SAX02", "db": 3.0},
 	"cancelled": {"group": 3, "name": "Cancelled", "about": "The show is cancelled.", "banks": ["jingles"], "pick": "jingles/jingles_SAX01", "db": 2.0},
-	"combo": {"group": 3, "name": "A combo", "about": "A card cashes in on what an earlier one set up: Electric Slide, Cold Snap and the rest.", "banks": ["jingles", "interface"], "pick": "jingles/jingles_HIT05", "db": -2.0},
 	"cut_in": {"group": 3, "name": "Another desk cuts in", "about": "A rival showrunner plays a hazard on your group.", "banks": ["jingles", "interface"], "pick": "jingles/jingles_NES03", "db": -6.0},
 	"say_start": {"group": 4, "name": "An episode starts", "about": "The group walks into the Green Room.", "banks": ["voice"], "pick": "voice/female_ready", "db": -4.0},
 	"say_finale": {"group": 4, "name": "The Finale Stage", "about": "The group walks into the last room.", "banks": ["voice"], "pick": "voice/female_final_round", "db": -4.0},

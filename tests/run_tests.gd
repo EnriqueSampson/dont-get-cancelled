@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_combos]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -50,7 +50,7 @@ func _test_hits_and_perks() -> void:
 	var spot := Episode.new([dramatic] as Array[Contestant], ["guilt", "laser"] as Array[String], [], rng)
 	spot.play(spot.hand.find("guilt"), 0)
 	spot.play(spot.hand.find("laser"), 0)
-	_check(is_equal_approx(dramatic.spectacle, 2.0 * 2.0 * 1.5 * (1.0 + Content.COMBO_BONUS)), "Guilt Trip doubles spectacle; dramatic adds half again; the hit after it is a star turn")
+	_check(is_equal_approx(dramatic.spectacle, 2.0 * 2.0 * 1.5), "Guilt Trip doubles spectacle; dramatic adds half again")
 	var chilled := _contestant("tough", 20)
 	var preview := Episode.new([chilled] as Array[Contestant], ["blade"] as Array[String], ["splat"], rng)
 	chilled.chill = 3
@@ -1151,7 +1151,7 @@ func _test_defiance_build() -> void:
 	_check(angry.defiance == 1 and angry.hp == 20, "Hush Money takes 2 off a contestant's defiance")
 	_play(episode, "openmic", 0)
 	_play(episode, "laser", 0)
-	_check(angry.defiance == 3 and is_equal_approx(angry.spectacle, 2.0 * 3.0 * (1.0 + Content.COMBO_BONUS)), "Open Mic triples their hits for the room and riles them")
+	_check(angry.defiance == 3 and is_equal_approx(angry.spectacle, 2.0 * 3.0), "Open Mic triples their hits for the room and riles them")
 	_play(episode, "example", 0)
 	_check(angry.hp < 18 and angry.defiance == 3 and other.defiance == 1, "Make an Example hurts one and cows the rest")
 	var first := _contestant("plain", 20)
@@ -2293,56 +2293,6 @@ func _test_rarity() -> void:
 	var back := _play(stunt, "revive", -1)
 	_check(mortal.is_alive() and mortal.hp == 5 and is_equal_approx(mortal.spectacle, spectacle) and back.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "revived") and stunt.last_dead() == null and stunt.deaths_here == 1, "and they get up, with everything that was done to them still counting")
 	_check(Content.close_call_multiplier(mortal.hp, mortal.max_hp, []) > 1.0 and stunt.payout(mortal) > 0, "alive again, they pay by how close to death they are")
-	_finished = true
-
-
-func _test_combos() -> void:
-	# Each combo, set up and cashed in.
-	var cases := [
-		["electric", "bucket", "buzzer", "one"],
-		["coldsnap", "frost", "pit", "one"],
-		["rubitin", "razor", "salt", "one"],
-		["nailbiter", "dare", "mystery", "one"],
-		["starturn", "guilt", "pit", "one"],
-		["crowdpleaser", "laugh", "papercuts", "all"],
-	]
-	var all_landed := true
-	for case: Array in cases:
-		var who := _contestant("", 30)
-		var episode := _episode([who], [str(case[1]), str(case[2])], [], [])
-		_check(episode.combo_for(Content.card(str(case[2])), who).is_empty() or case[0] == "nailbiter", "(%s isn't there before its set-up)" % case[0])
-		_play(episode, str(case[1]), 0 if Content.card(str(case[1]))["target"] == "one" else -1)
-		var made := episode.combo_for(Content.card(str(case[2])), who)
-		var marked := episode.combo_anywhere(str(case[2]))
-		var before := who.spectacle
-		var events := _play(episode, str(case[2]), 0 if str(case[3]) == "one" else -1)
-		var combo_event := events.filter(func(event: Dictionary) -> bool: return str(event["kind"]) == "combo")
-		all_landed = all_landed and made == str(case[0]) and marked and combo_event.size() == 1 and str(combo_event[0]["combo"]) == str(case[0]) and who.spectacle > before and episode.combos == [str(Content.COMBOS[case[0]]["name"])]
-		if not all_landed:
-			_check(false, "%s: made %s, marked %s, events %d" % [case[0], made, marked, combo_event.size()])
-			break
-	_check(all_landed, "every combo is made by its set-up, marked on the card, and named when it lands")
-	# The bonus, exactly.
-	var plain := _contestant("", 30)
-	var frozen := _contestant("", 30)
-	var pair := _episode([plain, frozen], ["laser", "laser", "frost"], [], [])
-	frozen.chill = 3
-	_play(pair, "laser", 0)
-	var worth := pair.hit_worth("laser", frozen)
-	var paid_before := pair.payout(frozen)
-	_play(pair, "laser", 1)
-	_check(is_equal_approx(plain.spectacle, 2.0) and is_equal_approx(frozen.spectacle, 5.0 * (1.0 + Content.COMBO_BONUS)) and frozen.chill == 0 and pair.payout(frozen) - paid_before == worth.x, "a combo's spectacle counts a quarter more, uses the set-up up, and the preview's worth includes it")
-	# A card that is its own set-up is not a combo.
-	var lit := _contestant("", 20)
-	var own := _episode([lit], [Content.stitch("laser", "guilt")], [], [])
-	var own_events := _play(own, own.hand[0], 0)
-	_check(not own_events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "combo"), "a spotlight sewn into a hit is one card, not a combo")
-	# A dodge or a block is no combo.
-	var slippery := _contestant("", 20)
-	slippery.shielded = true
-	slippery.chill = 2
-	var blocked := _episode([slippery], ["pit"], [], [])
-	_check(not _play(blocked, "pit", 0).any(func(event: Dictionary) -> bool: return str(event["kind"]) == "combo") and blocked.combos.is_empty(), "a blocked hit lands no combo")
 	_finished = true
 
 
