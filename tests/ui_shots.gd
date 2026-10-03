@@ -302,6 +302,10 @@ func _run() -> void:
 		episode.contestants[2].hp = 0
 		episode.contestants[3].on_segment = true
 		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "bandage", "bigredbutton"])
+		# A night the audience is already buzzing about, and a sponsor that grows.
+		episode.buzz = 1.35
+		flow.season.sponsors = ["splat", "tally", "riot"]
+		flow.season.moments = 3
 		flow.call("_refresh")
 		# Someone speaking, over the room's rule.
 		flow.programme.stage.say(1, "Can I phone a friend?")
