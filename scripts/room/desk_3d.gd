@@ -25,6 +25,8 @@ const BUTTON_SIZE := Vector2(0.17, 0.13)
 const ROW_CENTRE := -0.02
 const BUTTON_X := 0.605
 const AIRTIME_X := -0.655
+## How wide the block of airtime notes under the dots is, in metres.
+const NOTES_WIDTH := 0.13
 const LIFT := 0.014
 const TEXT_PIXEL := 0.00042
 ## An index card's ruling: how far down the card the red line is, as a
@@ -94,8 +96,17 @@ func _init() -> void:
 		_dot_row.add_child(dot)
 		_dots.append(dot)
 	set_process(false)
-	_notes = _text("", 20, BroadcastTheme.MAGENTA.lightened(0.25), 0.17)
-	_notes.position = Vector3(AIRTIME_X, CARD_SIZE.y * 0.5 - 0.012, 0.0)
+	# What changes airtime, in plain type a size up from the rest of the desk,
+	# outlined so it reads over the desk and through the room's grade.
+	# The block starts at the left of the airtime dots and reads rightward,
+	# so it stays on the screen.
+	_notes = _text("", 34, Color("f3e9d2"), NOTES_WIDTH, ThemeDB.fallback_font)
+	_notes.outline_size = 12
+	_notes.outline_modulate = Color(0.02, 0.01, 0.04, 0.9)
+	_notes.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_notes.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_notes.line_spacing = -2.0
+	_notes.position = Vector3(AIRTIME_X - 0.085 + NOTES_WIDTH * 0.5, CARD_SIZE.y * 0.5 - 0.004, 0.0)
 	_face(_notes)
 	add_child(_notes)
 	_button = Node3D.new()

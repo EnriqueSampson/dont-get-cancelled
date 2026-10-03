@@ -11,10 +11,18 @@ signal transmission_closed
 
 ## Whether what is up is Channel 13 rather than a beat.
 var transmission := false
+## Text longer than this many characters scrolls, in a box this tall.
+const LONG_TEXT := 600
+const SCROLL_HEIGHT := 360.0
+## The ledger names the most recent this many; the rest are counted.
+const LEDGER_NAMES := 60
 
 var _from: Label
 var _title: Label
 var _text: Label
+## The text scrolls when it is long (a ledger of many names), so the panel
+## never runs off the screen.
+var _scroll: ScrollContainer
 var _close: Button
 
 
@@ -40,10 +48,14 @@ func _init() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	BroadcastTheme.headline(_title, 32, BroadcastTheme.MAGENTA.lightened(0.2), Color(0, 0, 0, 0.6))
 	box.add_child(_title)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_scroll)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text.add_theme_font_size_override("font_size", 16)
-	box.add_child(_text)
+	_scroll.add_child(_text)
 	_close = Button.new()
 	_close.custom_minimum_size = Vector2(0, 48)
 	_close.add_theme_font_size_override("font_size", 20)
@@ -61,12 +73,23 @@ func put_away() -> void:
 		closed.emit()
 
 
+## Puts `text` in the body. Long text scrolls in a box of fixed height: a
+## wrapping label can't be measured before its first layout, so its length
+## decides. The bar's room is kept so the text never reflows under it.
+func _say(text: String) -> void:
+	_text.text = text
+	var long := text.length() > LONG_TEXT
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE if long else ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.custom_minimum_size.y = SCROLL_HEIGHT if long else 0.0
+	_scroll.scroll_vertical = 0
+
+
 ## Shows a beat from Story.BEATS.
 func show_beat(beat: Dictionary) -> void:
 	transmission = false
 	_from.text = "FROM: %s" % beat["from"]
 	_title.text = str(beat["title"])
-	_text.text = str(beat["text"])
+	_say(str(beat["text"]))
 	_close.text = "THE END, FOR NOW" if beat.has("ending") or str(beat["id"]) == "rebel" else "PUT IT AWAY"
 	visible = true
 
@@ -77,7 +100,7 @@ func show_transmission(item: Dictionary, number: int, count: int) -> void:
 	transmission = true
 	_from.text = "CHANNEL 13  ·  TRANSMISSION %d OF %d" % [number, count]
 	_title.text = str(item["title"])
-	_text.text = str(item["text"])
+	_say(str(item["text"]))
 	_close.text = "CHANGE THE CHANNEL"
 	visible = true
 
@@ -88,7 +111,10 @@ func show_ledger(profile: Profile) -> void:
 	var found := Story.channel_progress(profile)
 	_from.text = "CHANNEL 13  ·  %d OF %d TRANSMISSIONS FOUND" % [found.x, found.y]
 	_title.text = "STILL BREATHING"
-	var names := "Nobody yet. Write someone out, or let a runner go, and they'll be here." if profile.spared.is_empty() else ", ".join(profile.spared) + "."
-	_text.text = "Nothing new tonight. The channel waits until they trust you more.\n\nThe people you sent home alive:\n%s" % names
+	var names := "Nobody yet. Write someone out, or let a runner go, and they'll be here."
+	if not profile.spared.is_empty():
+		var recent := profile.spared.slice(maxi(0, profile.spared.size() - LEDGER_NAMES))
+		names = ", ".join(recent) + ("." if profile.spared.size() <= LEDGER_NAMES else ", and %d more before them." % (profile.spared.size() - LEDGER_NAMES))
+	_say("Nothing new tonight. The channel waits until they trust you more.\n\nThe people you sent home alive:\n%s" % names)
 	_close.text = "CHANGE THE CHANNEL"
 	visible = true

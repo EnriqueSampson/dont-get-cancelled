@@ -533,15 +533,21 @@ func _row_y(row: int) -> float:
 
 ## The lines from each node to what it requires: gold where both are owned.
 func _draw_tree() -> void:
-	for node_id: String in Network.NODES:
-		if _profile == null or not _on_tab(node_id):
-			continue
-		var top := _place(node_id) + Vector2(NODE_SIZE.x * 0.5, 0.0)
-		for required: String in Network.NODES[node_id]["requires"]:
-			# A root hangs off the pilot, which is on another tab.
-			if not _on_tab(required):
+	# Unlit links first and lit ones over them: links from one node share
+	# their run across, and a lit one must not be drawn over by an unlit one.
+	for lit: bool in [false, true]:
+		for node_id: String in Network.NODES:
+			if _profile == null or not _on_tab(node_id) or _profile.owns(node_id) != lit:
 				continue
-			var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)
-			var colour: Color = (KINDS[Network.kind(node_id)]["color"] as Color).darkened(0.2) if _profile.owns(node_id) else BroadcastTheme.PANEL_EDGE
-			var bend := bottom.y + (top.y - bottom.y) * 0.3
-			_tree.draw_polyline(PackedVector2Array([bottom, Vector2(bottom.x, bend), Vector2(top.x, bend), top]), colour, 2.0)
+			var top := _place(node_id) + Vector2(NODE_SIZE.x * 0.5, 0.0)
+			for required: String in Network.NODES[node_id]["requires"]:
+				# A root hangs off the pilot, which is on another tab.
+				if not _on_tab(required):
+					continue
+				var bottom := _place(required) + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y)
+				var colour: Color = (KINDS[Network.kind(node_id)]["color"] as Color).darkened(0.2) if lit else BroadcastTheme.PANEL_EDGE
+				# Under the root, the run across sits in the gap above the column
+				# headings, where nothing covers it.
+				var from_root := int((Network.NODES[required]["at"] as Vector2i).y) == 0
+				var bend := bottom.y + 6.0 if from_root else bottom.y + (top.y - bottom.y) * 0.3
+				_tree.draw_polyline(PackedVector2Array([bottom, Vector2(bottom.x, bend), Vector2(top.x, bend), top]), colour, 2.0)

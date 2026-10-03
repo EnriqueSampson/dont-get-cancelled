@@ -962,7 +962,7 @@ func _show_casting() -> void:
 	# A tile names a newcomer's perk; what it does is read here, for whoever
 	# the pointer is on.
 	var detail := Label.new()
-	var idle := "Point at a newcomer to read what their perk does."
+	var idle := "Point at anyone to read what their perk does."
 	detail.text = idle
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.custom_minimum_size.y = 36
@@ -1008,7 +1008,16 @@ func _show_casting() -> void:
 			if not contestant.gear.is_empty():
 				facts.append("carries %s" % Content.GEAR[contestant.gear]["name"])
 			var column: VBoxContainer = seat.call("%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name.to_upper()], "  ·  ".join(facts), BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
-			column.tooltip_text = "\n".join(PackedStringArray([str(Content.PERKS[contestant.perk]["text"]), contestant.gear_text()])).strip_edges()
+			# Pointing at someone in the green room says who they are, in the
+			# same line under the stage door as a newcomer.
+			var told := "  ".join(PackedStringArray([contestant.display_name, "%s: %s" % [contestant.perk_name(), Content.PERKS[contestant.perk]["text"]] if contestant.perk != "plain" else "No perk.", contestant.gear_text(), "Survived %d episode%s: their hits count %d%% more." % [contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)] if contestant.fame > 0 else "", "A legend: +%d%% more." % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0) if contestant.legend > 0 else ""])).strip_edges()
+			column.mouse_filter = Control.MOUSE_FILTER_STOP
+			column.mouse_entered.connect(func() -> void:
+				detail.text = told
+				detail.add_theme_color_override("font_color", BroadcastTheme.TEXT))
+			column.mouse_exited.connect(func() -> void:
+				detail.text = idle
+				detail.add_theme_color_override("font_color", BroadcastTheme.MUTED))
 			var row := HBoxContainer.new()
 			row.alignment = BoxContainer.ALIGNMENT_CENTER
 			row.add_theme_constant_override("separation", 6)
@@ -1038,7 +1047,7 @@ func _show_casting() -> void:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
 		var tile := _tile(pool, "", CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
-		tile.tooltip_text = ("%s\n%s" % [perk, "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
+		var described := ("%s\n%s" % [perk, "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
 		# The tile's own text is left empty: a picture across the top, and the
 		# words under it.
 		var column := VBoxContainer.new()
@@ -1075,7 +1084,7 @@ func _show_casting() -> void:
 			words.add_theme_color_override("font_color", BroadcastTheme.STUDIO if tile.button_pressed or tile.is_hovered() else BroadcastTheme.TEXT)
 		tile.mouse_entered.connect(recolour)
 		tile.mouse_exited.connect(recolour)
-		var about := "%s  ·  %s" % [candidate.display_name, tile.tooltip_text.replace("\n", "  ")]
+		var about := "%s  ·  %s" % [candidate.display_name, described.replace("\n", "  ")]
 		tile.mouse_entered.connect(func() -> void:
 			detail.text = about
 			detail.add_theme_color_override("font_color", BroadcastTheme.TEXT))
@@ -1221,7 +1230,6 @@ func _show_routes() -> void:
 		column.add_child(gap)
 		# Which rooms the night goes through isn't on the board: the group
 		# finds out as it walks in.
-		write.call("The rooms: we find out on the night.", DeskPanel.HAND_FONT, 13, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.45))
 		# Tape across the top corners, and a stamp on the one being shot.
 		sheet.draw.connect(func() -> void:
 			for side: float in [0.0, 1.0]:

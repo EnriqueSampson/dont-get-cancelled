@@ -18,9 +18,9 @@ const EYE := Vector3(0.0, 1.25, 0.0)
 const FIELD_OF_VIEW := 74.0
 const DESIGN_ASPECT := 1.675
 const WALL_Z := -1.4
-## The snow on a contestant monitor with nobody in its chair: enough to read
-## as a dead camera, not so much that EMPTY CHAIR can't be read through it.
-const EMPTY_CHAIR_STATIC := 0.3
+## The snow on a contestant monitor with nobody in its chair: a camera with
+## no one in front of it.
+const EMPTY_CHAIR_STATIC := 0.8
 const LOOK_YAW := 85.0
 const LOOK_SECONDS := 0.35
 const DESK_AT := Vector3(0.0, 0.85, -0.95)
@@ -47,6 +47,9 @@ const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
 const SILHOUETTE := Color("0d0c12")
 const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
+## How far from the wall a rival's office chair stands, so its seat is under
+## the showrunner sitting at the desk.
+const CHAIR_Z := -0.02
 const GRADE_SHADER: Shader = preload("res://scripts/fx/backstage.gdshader")
 ## How fast dread rises while a roll hangs and ebbs once it lands, and how
 ## long the cold of a death on air takes to leave the room.
@@ -115,6 +118,9 @@ var _help: Label
 ## What the hint is to say, before it is wrapped to fit the bubble.
 var _hint_source := ""
 var _bubble: PanelContainer
+## Where on the screen the bubble should sit beside, or (-1, -1) for its
+## usual place under the wall.
+var _hint_near := Vector2(-1.0, -1.0)
 var _fps: Label
 var _clock := 0.0
 var _shown_second := -1
@@ -257,22 +263,27 @@ func _point(at: Vector2) -> void:
 	for monitor in _vitals_monitors:
 		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
 			hint = monitor.panel.tooltip_text
-	# The rooms along the top of the programme monitor say their rules.
+	# The rooms along the top of the programme monitor say their rules, next
+	# to the pointer.
+	var near := Vector2(-1.0, -1.0)
 	if hint.is_empty():
 		var pixel := _programme.pixel_at(ray[0], ray[1])
 		if pixel.x >= 0.0:
 			hint = flow.programme.room_tip_at(pixel)
-	_show_hint(hint)
+			near = at
+	_show_hint(hint, near)
 
 
 ## Puts `text` in the bubble under the wall, or hides the bubble if there is
 ## nothing to say. The bubble has a fixed width and grows downward, a line at
 ## a time, so a long description wraps and never runs off the screen.
-func _show_hint(text: String) -> void:
+## With `near` (a point on the screen), the bubble sits by it instead.
+func _show_hint(text: String, near := Vector2(-1.0, -1.0)) -> void:
 	_bubble.visible = not text.is_empty()
-	if text == _hint_source:
+	if text == _hint_source and near == _hint_near:
 		return
 	_hint_source = text
+	_hint_near = near
 	_fit_bubble()
 
 
@@ -305,6 +316,10 @@ func _fit_bubble() -> void:
 	var below := (EYE.y - (BOTTOM_ROW - BUBBLE_DROP)) / absf(WALL_Z - EYE.z)
 	var top := (0.5 + below / half_height * 0.5) * visible.y
 	_bubble.position = Vector2((visible.x - _bubble.size.x) * 0.5, minf(top, visible.y - _bubble.size.y - 6.0))
+	if _hint_near.x >= 0.0:
+		# Just below and right of the pointer, kept on the screen.
+		var at := _hint_near + Vector2(18.0, 22.0)
+		_bubble.position = Vector2(clampf(at.x, 6.0, visible.x - _bubble.size.x - 6.0), clampf(at.y, 6.0, visible.y - _bubble.size.y - 6.0))
 
 
 func _press(at: Vector2) -> void:
@@ -590,7 +605,9 @@ func _build_wall() -> void:
 	_mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
 	for slot in range(ShowFlow.SLOT_COUNT):
 		var panel := VitalsPanel.new()
-		panel.empty_chair = "EMPTY CHAIR"
+		# An empty chair is a camera with nobody in front of it: static, and
+		# nothing written on it.
+		panel.empty_chair = " "
 		flow.vitals.append(panel)
 		_static.append(0.0)
 		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))
@@ -677,7 +694,7 @@ func _build_rival(x: float, tint: Color, seed_value: float, desk: int) -> Dictio
 	_box(Vector3(2.0, 0.05, 1.0), Vector3(x, 0.715, -0.95), FURNITURE)
 	_box(Vector3(2.0, 0.7, 0.05), Vector3(x, 0.35, -0.47), FURNITURE)
 	# A proper office chair, and the things a desk collects (RIVAL_CLUTTER).
-	_furnish({"model": "kenney_furniture_kit/chairDesk", "tall": 1.0}, Vector3(x, 0.0, 0.18), 180.0)
+	_furnish({"model": "kenney_furniture_kit/chairDesk", "tall": 1.0}, Vector3(x, 0.0, CHAIR_Z), 180.0)
 	for item: Dictionary in RIVAL_CLUTTER[desk]:
 		var place: Vector3 = item["place"]
 		_furnish(item, Vector3(x + place.x, place.y, place.z), float(item.get("face", 0.0)))
