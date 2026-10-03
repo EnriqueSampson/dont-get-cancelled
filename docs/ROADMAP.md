@@ -83,6 +83,15 @@ Asked for by the developer and not built yet, in no fixed order:
 - **The corridor** as a 3D set. It is the last drawn backdrop, and where encounters happen.
 - **The control room's furniture and studio props** from the free kits, in place of the boxes built in code.
 
+## A flatter season (October 3, 2026)
+
+The sims showed the season's shape was wrong. What an episode can draw hardly grows across a season: its ceiling is roughly "everyone ends at 1 HP", and a new showrunner's cautious bot drew a median of 182k, 196k, 311k, 258k and 258k. The targets grew 9.5 times, from 40,000 to 380,000. So episodes 1 and 2 were a SMASH almost every time (95% and 86%), each handing over a free reroll and a rare card, and then the finale decided the season on its own.
+
+- **The targets are now 100,000, 150,000, 200,000, 260,000 and 320,000** (from 40,000, 75,000, 140,000, 240,000 and 380,000), still scaled by the group's size (a group of three needs 80%).
+- **The first day keeps 40,000** (`Content.FIRST_DAY_TARGET`): Dot is teaching, not testing.
+- **Sim, 120 seasons** (cautious / gambler): a new showrunner renews 31 / 17 (31 / 21 before); everything unlocked, 39 / 27. Episode 1 is a SMASH 64% of the time for a new showrunner (from 95%), and cancellations now come from every episode, not mostly the finale. The cautious bot loses episode 1 in 7% of seasons, and the butcher is gone by episode 2.
+- On the wall of the control room, a chair nobody is in now says so (EMPTY CHAIR, and that the Talent Agency can fill it) instead of a black monitor.
+
 ## Decks that steer the shop (October 3, 2026)
 
 More cards make a shop worse unless something steers it: three offers from a pool of seventy mostly don't fit what you're doing. This borrows from Slay the Spire (small themed pools, a free pick of three after each fight) and Balatro (starting decks, vouchers that change the shop). The notes are in `docs/research/` (`BALATRO.md`, `SLAY_THE_SPIRE.md`, `SLAY_THE_SPIRE_2.md`, and `IDEAS.md` for what to borrow and what is parked).

@@ -428,6 +428,8 @@ func choose_route(index: int) -> bool:
 
 
 func target() -> int:
+	if first_day and episode_index == 0:
+		return roundi(Content.FIRST_DAY_TARGET * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)))
 	var relief := soft_launch if episode_index == 0 else 0.0
 	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)) * (1.0 + target_bonus + order_target - relief))
 

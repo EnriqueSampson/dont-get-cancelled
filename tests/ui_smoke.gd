@@ -291,7 +291,12 @@ func _run(path: String) -> void:
 	doomed.hp = 2
 	_check(await _play("anvil", 4) and not doomed.is_alive() and await _play("revive", -1) and doomed.is_alive() and doomed.hp == mini(5, doomed.max_hp) and _flow.vitals[4].get("_hp").text.begins_with("HP"), "a revival plays out, and their monitor comes back")
 	var standing := episode.standing().size()
-	_check(await _play("bigredbutton", -1) and episode.alive().all(func(contestant: Contestant) -> bool: return contestant.hp == 1 or not episode.standing().has(contestant)) and standing > 0, "the big red button plays out")
+	var pressed_at := {}
+	for contestant in episode.contestants:
+		pressed_at[contestant] = contestant.hp
+	# A Lucky contestant can dodge it, as they can any hit.
+	var landed := func(contestant: Contestant) -> bool: return contestant.hp == 1 or not episode.standing().has(contestant) or (contestant.has_trait("lucky") and contestant.hp == int(pressed_at[contestant]))
+	_check(await _play("bigredbutton", -1) and episode.alive().all(landed) and standing > 0, "the big red button plays out")
 	episode.plugs_left = plugs
 	# Put things back as the rest of this run expects to find them.
 	for contestant in episode.contestants:
@@ -564,7 +569,7 @@ func _run_first_day(path: String) -> void:
 	var dealt := true
 	for card_id in Content.ORIENTATION_HAND:
 		dealt = dealt and episode.hand.has(card_id)
-	_check(not _flow.network.visible and not _flow.overlay.visible and episode.contestants.size() == 3 and _flow.vitals[2].visible and not _flow.vitals[3].visible and dealt, "a first day goes straight to the desk: three contestants waiting, no casting call")
+	_check(not _flow.network.visible and not _flow.overlay.visible and episode.contestants.size() == 3 and _flow.vitals[2].visible and (not _flow.vitals[3].visible or (_flow.vitals[3].get("_empty") as Label).visible) and dealt, "a first day goes straight to the desk: three contestants waiting, no casting call")
 	_check(coach.visible and bool(_flow.desk.get("coach_lock")), "and the producer is there to talk them through it")
 	if _scene == "ControlRoom":
 		# Twice the same way is all the way round, left or right.

@@ -54,6 +54,12 @@ var coached := false:
 			coached = value
 			add_theme_stylebox_override("panel", _rim(false))
 ## Their face and number, matching their figure on the stage.
+## What the monitor says when its chair is empty (a group smaller than the
+## wall), or "" to hide the monitor instead. The control room's wall has a
+## set for every chair, so it says so; the flat screen closes up.
+var empty_chair := ""
+var _box: VBoxContainer
+var _empty: Label
 var _chip: Portrait
 var _name: Label
 var _quirk: Label
@@ -83,6 +89,17 @@ func _init() -> void:
 	box.add_theme_constant_override("separation", 3)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
+	_box = box
+	_empty = Label.new()
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty.add_theme_font_override("font", BroadcastTheme.HEADLINE_FONT)
+	_empty.add_theme_font_size_override("font_size", 18)
+	_empty.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
+	_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_empty.visible = false
+	add_child(_empty)
 	var title := HBoxContainer.new()
 	title.add_theme_constant_override("separation", 8)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,8 +159,12 @@ func _init() -> void:
 ## `animate`, the health bar drains to the new value instead of jumping.
 func show_contestant(contestant: Contestant, episode: Episode, animate := false) -> void:
 	_contestant = contestant
-	visible = contestant != null
+	visible = contestant != null or not empty_chair.is_empty()
+	_box.visible = contestant != null
+	_empty.visible = contestant == null
 	if contestant == null:
+		_empty.text = empty_chair
+		tooltip_text = ""
 		return
 	var sponsors := episode.sponsors
 	_chip.contestant = contestant

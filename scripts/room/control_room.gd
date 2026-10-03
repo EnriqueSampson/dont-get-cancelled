@@ -507,6 +507,7 @@ func _build_wall() -> void:
 	_mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
 	for slot in range(ShowFlow.SLOT_COUNT):
 		var panel := VitalsPanel.new()
+		panel.empty_chair = "EMPTY CHAIR\n\nThe Talent Agency can fill it."
 		flow.vitals.append(panel)
 		_no_signal.append(false)
 		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))

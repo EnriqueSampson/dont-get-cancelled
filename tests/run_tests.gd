@@ -975,9 +975,10 @@ func _test_backstage() -> void:
 	season.resolve_backstage(0)
 	_check(season.budget == 55 and season.target() == roundi(before * 1.15), "an executive's deal pays now and raises the next target")
 	season.backstage_event = "leak"
-	_check(str(season.backstage_options()[0]["text"]).contains("15,000 viewers"), "a head start is shown as a share of the next target")
+	var leaked := roundi(Content.EPISODE_TARGETS[1] * 0.2 / 1000.0) * 1000
+	_check(str(season.backstage_options()[0]["text"]).contains("%d,000 viewers" % (leaked / 1000)), "a head start is shown as a share of the next target")
 	season.resolve_backstage(0)
-	_check(season.head_start == 15000 and season.group[0].defiance == 1, "leaning into a leak buys a head start and raises defiance")
+	_check(season.head_start == leaked and season.group[0].defiance == 1, "leaning into a leak buys a head start and raises defiance")
 	season.backstage_event = "props"
 	var size := season.deck.size()
 	var found := season.resolve_backstage(0)
@@ -992,9 +993,9 @@ func _test_backstage() -> void:
 	_check(not season.group.has(released) and season.open_slots() == 1, "releasing someone sends them home alive")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
 	var resumed := Season.from_dict(saved, Profile.new())
-	_check(resumed.head_start == 15000 and is_equal_approx(resumed.target_bonus, 0.15) and resumed.backstage_seen == season.backstage_seen, "what was arranged backstage is saved with the season")
+	_check(resumed.head_start == leaked and is_equal_approx(resumed.target_bonus, 0.15) and resumed.backstage_seen == season.backstage_seen, "what was arranged backstage is saved with the season")
 	var episode := season.begin_episode()
-	_check(int(episode.results()["total"]) == 15000 and int(episode.results()["head_start"]) == 15000 and season.head_start == 0, "the head start is on the board when the episode opens")
+	_check(int(episode.results()["total"]) == leaked and int(episode.results()["head_start"]) == leaked and season.head_start == 0, "the head start is on the board when the episode opens")
 	for contestant in season.group:
 		contestant.spectacle = 500.0
 		contestant.hp = 1

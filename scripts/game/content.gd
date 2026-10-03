@@ -18,7 +18,7 @@ const STARTING_GROUP := 3
 ## network expects more of a fuller stage.
 const GROUP_TARGET_SCALE := {3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [40000, 75000, 140000, 240000, 380000]
+const EPISODE_TARGETS: Array[int] = [100000, 150000, 200000, 260000, 320000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
@@ -135,6 +135,9 @@ const RATINGS_TIERS: Array[Dictionary] = [
 ## talks them through it (scripts/ui/orientation.gd).
 const ORIENTATION_HAND: Array[String] = ["blade", "laser", "pit", "bandage", "frost"]
 const FIRST_DAY_SEED := 1313
+## The guided first episode's target, whatever the season's first one is:
+## the producer is teaching, not testing.
+const FIRST_DAY_TARGET := 40000
 const FIRST_DAY_CAST: Array[Dictionary] = [
 	{"name": "Barry Thistlewood", "quirk": "was told there'd be parking", "perk": "plain", "hp": 24},
 	{"name": "Gus Pennywhistle", "quirk": "came with a coupon", "perk": "lucky", "hp": 18},
