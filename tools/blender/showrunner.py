@@ -1,5 +1,7 @@
 """The showrunners at the other desks: a seated figure leaning over a desk,
-with an "idle" loop (a slow lean in and out, and a glance along the wall).
+with an "idle" loop (a slow lean in and out, and a glance along the wall) and
+a "slump" loop for a desk that has been cancelled (folded over the desk,
+head down, with a long slow sigh).
 
 Three versions are exported to assets/models/showrunners/:
   generic.glb  a figure in a dark suit, for desks whose owner you don't know;
@@ -72,6 +74,13 @@ def build(name, look):
         (4.4, common.radians(lean + 9, 0, -14)),
         (5.4, common.radians(lean + 4, 0, 6)),
         (7.0, common.radians(lean, 0, 0)),
+    ])
+    # Slump: cancelled. Folded over the desk, head turned on the arms,
+    # breathing out slowly.
+    common.keyframe_action(torso, "slump", "rotation_euler", [
+        (0.0, common.radians(52, 0, 9)),
+        (2.2, common.radians(56, 0, 11)),
+        (4.6, common.radians(52, 0, 9)),
     ])
     torso.rotation_euler = common.radians(lean, 0, 0)
     common.export_glb(os.path.join("showrunners", "%s.glb" % name))

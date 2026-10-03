@@ -220,6 +220,55 @@ static func colleague_line(who: String, profile: Profile) -> String:
 	return "\"Thirty-one years. Don't ask.\"" if profile.seasons_played > 0 else "\"Mind the third room.\""
 
 
+## What a showrunner says once their desk has been cancelled, slumped over it
+## for the rest of the season: tired, funny, or a little ominous. By who
+## they are ("wendell", "dana" or "anyone"), and for Wendell a second set once
+## the resistance has found you.
+const CANCELLED_LINES := {
+	"wendell": [
+		"\"Thirty-two years next season. They always renew the old ones. Eventually.\"",
+		"\"Don't wake me for the finale. Wake me for the one after.\"",
+		"\"I've been cancelled before. The first time, nobody else came back.\"",
+		"\"Third room. Always the third room. I'll tell you why next season.\"",
+	],
+	"wendell_resistance": [
+		"\"Cancelled is quieter. You can hear the building think.\"",
+		"\"Check under your desk sometime. Not tonight.\"",
+		"\"Keep the trust you've got. You'll want it more than royalties.\"",
+	],
+	"dana": [
+		"\"This is a strategic pause.\"",
+		"\"Next season I'm bringing five chairs and a tighter edit. Write that down.\"",
+		"\"I had all of them at 1 HP. The audience didn't even blink.\"",
+		"\"Do you hear the System hum when it's disappointed? I can, now.\"",
+	],
+	"anyone": [
+		"\"Next season. Next season for sure.\"",
+		"\"I'm not crying. The monitor's just very bright.\"",
+		"\"They let me keep the chair. That's something.\"",
+		"\"Has anyone seen my contestants? I had five this morning.\"",
+		"\"Don't trust the finale. It's never the finale they tell you.\"",
+		"\"Someone's been broadcasting on Channel 13. Not me. Someone.\"",
+		"\"Budget meeting at nine. Nobody comes back from the budget meeting.\"",
+		"\"I'm drafting a pitch. So far it's mostly me, asleep.\"",
+		"\"Do the contestants go home, after? Nobody ever says.\"",
+		"\"The board blinked my name twice before it went grey. I don't like that.\"",
+		"\"Tell the network I'll do a cooking segment. I'll do anything.\"",
+		"\"I heard the top floor's chair is always empty. I heard that's on purpose.\"",
+	],
+}
+
+
+## A cancelled showrunner's line: `who` is "wendell", "dana" or anyone else,
+## `pick` any number that stays the same for that desk all season.
+static func cancelled_line(who: String, profile: Profile, pick: int) -> String:
+	var key := who if CANCELLED_LINES.has(who) else "anyone"
+	if who == "wendell" and profile != null and profile.owns(Network.RESISTANCE_ROOT) and pick % 2 == 0:
+		key = "wendell_resistance"
+	var lines: Array = CANCELLED_LINES[key]
+	return str(lines[absi(pick) % lines.size()])
+
+
 ## What the System says as a season starts, given your record, or "" to use
 ## one of its usual lines.
 static func system_line(profile: Profile, rng: RandomNumberGenerator) -> String:

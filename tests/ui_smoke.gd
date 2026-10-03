@@ -469,6 +469,20 @@ func _run(path: String) -> void:
 		_flow.profile_changed.emit()
 		await process_frame
 		if _scene == "ControlRoom":
+			# A cancelled desk: its showrunner stays, slumped, with a line.
+			if _flow.season != null:
+				var gone: Dictionary = _flow.season.rivals[0]
+				var was_alive: bool = gone["alive"]
+				gone["alive"] = false
+				screen.call("_update_hall")
+				var desk: Dictionary = (screen.get("_rival_sets") as Dictionary)[int(gone["desk"])]
+				var person: Node3D = desk["parts"][0]
+				var player := ActorModel.animation_player(person)
+				var line: Label3D = (screen.get("_desk_lines") as Dictionary)[int(gone["desk"])]
+				_check(person.visible and player != null and player.current_animation == "slump" and not line.text.is_empty(), "a cancelled showrunner stays at their desk, slumped, with something to say")
+				gone["alive"] = was_alive
+				screen.call("_update_hall")
+				_check(player.current_animation == "idle", "and sits up again when the desk is back")
 			var corner: Corner = screen.get("_corner")
 			var bare := (corner.get("_things") as Node3D).get_child_count()
 			for node_id: String in Network.NODES:

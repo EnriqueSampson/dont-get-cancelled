@@ -125,8 +125,10 @@ var _fps: Label
 var _clock := 0.0
 var _shown_second := -1
 ## What stands at each rival desk, by desk number: {parts, light, glow, tint}.
-## A cancelled desk goes dark and its chair empties.
+## A cancelled desk goes dark, and its showrunner slumps over it.
 var _rival_sets := {}
+## The line over each rival desk, by desk number.
+var _desk_lines := {}
 ## How much static each contestant monitor holds: a covered camera, an
 ## empty chair, or none.
 var _static: Array[float] = []
@@ -415,18 +417,27 @@ func _speech(x: float, facing: float) -> Label3D:
 	return label
 
 
-## What your colleagues are saying, if they still have a desk.
+## What your colleagues are saying: Wendell and Dana while they have a desk,
+## and anyone whose desk is cancelled, slumped over it.
 func _update_colleagues() -> void:
 	if flow.profile == null:
 		return
-	for pair: Array in [[_wendell, "wendell", 2], [_dana, "dana", 5]]:
-		var label: Label3D = pair[0]
+	for desk: int in _desk_lines:
+		var label: Label3D = _desk_lines[desk]
+		var who := {2: "wendell", 5: "dana"}.get(desk, "") as String
 		var here := true
+		var pick := desk
 		if flow.season != null:
+			pick = absi(hash("%d/%s" % [desk, str(flow.season.rng.seed)]))
 			for rival in flow.season.rivals:
-				if int(rival["desk"]) == int(pair[2]):
+				if int(rival["desk"]) == desk:
 					here = rival["alive"]
-		label.text = Story.colleague_line(str(pair[1]), flow.profile) if here else ""
+		if desk == 2 and _wendell_gone():
+			label.text = ""
+		elif here:
+			label.text = Story.colleague_line(who, flow.profile) if not who.is_empty() else ""
+		else:
+			label.text = Story.cancelled_line(who, flow.profile, pick)
 
 
 ## Whether Wendell has gone for good: he held the doors on the last
@@ -449,7 +460,7 @@ func _play_ending(ending: String) -> void:
 	_bubble.visible = false
 	_view = 0
 	# Their lines face your chair: from the aisle they'd read backwards.
-	for line: Label3D in [_wendell, _dana]:
+	for line: Label3D in _desk_lines.values():
 		line.visible = false
 	_help.visible = false
 	if ending == "rebel":
@@ -462,7 +473,7 @@ func _after_ending() -> void:
 	_ending.reset()
 	_view = 0
 	_set_monitors_live(true)
-	for line: Label3D in [_wendell, _dana]:
+	for line: Label3D in _desk_lines.values():
 		line.visible = true
 	_show_wendell(not _wendell_gone())
 	_update_colleagues()
@@ -521,7 +532,7 @@ func _on_episode_started() -> void:
 
 
 ## The ranking board, and the desks themselves: a cancelled desk goes dark
-## and its chair is empty.
+## and its showrunner slumps over it.
 func _update_hall() -> void:
 	var season := flow.season
 	var rows: Array[Dictionary] = [{"name": "DESK %02d  (YOU)" % Season.MY_DESK, "total": season.total_viewers, "alive": true}]
@@ -529,7 +540,13 @@ func _update_hall() -> void:
 		rows.append({"name": "DESK %02d" % int(rival["desk"]), "total": int(rival["total"]), "alive": rival["alive"]})
 		var desk: Dictionary = _rival_sets[int(rival["desk"])]
 		for part: Node3D in desk["parts"]:
-			part.visible = rival["alive"] and not (int(rival["desk"]) == 2 and _wendell_gone())
+			part.visible = not (int(rival["desk"]) == 2 and _wendell_gone())
+		# A cancelled showrunner stays, slumped over the desk.
+		var slumped := not bool(rival["alive"])
+		if bool(desk.get("slumped", false)) != slumped:
+			desk["slumped"] = slumped
+			for part: Node3D in desk["parts"]:
+				ActorModel.play(part, &"slump" if slumped else &"idle", true)
 		(desk["light"] as OmniLight3D).visible = rival["alive"]
 		(desk["plate"] as Label3D).modulate.a = 1.0 if rival["alive"] else 0.3
 		(desk["glow"] as ShaderMaterial).set_shader_parameter("tint", desk["tint"] if rival["alive"] else Color(0.03, 0.03, 0.04))
@@ -670,8 +687,13 @@ func _build_hall() -> void:
 		on_air.text = "ON AIR"
 		on_air.position = Vector3(side, 2.45, WALL_Z - 0.035)
 		add_child(on_air)
-	_wendell = _speech(RIVAL_DESKS[1], PI * 0.5)
-	_dana = _speech(RIVAL_DESKS[3], -PI * 0.5)
+	# A line over every rival desk: Wendell and Dana talk while they have a
+	# desk, and anyone whose desk is cancelled says something over it.
+	for index in range(RIVAL_DESKS.size()):
+		var desk := index + 1 if index + 1 < Season.MY_DESK else index + 2
+		_desk_lines[desk] = _speech(RIVAL_DESKS[index], PI * 0.5 if RIVAL_DESKS[index] < 0.0 else -PI * 0.5)
+	_wendell = _desk_lines[2]
+	_dana = _desk_lines[5]
 	# The exit door, which an ending can open.
 	_ending = EndingWalk.new(_camera, flow, HALL_RIGHT, EYE, SHOWRUNNERS["generic"])
 	add_child(_ending)
