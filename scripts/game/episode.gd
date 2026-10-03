@@ -455,6 +455,10 @@ func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
 	_gasps += 1
 	var percent := roundi(risk * 100.0)
 	events.append({"kind": "gasp", "who": target, "amount": percent, "text": "%s survived a %d%% chance of dying" % [target.display_name, percent]})
+	# A close enough call makes them a legend for the rest of the season.
+	if risk >= Content.LEGEND_RISK:
+		target.legend += 1
+		events.append({"kind": "legend", "who": target, "amount": target.legend, "text": "%s is a legend now: their hits count +%d%% for the rest of the season" % [target.display_name, roundi(Content.LEGEND_BONUS * target.legend * 100.0)]})
 	if sponsors.has("cola"):
 		airtime += 1
 		airtime_notes.append("+1 Cliffhanger Cola")
@@ -555,7 +559,8 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 		var hp := maxi(0, target.hp - damage)
 		if damage >= target.hp and (target.refuses_death() or safety_net):
 			hp = 1
-		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, (gasp if damage > 0 else target.gasp) + target.hype, sponsors) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
+		var scared := (gasp if damage > 0 else target.gasp) >= Content.NAILBITER_GASP
+		var after := Content.payout(hp, target.max_hp, target.spectacle + mini(damage, target.hp) * weight, (gasp if damage > 0 else target.gasp) + target.hype, sponsors, 1.0, scared) if hp > 0 else Content.payout(0, target.max_hp, target.spectacle + target.hp * weight, 0.0, sponsors, shock)
 		if hp == 1:
 			after = roundi(after * (1.0 + _brink_pay))
 		least = after - now if first else mini(least, after - now)
@@ -566,7 +571,7 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
-	var weight := (target.spotlight + room_bonus) * (1.0 if twist_has("no_fame") else 1.0 + Content.FAME_BONUS * target.fame) * exposure(target)
+	var weight := (target.spotlight + room_bonus) * (1.0 if twist_has("no_fame") else 1.0 + Content.FAME_BONUS * target.fame) * (1.0 + Content.LEGEND_BONUS * target.legend) * exposure(target)
 	if target == closeup:
 		weight *= 1.0 + float(room_data().get("closeup_bonus", Content.CLOSEUP_BONUS))
 	if target.has_trait("dramatic"):
@@ -880,8 +885,8 @@ func results() -> Dictionary:
 			multiplier = _escape_pay
 			label = "ESCAPED"
 		elif contestant.is_alive():
-			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors)
-			label = Content.close_call_label(multiplier)
+			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, contestant.nailbiter())
+			label = Content.close_call_label(multiplier) if contestant.hp != 1 or contestant.nailbiter() else "SAFELY AT 1 HP"
 		var viewers := payout(contestant)
 		total += viewers
 		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "hype": contestant.hype if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
@@ -954,7 +959,7 @@ func order_factor() -> float:
 func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
 		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
-	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale)
+	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale, contestant.nailbiter())
 	return roundi(viewers * brink_factor(contestant))
 
 

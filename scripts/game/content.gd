@@ -88,6 +88,22 @@ const SHOCK_MULTIPLIER := 1.5
 ## pays for itself this episode up to a two-in-three kill chance and is worth
 ## most at one in three. What a death costs in later episodes is on top.
 const GASP_PER_KILL_CHANCE := 3.0
+## The 1 HP jackpot pays in full only for a nail-biter: someone who has
+## survived a roll tonight that could have killed them (a gasp of at least
+## NAILBITER_GASP, which a 5% kill chance pays). Walked down to 1 HP without
+## a scare, they pay SAFE_JACKPOT_SHARE of it.
+const NAILBITER_GASP := 0.15
+const SAFE_JACKPOT_SHARE := 0.6
+## Surviving a hit with at least LEGEND_RISK chance of killing makes a
+## contestant a legend for the rest of the season: each time, their hits
+## count LEGEND_BONUS more.
+const LEGEND_RISK := 0.3
+const LEGEND_BONUS := 0.15
+## The first missed targets of a season (WARNINGS of them) are warnings, not
+## cancellations; the episode after one has a target WARNING_TARGET_RISE
+## higher.
+const WARNINGS := 1
+const WARNING_TARGET_RISE := 0.1
 ## Share of hits a Lucky contestant dodges, and the share of the dodged
 ## hit's damage that still counts as spectacle: the crowd loves a near miss.
 const LUCKY_DODGE_CHANCE := 0.25
@@ -979,11 +995,13 @@ static func next_ratings_tier(viewers: int, target: int) -> Dictionary:
 
 
 ## Survivor payout by how close to zero they ended: the closer, the better.
-static func close_call_multiplier(hp: int, max_hp: int, sponsors: Array) -> float:
+## At exactly 1 HP it is the jackpot, in full for a `nailbiter` (see
+## NAILBITER_GASP).
+static func close_call_multiplier(hp: int, max_hp: int, sponsors: Array, nailbiter := true) -> float:
 	if hp <= 0:
 		return 0.0
 	if hp == 1:
-		return 20.0 if sponsors.has("thread") else 10.0
+		return (20.0 if sponsors.has("thread") else 10.0) * (1.0 if nailbiter else SAFE_JACKPOT_SHARE)
 	var ratio := float(hp) / float(maxi(1, max_hp))
 	if ratio <= 0.15:
 		return 5.0
@@ -995,10 +1013,10 @@ static func close_call_multiplier(hp: int, max_hp: int, sponsors: Array) -> floa
 
 
 ## The highest HP below `hp` that pays a better multiplier, or 0 at 1 HP.
-static func next_close_call_hp(hp: int, max_hp: int, sponsors: Array) -> int:
-	var current := close_call_multiplier(hp, max_hp, sponsors)
+static func next_close_call_hp(hp: int, max_hp: int, sponsors: Array, nailbiter := true) -> int:
+	var current := close_call_multiplier(hp, max_hp, sponsors, nailbiter)
 	for lower in range(hp - 1, 0, -1):
-		if close_call_multiplier(lower, max_hp, sponsors) > current:
+		if close_call_multiplier(lower, max_hp, sponsors, nailbiter) > current:
 			return lower
 	return 0
 
@@ -1012,10 +1030,11 @@ static func shock_multiplier(sponsors: Array) -> float:
 ## Survivors are paid for how close they came, plus their gasps; the dead
 ## pay the shock, scaled by `shock_scale` (fatigue, and anything that raised
 ## the stakes in the room they died in).
-static func payout(hp: int, max_hp: int, spectacle: float, gasp: float, sponsors: Array, shock_scale := 1.0) -> int:
+## `nailbiter` is whether they have had the scare that pays the full jackpot.
+static func payout(hp: int, max_hp: int, spectacle: float, gasp: float, sponsors: Array, shock_scale := 1.0, nailbiter := true) -> int:
 	if hp <= 0:
 		return roundi(spectacle * shock_multiplier(sponsors) * shock_scale * VIEWERS_PER_SPECTACLE)
-	return roundi(spectacle * close_call_multiplier(hp, max_hp, sponsors) * (1.0 + gasp) * VIEWERS_PER_SPECTACLE)
+	return roundi(spectacle * close_call_multiplier(hp, max_hp, sponsors, nailbiter) * (1.0 + gasp) * VIEWERS_PER_SPECTACLE)
 
 
 static func close_call_label(multiplier: float) -> String:

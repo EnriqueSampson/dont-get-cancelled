@@ -826,6 +826,9 @@ func _show_event(event: Dictionary) -> void:
 		"saved":
 			_flash(slot, "SAVED!", BroadcastTheme.GOLD)
 			sponsors.pulse("ogre")
+		"legend":
+			_flash(slot, "LEGEND!", BroadcastTheme.GOLD)
+			sound.play("cheer")
 		"gasp":
 			_flash(slot, "GASP!", BroadcastTheme.GOLD)
 			sound.play("gasp")

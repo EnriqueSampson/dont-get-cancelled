@@ -175,6 +175,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 	_heading("%s VIEWERS  ·  TARGET %s%s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target), "  ·  %s!" % tier["name"] if not tier.is_empty() else ""], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
 	if not tier.is_empty() and season.state == Season.State.PLAYING:
 		_note("%s: %s the target. The network sends its thanks: %s." % [tier["name"], "double" if float(tier["at"]) >= 2.0 else "half as much again as", tier["text"]], BroadcastTheme.GOLD)
+	if results.get("warning", false):
+		_note("Short of the target. The network lets it go, once: this is your warning. The next episode's target is %d%% higher, and the next miss is the end." % roundi(Content.WARNING_TARGET_RISE * 100.0), BroadcastTheme.DANGER.lightened(0.2))
 	if results.get("stay", false):
 		_note("Short of the target, and still on air: the network has granted a stay of execution. %s." % ("That was the last one this season" if season.stays_left == 0 else "%d left this season" % season.stays_left), BroadcastTheme.GOLD)
 	if results.get("broken", false):

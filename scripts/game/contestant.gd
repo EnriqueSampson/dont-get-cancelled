@@ -18,6 +18,9 @@ var max_hp := 20
 var hp := 20
 ## Episodes survived; at Content.STAR_FAME they are a star.
 var fame := 0
+## Times they have survived a hit that could well have killed them
+## (Content.LEGEND_RISK) this season: each makes their hits count more.
+var legend := 0
 ## Stars grow defiant; past Content.DEFIANCE_TO_ACT they work against you.
 ## A Loyal contestant's never rises.
 ## How many times they have been bribed this season: each costs more.
@@ -107,7 +110,7 @@ func perk_name() -> String:
 
 ## What lasts between episodes, for the save file.
 func to_dict() -> Dictionary:
-	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "defiance": defiance, "bribes": bribes, "gear": gear, "look": look, "seasons": seasons}
+	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "legend": legend, "defiance": defiance, "bribes": bribes, "gear": gear, "look": look, "seasons": seasons}
 
 
 static func from_dict(data: Dictionary) -> Contestant:
@@ -118,6 +121,7 @@ static func from_dict(data: Dictionary) -> Contestant:
 	contestant.max_hp = int(data["max_hp"])
 	contestant.hp = int(data["hp"])
 	contestant.fame = int(data["fame"])
+	contestant.legend = int(data.get("legend", 0))
 	contestant.gear = str(data.get("gear", ""))
 	if not Content.GEAR.has(contestant.gear):
 		contestant.gear = ""
@@ -150,3 +154,9 @@ func reset_for_episode() -> void:
 	dug_in = false
 	if has_trait("hothead"):
 		defiance += 1
+
+
+## Whether they have survived a roll tonight that could have killed them:
+## the scare that pays the 1 HP jackpot in full (Content.NAILBITER_GASP).
+func nailbiter() -> bool:
+	return gasp >= Content.NAILBITER_GASP

@@ -216,11 +216,15 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	_pays.text = LiveBadge.short_count(episode.payout(contestant))
 	_pays.tooltip_text = "What they bring in if the episode ended now."
 	if contestant.is_alive():
-		var multiplier := Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors)
-		_outlook.text = "x%s  %s" % [number(multiplier), Content.close_call_label(multiplier)]
-		# The ladder: how far down the next, better multiplier is.
-		var next_hp := Content.next_close_call_hp(contestant.hp, contestant.max_hp, sponsors)
-		_next.text = "next: x%s at %d HP" % [number(Content.close_call_multiplier(next_hp, contestant.max_hp, sponsors)), next_hp] if next_hp > 0 else "as close as it gets"
+		var scared := contestant.nailbiter()
+		var multiplier := Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, scared)
+		_outlook.text = "x%s  %s" % [number(multiplier), Content.close_call_label(multiplier) if contestant.hp != 1 or scared else "SAFELY AT 1 HP"]
+		# The ladder: how far down the next, better multiplier is, and what the
+		# jackpot is waiting for.
+		var next_hp := Content.next_close_call_hp(contestant.hp, contestant.max_hp, sponsors, scared)
+		_next.text = "next: x%s at %d HP" % [number(Content.close_call_multiplier(next_hp, contestant.max_hp, sponsors, scared)), next_hp] if next_hp > 0 else "as close as it gets"
+		if contestant.hp == 1 and not scared:
+			_next.text = "x%s if they survive a scare first" % number(Content.close_call_multiplier(1, contestant.max_hp, sponsors, true))
 		if contestant.gasp > 0.0:
 			_next.text += "  ·  gasp +%d%%" % roundi(contestant.gasp * 100.0)
 		if contestant.hype > 0.0:
@@ -239,6 +243,8 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("♥ AUDIENCE FAVOURITE")
 	if contestant.is_star():
 		status.append("★ STAR")
+	if contestant.legend > 0:
+		status.append("LEGEND +%d%%" % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0))
 	if contestant.running:
 		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
 	if contestant.on_segment:
@@ -276,6 +282,8 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 		lines.append("BACK AGAIN.  Got out of %d earlier season%s alive." % [contestant.seasons, "" if contestant.seasons == 1 else "s"])
 	if not contestant.is_alive():
 		return "\n".join(lines)
+	if contestant.legend > 0:
+		lines.append("LEGEND.  Survived %d hit%s that could well have killed them, so their hits count %d%% more for the rest of the season." % [contestant.legend, "" if contestant.legend == 1 else "s", roundi(Content.LEGEND_BONUS * contestant.legend * 100.0)])
 	if contestant.fame > 0:
 		lines.append("%s.  Survived %d episode%s, so their hits count %d%% more." % ["STAR" if contestant.is_star() else "KNOWN TO THE AUDIENCE", contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)])
 	if contestant == episode.closeup:

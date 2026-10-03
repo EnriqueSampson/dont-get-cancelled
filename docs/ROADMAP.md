@@ -2,6 +2,34 @@
 
 **Updated:** October 3, 2026
 
+## The core loop pass, step 1: risk that pays (October 3, 2026)
+
+The first step of the pass below, built and measured. The question: can the held breath be the right way to play, not just the fun one (principle 1)?
+
+**What changed:**
+
+- **The jackpot needs a scare.** Exactly 1 HP pays x10 only for a contestant who has survived a roll tonight that could have killed them (a gasp of 0.15 or more, which a 5% kill chance pays: `Content.NAILBITER_GASP`). Walked down to 1 HP without one, they pay x6 (`SAFE_JACKPOT_SHARE`; Thread & Needle: x12 instead of x20). Their monitor says SAFELY AT 1 HP and "x10 if they survive a scare first"; the ratings label the row the same way.
+- **A close call makes a legend.** Surviving a hit with a 30% or better chance of killing (`LEGEND_RISK`) makes the contestant a legend for the season: their hits count 15% more (`LEGEND_BONUS`), again for every such hit. LEGEND! on the stage, LEGEND +15% on their monitor, saved with them.
+- **One warning a season.** The first missed target isn't a cancellation (`Content.WARNINGS`): the ratings say it's a warning, and the next episode's target is 10% higher. The finale gets no warning. The Stay of Execution nodes still forgive near misses on top.
+- The handbook and Dot's line on the jackpot say all three.
+
+**The checklist:** the feeling is the held breath. The decision: take a roll that could kill, now, for the full jackpot and a legend, or land them safely for less; both are right at different times (a contestant with health to spare is the one to scare). The randomness is the roll, after the choice, as before; what the player does about it is choose whom to scare, and the warning means one bad roll no longer ends the season. Legends compound over a season (a star who is a legend is worth building around). The player sees it on the monitor (SAFELY AT 1 HP, LEGEND). It's data: four constants and one field.
+
+**Measured** (new showrunner, house deck; planner = `loop_report.gd`, 40 seasons; old bots = `balance_sim.gd`, 120 seasons):
+
+| Player | Before | Jackpot rule only | All three |
+|---|---|---|---|
+| Planner, never risks a kill | 19 of 40 | 10 | 13 |
+| Planner, up to a 35% kill chance | 17 | 10 | **23** |
+| Planner, any risk that pays on average | 8 (review) | 5 | 12 |
+| Old cautious bot | 27 of 120 | 14 | 22 |
+| Old gambler | 13 of 120 | 10 | **28** |
+
+- **Measured risk now wins,** in both sims, by a margin outside the noise (23 against 13). Reckless play is still punished. The jackpot rule alone only closed the gap and made the season harder for everyone; it needed a reward that lasts (legends) and room to fail once (the warning).
+- **The risk-taker's season grows:** its finale draws 1.9x the target (before: 1.3x), because legends compound. The cautious player's finale falls short (0.9x).
+- **Where the risk-taker's viewers come from:** gasps 32% (before 20%), the jackpot 31% (before 48%).
+- What the sims can't say: whether the scare feels earned or arbitrary to a person, and whether SAFELY AT 1 HP reads as a punishment. That's for the next playtest.
+
 ## The core loop pass (proposed, October 3, 2026)
 
 The developer asked for a step back: test and balance the core loop, look at what other games do (Inscryption above all), and find the fundamentals we might have missed, so the game is as fun as possible while staying strategic and challenging, with replay value and room for many card combinations and strategies.

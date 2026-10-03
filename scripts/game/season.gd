@@ -152,6 +152,8 @@ var hold_slots := 0
 var soft_launch := 0.0
 var rival_drag := 0.0
 var stays_left := 0
+## Missed targets the network will still let go this season (Content.WARNINGS).
+var warnings := Content.WARNINGS
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
@@ -313,7 +315,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale, "free_cuts": free_cuts,
+		"stays_left": stays_left, "warnings": warnings, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale, "free_cuts": free_cuts,
 		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -354,6 +356,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 		season.backstage_event = ""
 	season.shop_pending = bool(data.get("shop_pending", false))
 	season.stays_left = int(data.get("stays_left", season.stays_left))
+	season.warnings = int(data.get("warnings", season.warnings))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.tier = str(data.get("tier", ""))
@@ -644,10 +647,16 @@ func end_episode() -> Dictionary:
 	results["target"] = target()
 	results["passed"] = viewers >= target()
 	results["stay"] = false
+	results["warning"] = false
 	if not results["passed"] and stays_left > 0 and viewers >= target() * (1.0 - Content.STAY_MARGIN):
 		stays_left -= 1
 		results["passed"] = true
 		results["stay"] = true
+	# The first miss of a season is a warning, unless it's the finale.
+	if not results["passed"] and warnings > 0 and not is_finale():
+		warnings -= 1
+		results["passed"] = true
+		results["warning"] = true
 	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
 	for contestant in group:
@@ -698,7 +707,8 @@ func end_episode() -> Dictionary:
 				_gets_out(contestant)
 	else:
 		episode_index += 1
-	target_bonus = 0.0
+	# After a warning the network wants more next time.
+	target_bonus = Content.WARNING_TARGET_RISE if results["warning"] else 0.0
 	order_target = 0.0
 	backstage_event = _roll_backstage() if state == State.PLAYING else ""
 	shop_pending = state == State.PLAYING

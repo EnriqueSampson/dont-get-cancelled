@@ -118,7 +118,8 @@ static func pages() -> Array[Dictionary]:
 		{"title": "THE JOB", "sections": [
 			{"heading": "HURT THEM FOR RATINGS. KEEP THEM ALIVE FOR NEXT WEEK.", "lines": [
 				"Every point of damage a contestant takes is spectacle. When the episode ends, each contestant brings in their spectacle x %s viewers x how close to death they finished:" % LiveBadge.format_count(Content.VIEWERS_PER_SPECTACLE),
-				"        exactly 1 HP   x10   HANGING BY A THREAD\n        15% of their health or less   x5\n        30% or less   x3\n        50% or less   x1.5\n        healthier than that   x1",
+				"        exactly 1 HP, after a scare   x10   HANGING BY A THREAD\n        exactly 1 HP, walked there safely   x%s\n        15%% of their health or less   x5\n        30%% or less   x3\n        50%% or less   x1.5\n        healthier than that   x1" % VitalsPanel.number(10.0 * Content.SAFE_JACKPOT_SHARE),
+				"The jackpot needs a held breath.  1 HP pays the full x10 only if they have survived a roll tonight that could have killed them (a gasp). Walked down to 1 HP without one, they pay x%s." % VitalsPanel.number(10.0 * Content.SAFE_JACKPOT_SHARE),
 				"A contestant's multiplier is on everything they have taken, so a big hit early and a close finish late pay together: 8 damage is eight times the spectacle of 1. The gold number on a monitor is what that contestant would bring in if the episode ended now, and under it is how far down their next multiplier is.",
 				"Point at a card and each monitor says what the hit is WORTH: how much it would add to (or take from) that gold number, as a range when the roll decides.",
 			]},
@@ -132,13 +133,14 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "THE GASP", "lines": [
 				"A hit that could have killed and didn't is a gasp. It adds %d%% to that contestant's payout for every 1%% chance they had of dying, as long as they finish the episode alive. Hover a card to see the chance before you play it." % roundi(Content.GASP_PER_KILL_CHANCE),
+				"Legends.  Survive a hit that had a %d%% or better chance of killing them, and a contestant is a legend for the rest of the season: their hits count %d%% more, and again for every such hit they survive. Their monitor says LEGEND." % [percent.call(Content.LEGEND_RISK), percent.call(Content.LEGEND_BONUS)],
 			]},
 			{"heading": "DEATHS", "lines": [
 				"A death pays the contestant's spectacle once, at x%s, and then they are gone, with everything they would have earned in later episodes. Each death in a season pays %d%% of what the one before it paid." % [VitalsPanel.number(Content.SHOCK_MULTIPLIER), percent.call(Content.SHOCK_FATIGUE)],
 				"The kill switch.  If someone has fitted one under your desk, a fatal roll stops before it airs, once an episode, and asks. Pull the plug and the hit never lands, but the episode loses %d%% of its viewers to dead air." % percent.call(Content.PLUG_DEAD_AIR),
 			]},
 			{"heading": "GETTING CANCELLED", "lines": [
-				"Miss an episode's target and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours.",
+				"Miss an episode's target and the network gives you a warning, once a season: you stay on air, and the next episode's target is %d%% higher. Miss again, or miss the finale, and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours." % percent.call(Content.WARNING_TARGET_RISE),
 			]},
 		]},
 		{"title": "THE DESK", "sections": [

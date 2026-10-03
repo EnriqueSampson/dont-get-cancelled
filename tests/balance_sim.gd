@@ -214,7 +214,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 		if risk > 0.0 and not allow_risk:
 			return -1.0
 		var doom := _doom(episode, contestant)
-		var now := float(Content.payout(contestant.hp - doom, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors))
+		var now := float(Content.payout(contestant.hp - doom, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, contestant.nailbiter()))
 		var weight := episode.spectacle_weight(contestant)
 		for outcome in episode.hit_outcomes(card_id, contestant):
 			var damage := int(outcome["damage"])
@@ -223,7 +223,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 				damage = contestant.hp - 1
 			var hp := contestant.hp - damage
 			var gasp := contestant.gasp + (episode.gasp_chance(card_id, contestant) * episode.gasp_rate() if hp > 0 else 0.0)
-			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors) - now)
+			gain += float(outcome["chance"]) * (Content.payout(hp - doom if hp > 0 else 0, contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP) - now)
 			if hp <= 0:
 				# A death also throws away what they'd have earned later, as a
 				# better-known contestant each time.

@@ -272,7 +272,7 @@ func _score(state: Episode, before: Episode) -> float:
 			continue
 		var hp := contestant.hp - doom
 		var now := float(state.payout(contestant))
-		var later := float(Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, state.sponsors, contestant.shock_scale))
+		var later := float(Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, state.sponsors, contestant.shock_scale, contestant.nailbiter()))
 		value += later - now
 		if hp <= 0 and was_alive:
 			value -= _later(contestant)
@@ -332,14 +332,14 @@ func _greedy_room(copy: Episode) -> void:
 func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant]) -> float:
 	var gain := 0.0
 	for contestant in hit:
-		var now := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors))
+		var now := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp, episode.sponsors, 1.0, contestant.nailbiter()))
 		var weight := episode.spectacle_weight(contestant)
 		var risk := episode.gasp_chance(card_id, contestant)
 		for outcome in episode.hit_outcomes(card_id, contestant):
 			var damage := int(outcome["damage"])
 			var hp := contestant.hp - damage
 			var gasp := contestant.gasp + (risk * episode.gasp_rate() if hp > 0 else 0.0)
-			gain += float(outcome["chance"]) * (Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors) - now)
+			gain += float(outcome["chance"]) * (Content.payout(maxi(0, hp), contestant.max_hp, contestant.spectacle + damage * weight, gasp, episode.sponsors, 1.0, gasp >= Content.NAILBITER_GASP) - now)
 			if hp <= 0:
 				gain -= float(outcome["chance"]) * _later(contestant)
 	return gain
@@ -457,7 +457,7 @@ func _count_sources(episode: Episode) -> void:
 		elif contestant.hp <= 0:
 			_sources["dead"] += viewers
 		else:
-			var plain := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, 0.0, episode.sponsors)) * float(row["brink"])
+			var plain := float(Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, 0.0, episode.sponsors, 1.0, contestant.nailbiter())) * float(row["brink"])
 			_sources["gasp"] += viewers - plain
 			_sources["brink" if contestant.hp == 1 else "alive"] += plain
 	for key: String in ["bonus", "encounters", "head_start", "unrest_bonus", "mutiny", "fan_club"]:

@@ -918,7 +918,9 @@ func _test_episode_flow() -> void:
 	group[1].hp = 0
 	group[1].spectacle = 10.0
 	var results := episode.results()
-	_check(results["total"] == 10 * 10 * Content.VIEWERS_PER_SPECTACLE + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE), "a 1 HP survivor pays x10; a death pays the shock once")
+	_check(results["total"] == roundi(10 * 10 * Content.SAFE_JACKPOT_SHARE * Content.VIEWERS_PER_SPECTACLE) + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE), "a 1 HP survivor walked there safely pays x6; a death pays the shock once")
+	group[0].gasp = Content.NAILBITER_GASP
+	_check(int(episode.results()["total"]) == roundi(10 * 10 * (1.0 + Content.NAILBITER_GASP) * Content.VIEWERS_PER_SPECTACLE) + roundi(10 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE) and str(episode.results()["rows"][0]["label"]) == "HANGING BY A THREAD", "after a scare that could have killed them, 1 HP is the full x10 jackpot")
 	_finished = true
 
 
@@ -936,7 +938,11 @@ func _test_season_flow() -> void:
 	var next := season.begin_episode()
 	_check(next.contestants[0] == season.group[0] and next.contestants.size() == Content.GROUP_SIZE, "survivors return; the group refills from the cast")
 	var results_fail := season.end_episode()
-	_check(not results_fail["passed"] and season.state == Season.State.CANCELLED, "missing the target cancels the show")
+	_check(results_fail["passed"] and results_fail["warning"] and season.state == Season.State.PLAYING and season.warnings == 0 and is_equal_approx(season.target_bonus, Content.WARNING_TARGET_RISE), "the first missed target is a warning, and the next target is higher")
+	_check(Season.from_dict(JSON.parse_string(JSON.stringify(season.to_dict())), null).warnings == 0, "and the warning stays used after a save")
+	season.begin_episode()
+	var second_fail := season.end_episode()
+	_check(not second_fail["passed"] and season.state == Season.State.CANCELLED, "missing the target again cancels the show")
 	var shop := Season.new(7)
 	shop.budget = 1000
 	var offers := shop.shop_offers()
@@ -1646,9 +1652,10 @@ func _test_ranks_and_desk() -> void:
 	brink.hp = 1
 	brink.spectacle = 10.0
 	bruised.spectacle = 10.0
-	_check(episode.payout(brink) == roundi(Content.payout(1, brink.max_hp, 10.0, 0.0, episode.sponsors) * 1.2) and episode.payout(bruised) == Content.payout(bruised.hp, bruised.max_hp, 10.0, 0.0, episode.sponsors) and is_equal_approx(float(episode.results()["rows"][0]["brink"]), 1.2), "two ranks of the money shot make exactly 1 HP pay 20% more, and nothing else")
+	_check(episode.payout(brink) == roundi(Content.payout(1, brink.max_hp, 10.0, 0.0, episode.sponsors, 1.0, false) * 1.2) and episode.payout(bruised) == Content.payout(bruised.hp, bruised.max_hp, 10.0, 0.0, episode.sponsors) and is_equal_approx(float(episode.results()["rows"][0]["brink"]), 1.2), "two ranks of the money shot make exactly 1 HP pay 20% more, and nothing else")
 	# A stay of execution: a near miss is forgiven, once.
 	var near := Season.new(78, desk)
+	near.warnings = 0
 	# The other desks have a bad night, so only the target is in question.
 	near.rival_drag = 1.0
 	near.begin_episode()
@@ -1666,6 +1673,7 @@ func _test_ranks_and_desk() -> void:
 		contestant.spectacle = 0.0
 	_check(not near.end_episode()["passed"] and near.state == Season.State.CANCELLED, "a second near miss is a cancellation")
 	var far := Season.new(79, desk)
+	far.warnings = 0
 	far.begin_episode()
 	far.episode.head_start = roundi(far.target() * 0.5)
 	for contestant in far.group:
@@ -2046,7 +2054,17 @@ func _test_overexposure_and_worth() -> void:
 	near.spectacle = 10.0
 	var before := pricing.payout(near)
 	var worth := pricing.hit_worth("laser", near)
-	_check(worth.x == worth.y and worth.x == Content.payout(1, 20, 12.0, 0.0, []) - before, "an exact hit is worth one number: what landing on 1 HP adds (%d)" % worth.x)
+	_check(worth.x == worth.y and worth.x == Content.payout(1, 20, 12.0, 0.0, [], 1.0, false) - before, "an exact hit is worth one number: what landing safely on 1 HP adds (%d)" % worth.x)
+	# A close enough call makes a legend.
+	var daredevil := _contestant("plain", 20)
+	daredevil.hp = 6
+	var stunt := _episode([daredevil], ["mystery"], [], [], 3)
+	var weight_before := stunt.spectacle_weight(daredevil)
+	var events := stunt.call("_gasp", daredevil, Content.LEGEND_RISK) as Array[Dictionary]
+	_check(daredevil.legend == 1 and events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "legend") and is_equal_approx(stunt.spectacle_weight(daredevil), weight_before * (1.0 + Content.LEGEND_BONUS)), "surviving a 30% chance of dying makes them a legend: their hits count more")
+	stunt.call("_gasp", daredevil, Content.LEGEND_RISK - 0.01)
+	_check(daredevil.legend == 1 and Contestant.from_dict(daredevil.to_dict()).legend == 1, "a smaller scare doesn't, and a legend is saved with them")
+	_check(Content.close_call_multiplier(1, 20, [], false) == 6.0 and Content.close_call_multiplier(1, 20, ["thread"], false) == 12.0 and Content.close_call_multiplier(2, 20, [], false) == Content.close_call_multiplier(2, 20, []), "the safe jackpot is 60% of the full one, and only 1 HP changes")
 	near.hp = 4
 	var wide := pricing.hit_worth("blade", near)
 	_check(wide.x < wide.y and wide.x < 0 and wide.y > 0, "a hit that might kill is worth a range, and its low end can be a loss (%d to %d)" % [wide.x, wide.y])
