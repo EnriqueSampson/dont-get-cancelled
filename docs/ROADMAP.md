@@ -2,6 +2,36 @@
 
 **Updated:** October 3, 2026
 
+## The core loop pass, step 3: an engine (October 3, 2026)
+
+The review's second problem: a season doesn't grow, nothing multiplies, and no build ever takes off (principle 5). Step 1's legends started on it; this step gives the episode a multiplier you build, lets it carry, and adds sponsors that grow. It was measured a piece at a time, and two pieces were taken out again.
+
+**What changed:**
+
+- **The buzz.** One multiplier on the whole episode's viewers, starting at x1. The audience adds to it as the night goes: **+10% for a scare survived** (a gasp worth the jackpot: `NAILBITER_GASP`), **+15% the first time a scared contestant is left at exactly 1 HP**, and **+10% for a set-up from your hand paid off**: someone you soaked, then shocked; chilled, then hit; cut, then Salt in the Wound; terrified, then a wide roll (`Content.BUZZ`). A set-up a room put on them doesn't count, and nothing counts for a hit that kills: the crowd cheers a combo, not a body. It's the combo idea parked on October 3, in the form that worked: only set-ups from the hand, used up by their payoff (`Contestant.primed`).
+- **Half of it carries.** Each episode's buzz starts at half of what the last one ended on above x1 (`BUZZ_CARRY`): the audience is still talking about it next week. A good season builds on itself.
+- **Two sponsors that grow** (Balatro's scaling jokers), both feeding where each episode's buzz starts: **Tally-Ho Clickers** (+5% for every time anyone has ended an episode at exactly 1 HP this season; in the starting pool) and **Hall of Fame Frames** (+10% for every legend made this season; Regional Sales unlocks it). Their slot on the sponsors monitor says how far they've got (+15% BUZZ).
+- **On screen:** BUZZ x1.35 beside the target on the ratings monitor, BUZZ +10% over the contestant on stage and on their monitor, a line on the results page saying what built it, and a section in the handbook.
+
+**Tried and taken out:**
+
+- **Stars get tougher** (+2 maximum health for every episode survived). It made a season grow, but for the careful player: the planner that never risks a kill went from 15 to 27 renewals, the one taking small gambles stayed at 26, and the old cautious bot doubled (34 to 62 of 120). More health is more safe damage on the way to 1 HP. Parked in `IDEAS.md`, with a note that it should come from risk (health for a legend) if it comes back.
+- **Higher targets.** With an engine, the review's plan was to raise the targets to the new shape. Every way tried hurt the risk-taker most: all five up (risk 17, caution 15) and only the first two (risk 17, caution 16, with nine seasons lost in the first episode). A higher bar punishes variance, and the risk-taker's nights vary more. Easy early episodes are what let a showrunner gamble and build the buzz, so the targets stay where they were.
+
+**Measured** (planner = `loop_report.gd`, 40 seasons, new showrunner, house deck; old bots = `balance_sim.gd`, 120 seasons; each column adds to the one before, except the struck ones):
+
+| | Before | Buzz | + carry | (+ tougher stars) | + growing sponsors | (+ higher early targets) |
+|---|---|---|---|---|---|---|
+| Planner, never risks a kill | 16 of 40 | 13 | 15 | 27 | **14** | 16 |
+| Planner, up to 35% risk | 20 | 25 | 26 | 26 | **26** | 17 |
+| Old cautious / gambler (of 120) | 27 / 24 | 32 / 19 | 34 / 33 | 62 / 40 | **24 / 25** | 18 / 21 |
+
+- **Risk is now clearly the right call:** 26 renewals against 14, the widest gap yet (step 2 ended at 20 against 16). The careful player can still renew, on set-ups paid off.
+- **The season grows:** the risk-taker's median episode draws 284,000, 273,000, 393,000, 522,000 and 540,000 viewers (before: 218,000 to 369,000, with a dip at the finale). Against the targets that is 3.1x, 2.0x, 1.9x, 2.2x and 1.7x: the finale is no longer the cliff it was (1.2x).
+- **Where the risk-taker's viewers come from:** the buzz 34%, gasps 21%, the jackpot 20%, alive above 1 HP 21%. An episode ends on x1.39 on average, from 0.9 scares, 0.4 jackpots and 1.0 set-up paid off. The careful player ends on x1.16, almost all of it set-ups.
+- **Variety** is about where step 2 left it: two seasons' final decks share 62% of their cards.
+- **What the sims can't say:** whether the buzz is felt as it builds (BUZZ +10% is one more thing flying off a contestant), whether a player notices the carry, and whether the set-up payoffs teach the families (wet then shock) better than the card texts did. The set-up share of plays didn't move in the sim (23-24%): the bot already played set-ups when they paid.
+
 ## The core loop pass, step 2: cards that matter (October 3, 2026)
 
 The review found that a card you buy is a card you rarely see (thirteen starters swamp it) and that seasons end with the same deck (two seasons' final decks shared 74-84% of their cards). Two changes, measured one at a time:
