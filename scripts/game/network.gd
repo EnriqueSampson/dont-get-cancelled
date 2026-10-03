@@ -101,7 +101,7 @@ const NODES := {
 	"electric": {"name": "THE ELECTRICIANS", "cost": 60, "requires": ["water"], "at": Vector2i(5, 2), "unlocks": ["toaster", "wirefloor", "tesla"]},
 	"cooler": {"name": "THE WATER COOLER", "cost": 45, "requires": ["electric"], "at": Vector2i(5, 3), "unlocks": ["fanmail", "lunch", "phone", "medic"], "prop": "cooler"},
 	# Sponsors.
-	"sales1": {"name": "REGIONAL SALES", "text": "A second ad slot: every season can hold 2 sponsors.", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters"], "perks": {"sponsor_slots": 1}, "prop": "poster"},
+	"sales1": {"name": "REGIONAL SALES", "text": "A second ad slot: every season can hold 2 sponsors.", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters", "frames"], "perks": {"sponsor_slots": 1}, "prop": "poster"},
 	"sales2": {"name": "NATIONAL SALES", "text": "A third ad slot.", "cost": 55, "requires": ["sales1"], "at": Vector2i(6, 2), "unlocks": ["casino", "packed", "gym"], "perks": {"sponsor_slots": 1}},
 	"sales3": {"name": "GLOBAL SALES", "cost": 85, "requires": ["sales2"], "at": Vector2i(6, 3), "unlocks": ["cola", "batteries", "carpet", "obituary", "agent"]},
 	"slot4": {"name": "A FOURTH AD SLOT", "text": "Every season can hold a fourth sponsor.", "cost": 150, "requires": ["sales3"], "at": Vector2i(6, 4), "perks": {"sponsor_slots": 1}},

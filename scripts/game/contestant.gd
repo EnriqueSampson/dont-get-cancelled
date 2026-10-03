@@ -72,6 +72,11 @@ var hits_here := 0
 var last_hit := 0.0
 ## A Stubborn contestant has already refused to die this episode.
 var dug_in := false
+## Set-ups a card from the hand has put on them ("chill", "wet", "bleed",
+## "fear") that no hit has paid off yet: paying one off adds to the buzz.
+var primed: Array[String] = []
+## Their 1 HP after a scare has already added to this episode's buzz.
+var jackpot_buzzed := false
 
 
 ## Still in the show: not dead, and not escaped.
@@ -152,6 +157,8 @@ func reset_for_episode() -> void:
 	last_hit = 0.0
 	hits_here = 0
 	dug_in = false
+	primed.clear()
+	jackpot_buzzed = false
 	if has_trait("hothead"):
 		defiance += 1
 

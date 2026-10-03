@@ -422,6 +422,8 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 				burst("gasp", slot)
 		"faint":
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
+		"buzz":
+			_float(slot, "BUZZ +%d%%" % amount, BroadcastTheme.MAGENTA)
 		"status":
 			_float(slot, text, BroadcastTheme.CYAN)
 		"closeup":

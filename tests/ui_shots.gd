@@ -284,6 +284,9 @@ func _run() -> void:
 		flow.network.start_season.emit("standard")
 		flow.season.sponsors = ["splat", "ruler", "riot"]
 		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
+		# A season opens on its departments, then the casting call.
+		await _shoot("%s/%s_departments.png" % [folder, tag])
+		flow.overlay.call("_show_casting")
 		await _shoot("%s/%s_casting.png" % [folder, tag])
 		# Tonight's episode: the dangerous route, so the night has a theme.
 		flow.overlay.call("_show_routes")
@@ -302,6 +305,10 @@ func _run() -> void:
 		episode.contestants[2].hp = 0
 		episode.contestants[3].on_segment = true
 		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "bandage", "bigredbutton"])
+		# A night the audience is already buzzing about, and a sponsor that grows.
+		episode.buzz = 1.35
+		flow.season.sponsors = ["splat", "tally", "riot"]
+		flow.season.moments = 3
 		flow.call("_refresh")
 		# Someone speaking, over the room's rule.
 		flow.programme.stage.say(1, "Can I phone a friend?")

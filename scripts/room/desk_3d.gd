@@ -145,7 +145,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	var count := episode.hand.size()
 	var step := CARD_SIZE.x + CARD_GAP
 	for hand_index in range(count):
-		var data: Dictionary = Content.card(episode.hand[hand_index])
+		var data := episode.card(hand_index)
 		var cost := int(data["cost"])
 		var wanted := coach_lock and episode.hand[hand_index] == coached_card
 		var enabled := not locked and episode.playable(hand_index) and (wanted or not coach_lock)
@@ -189,6 +189,11 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		label.position = Vector3(0.0, CARD_SIZE.y * (0.5 - HEADING) - 0.003, 0.0035)
 		card.add_child(label)
+		# A department's banner over it, stamped above its foot.
+		if data.has("banner"):
+			var banner := _text(str(Content.DEPARTMENTS[data["banner"]]["short"]).to_upper(), 19, DeskPanel.BANNER_INK if enabled else ink, CARD_SIZE.x * 0.94, DeskPanel.MARKER_FONT)
+			banner.position = Vector3(0.0, -CARD_SIZE.y * 0.5 + 0.034, 0.0035)
+			card.add_child(banner)
 		# A card that can't be played says why on a strip of tape along its
 		# foot, in red.
 		var reason := episode.blocked_reason(hand_index)

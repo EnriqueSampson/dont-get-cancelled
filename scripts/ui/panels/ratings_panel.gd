@@ -12,6 +12,8 @@ var _cast: Label
 var _order: Label
 var _viewers: Label
 var _target: Label
+## The buzz, beside the target, once there is any.
+var _buzz: Label
 var _bar: ProgressBar
 ## What tonight's viewers are worth in the shop after the show.
 var _budget: Label
@@ -61,10 +63,21 @@ func _init(stacked := false) -> void:
 	_viewers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	BroadcastTheme.headline(_viewers, 26 if stacked else 30, BroadcastTheme.TEXT)
 	counts.add_child(_viewers)
+	var chasing := HBoxContainer.new()
+	chasing.size_flags_vertical = Control.SIZE_SHRINK_END
+	chasing.add_theme_constant_override("separation", 10 if stacked else 16)
+	counts.add_child(chasing)
 	_target = Label.new()
 	_target.size_flags_vertical = Control.SIZE_SHRINK_END
 	BroadcastTheme.headline(_target, 18, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
-	counts.add_child(_target)
+	chasing.add_child(_target)
+	_buzz = Label.new()
+	_buzz.size_flags_vertical = Control.SIZE_SHRINK_END
+	_buzz.mouse_filter = Control.MOUSE_FILTER_STOP
+	_buzz.tooltip_text = "The buzz multiplies everything tonight: scares survived, a scared contestant left at 1 HP, and set-ups from your hand paid off all add to it."
+	BroadcastTheme.headline(_buzz, 15 if stacked else 18, BroadcastTheme.MAGENTA.lightened(0.25), Color(0, 0, 0, 0.6))
+	_buzz.visible = false
+	chasing.add_child(_buzz)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.custom_minimum_size.y = 12
@@ -118,6 +131,10 @@ func show_season(season: Season) -> void:
 func set_viewers(viewers: int, target: int, animate := true) -> void:
 	_goal = maxi(1, target)
 	_target.text = "TARGET %s" % LiveBadge.format_count(target)
+	# The buzz multiplies the whole night: it sits beside what it is chasing.
+	var buzz := _season.episode.buzz if _season != null and _season.episode != null else 1.0
+	_buzz.visible = buzz > 1.0
+	_buzz.text = "BUZZ x%.2f" % buzz
 	_bar.max_value = _goal
 	if _tween != null:
 		_tween.kill()

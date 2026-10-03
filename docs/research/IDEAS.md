@@ -32,6 +32,7 @@ All five are in the game as of October 3, 2026: see the roadmap's "Decks that st
 - **A boss every ante** (Balatro): we have a finale per season and an order on episode 3. More bosses would make seasons harder to read; the playtest should say first.
 - **Relics** (Slay the Spire): passive items for the run. Our sponsors already are this (slots, passive rules, a pick in the shop). More sponsors, with more build-defining effects, is the cheaper version.
 - **Ancients** (Slay the Spire 2): a themed character offering three big boons at a fixed beat. Dot, Wendell and the System could do this between seasons or at the finale's casting call.
-- **Combos** (ours): see the roadmap's parking lot.
+- **Combos** (ours): see the roadmap's parking lot. Since October 3 the buzz pays for one kind of combo, a set-up from the hand used up by its payoff (the roadmap's "step 3: an engine").
+- **Stars get tougher** (`LOOP_REVIEW.md`, B7): +2 maximum health for every episode survived. Built and measured in step 3, and taken out: it helped the careful player far more than the risk-taker (the planner that never risks a kill went from 15 to 27 renewals of 40, the one taking small gambles stayed at 26), because more health is more safe damage on the way to 1 HP. If it comes back, it should come from risk: health for a legend, not for surviving.
 - **Quests** (Slay the Spire 2): a card that pays when a condition is met over the season ("leave three contestants at exactly 1 HP"). Sponsors' demands are close; a quest card would be new.
 - **Intents** (Slay the Spire): seeing what will happen next turn. Our cut-ins are already announced in advance; defiant acts could show intent too ("Priya looks like she's about to sulk").
