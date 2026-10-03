@@ -106,6 +106,9 @@ func show_season(season: Season) -> void:
 		_logos[slot].queue_redraw()
 		var data: Dictionary = Content.SPONSORS[season.sponsors[slot]] if signed else {}
 		label.text = str(data["name"]) if signed else "open slot"
+		# A sponsor that grows says how far it has got.
+		if signed and data.has("grows"):
+			label.text += "  +%d%% BUZZ" % roundi(season.sponsor_buzz([season.sponsors[slot]]) * 100.0)
 		label.tooltip_text = str(data["text"]) if signed else ""
 		label.add_theme_color_override("font_color", BroadcastTheme.TEXT if signed and not walked else BroadcastTheme.MUTED.darkened(0.2))
 		label.add_theme_font_size_override("font_size", 12 if crowded else 13)

@@ -38,6 +38,8 @@ const BRANDS := {
 	"bookies": {"paper": Color("16402a"), "ink": Color("f2f2e6"), "mark": "arrows"},
 	"fanclub": {"paper": Color("ff5fa2"), "ink": Color("fff6fa"), "mark": "heart"},
 	"earlybird": {"paper": Color("ffb238"), "ink": Color("5a2d0c"), "mark": "bowl"},
+	"tally": {"paper": Color("2b2d42"), "ink": Color("8ef0c8"), "mark": "clicker"},
+	"frames": {"paper": Color("6b3e1f"), "ink": Color("f4c95d"), "mark": "frame"},
 }
 
 
@@ -237,6 +239,23 @@ static func _emblem(canvas: CanvasItem, mark: String, c: Vector2, u: float, ink:
 			for side: float in [-1.0, 1.0]:
 				_dot(canvas, c, u, Vector2(side * 0.4, -0.3), 0.46, ink)
 			_shape(canvas, c, u, [Vector2(-0.83, -0.1), Vector2(0.83, -0.1), Vector2(0, 0.95)], ink)
+		"clicker":
+			# A hand tally counter: a round body, a window of digits, a button.
+			_box(canvas, c, u, Vector2(0, -0.82), Vector2(0.32, 0.3), ink)
+			_dot(canvas, c, u, Vector2(0, 0.12), 0.85, ink)
+			_box(canvas, c, u, Vector2(0, 0.02), Vector2(1.2, 0.42), paper)
+			for digit in range(4):
+				_box(canvas, c, u, Vector2(-0.42 + digit * 0.28, 0.02), Vector2(0.18, 0.3), ink)
+			_stroke(canvas, c, u, [Vector2(0.62, 0.6), Vector2(0.95, 0.92)], ink, 0.16)
+		"frame":
+			# A gilt picture frame with a star in it.
+			_box(canvas, c, u, Vector2.ZERO, Vector2(1.7, 1.9), ink)
+			_box(canvas, c, u, Vector2.ZERO, Vector2(1.2, 1.4), paper)
+			var star := []
+			for point in range(10):
+				var angle := -PI / 2.0 + point * PI / 5.0
+				star.append(Vector2(cos(angle), sin(angle)) * (0.5 if point % 2 == 0 else 0.22))
+			_shape(canvas, c, u, star, ink)
 		"bowl":
 			_dot(canvas, c, u, Vector2(0, 0.1), 0.85, ink)
 			_box(canvas, c, u, Vector2(0, -0.45), Vector2(1.9, 1.0), paper)

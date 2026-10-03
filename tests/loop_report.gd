@@ -65,7 +65,11 @@ var _risky_plays := 0
 var _plays := 0
 var _set_ups := 0
 ## Where the viewers came from, added up over every episode.
-var _sources := {"brink": 0.0, "alive": 0.0, "gasp": 0.0, "dead": 0.0, "escaped": 0.0, "extras": 0.0}
+## The buzz each episode ended on, added up, and its moments by kind.
+var _buzz_total := 0.0
+var _buzz_episodes := 0
+var _buzz_moments := {}
+var _sources := {"brink": 0.0, "alive": 0.0, "gasp": 0.0, "dead": 0.0, "escaped": 0.0, "extras": 0.0, "buzz": 0.0}
 var _final_decks: Array[Dictionary] = []
 ## Where the deaths happened.
 var _death_causes := {"its own plays": 0, "corridor": 0, "walking in": 0}
@@ -474,9 +478,11 @@ func _unique(list: Array[String]) -> Array[String]:
 ## dead favourite takes its share.
 func _count_sources(episode: Episode) -> void:
 	var results := episode.results()
+	var before := 0.0
 	for row: Dictionary in results["rows"]:
 		var contestant: Contestant = row["contestant"]
 		var viewers := float(row["viewers"])
+		before += viewers
 		if contestant.escaped:
 			_sources["escaped"] += viewers
 		elif contestant.hp <= 0:
@@ -487,6 +493,14 @@ func _count_sources(episode: Episode) -> void:
 			_sources["brink" if contestant.hp == 1 else "alive"] += plain
 	for key: String in ["bonus", "encounters", "head_start", "unrest_bonus", "mutiny", "fan_club"]:
 		_sources["extras"] += float(results[key])
+		before += float(results[key])
+	# The buzz multiplies all of it.
+	_sources["buzz"] += before * (float(results["buzz"]) - 1.0)
+	_buzz_total += float(results["buzz"])
+	_buzz_episodes += 1
+	var moments: Dictionary = results["buzz_moments"]
+	for kind: String in moments:
+		_buzz_moments[kind] = int(_buzz_moments.get(kind, 0)) + int(moments[kind])
 
 
 ## The kinds of card in a deck, counted.
@@ -518,9 +532,11 @@ func _report(seasons: int, renewed: int, deaths: int, episodes: int, viewers: Ar
 	for key: String in _sources:
 		total += float(_sources[key])
 	var parts := PackedStringArray()
-	for key: String in ["brink", "alive", "gasp", "dead", "escaped", "extras"]:
-		parts.append("%s %d%%" % [{"brink": "at 1 HP", "alive": "alive above 1 HP", "gasp": "gasps", "dead": "deaths", "escaped": "escapes", "extras": "bonuses"}[key], roundi(100.0 * float(_sources[key]) / maxf(1.0, total))])
+	for key: String in ["brink", "alive", "gasp", "dead", "escaped", "extras", "buzz"]:
+		parts.append("%s %d%%" % [{"brink": "at 1 HP", "alive": "alive above 1 HP", "gasp": "gasps", "dead": "deaths", "escaped": "escapes", "extras": "bonuses", "buzz": "the buzz"}[key], roundi(100.0 * float(_sources[key]) / maxf(1.0, total))])
 	print("VIEWERS COME FROM: " + "  ·  ".join(parts))
+	var per := func(kind: String) -> String: return "%.2f" % (int(_buzz_moments.get(kind, 0)) / float(maxi(1, _buzz_episodes)))
+	print("BUZZ: x%.2f at the end of an episode on average  ·  per episode: scares %s, jackpots %s, set-ups paid off %s" % [_buzz_total / float(maxi(1, _buzz_episodes)), per.call("scare"), per.call("jackpot"), per.call("payoff")])
 	print("")
 	print("CARDS (in hand = decisions it was there for; play rate; viewers it adds straight away per airtime; edge = viewers per play over letting the greedy player carry on):")
 	var ids: Array = _cards.keys()

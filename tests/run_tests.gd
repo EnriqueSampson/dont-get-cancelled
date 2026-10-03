@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -602,7 +602,7 @@ func _test_network_tree() -> void:
 
 func _test_profile_seasons() -> void:
 	var fresh := Season.new(41, Profile.new())
-	_check(fresh.pool_ids(Content.CARDS).size() == 23 and fresh.pool_ids(Content.SPONSORS).size() == 5 and fresh.pool_ids(Content.ENCOUNTERS).size() == 5 and fresh.budget == 0, "a new showrunner's season has only the starting pool")
+	_check(fresh.pool_ids(Content.CARDS).size() == 23 and fresh.pool_ids(Content.SPONSORS).size() == 6 and fresh.pool_ids(Content.ENCOUNTERS).size() == 5 and fresh.budget == 0, "a new showrunner's season has only the starting pool")
 	fresh.begin_episode()
 	_check(fresh.episode.rooms.size() == Content.ROOMS_PER_EPISODE and fresh.episode.rooms.all(func(room_id: String) -> bool: return int(Content.ROOMS[room_id]["tier"]) == 0), "and only the starting rooms")
 	var veteran := Profile.new()
@@ -2503,6 +2503,84 @@ func _test_decks_and_pitch() -> void:
 
 ## An episode with plenty of airtime. `rooms` fills from the front; missing
 ## rooms are the plain first room.
+func _test_buzz() -> void:
+	# A set-up from the hand, paid off: soaked, then shocked.
+	var soaked := _contestant("", 40)
+	var wired := _episode([soaked], ["bucket", "buzzer"], [], [])
+	_check(is_equal_approx(wired.buzz, 1.0), "the buzz starts at x1")
+	_play(wired, "bucket", 0)
+	_check(soaked.primed.has("wet") and is_equal_approx(wired.buzz, 1.0), "a set-up from the hand is primed, and adds nothing yet")
+	var shocked := _play(wired, "buzzer", 0)
+	_check(is_equal_approx(wired.buzz, 1.0 + float(Content.BUZZ["payoff"])) and not soaked.primed.has("wet") and shocked.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "buzz"), "and the hit it was set up for pays it off: buzz +%d%%" % roundi(float(Content.BUZZ["payoff"]) * 100.0))
+	# A room's soaking is not your set-up.
+	var splashed := _contestant("", 40)
+	var splash := _episode([splashed], ["buzzer"], [], ["splash"])
+	_play(splash, "buzzer", 0)
+	_check(is_equal_approx(splash.buzz, 1.0), "a set-up a room put on them doesn't count")
+	# Chilled, then hit.
+	var cold := _contestant("", 40)
+	var locker := _episode([cold], ["frost", "laser"], [], [])
+	_play(locker, "frost", 0)
+	_check(is_equal_approx(locker.buzz, 1.0), "a card that hurts and sets up isn't its own payoff")
+	_play(locker, "laser", 0)
+	_check(is_equal_approx(locker.buzz, 1.0 + float(Content.BUZZ["payoff"])), "the next hit on someone you chilled is")
+	# Nothing for a hit that kills.
+	var doomed := _contestant("", 40)
+	var morgue := _episode([doomed], ["bucket", "buzzer"], [], [])
+	_play(morgue, "bucket", 0)
+	doomed.hp = 2
+	_play(morgue, "buzzer", 0)
+	_check(not doomed.is_alive() and is_equal_approx(morgue.buzz, 1.0), "the crowd cheers a set-up paid off, not a body")
+	# A scare, then the jackpot, once.
+	var brave := _contestant("", 20)
+	brave.hp = 3
+	var nerves := _episode([brave], ["laser"], [], [])
+	nerves.call("_gasp", brave, 0.3)
+	_check(is_equal_approx(nerves.buzz, 1.0 + float(Content.BUZZ["scare"])), "surviving a scare adds to the buzz")
+	nerves.call("_gasp", brave, 0.01)
+	_check(is_equal_approx(nerves.buzz, 1.0 + float(Content.BUZZ["scare"])), "a roll that barely could have killed isn't a scare")
+	_play(nerves, "laser", 0)
+	_check(brave.hp == 1 and is_equal_approx(nerves.buzz, 1.0 + float(Content.BUZZ["scare"]) + float(Content.BUZZ["jackpot"])), "a scared contestant left at 1 HP adds the jackpot's share")
+	nerves.call("_gasp", brave, 0.3)
+	_check(is_equal_approx(nerves.buzz, 1.0 + 2.0 * float(Content.BUZZ["scare"]) + float(Content.BUZZ["jackpot"])) and int(nerves.buzz_moments["jackpot"]) == 1, "but only once a contestant an episode")
+	var calm := _contestant("", 20)
+	calm.hp = 3
+	var safe := _episode([calm], ["laser"], [], [])
+	_play(safe, "laser", 0)
+	_check(calm.hp == 1 and is_equal_approx(safe.buzz, 1.0), "walking someone to 1 HP without a scare adds nothing")
+	# It multiplies the whole night.
+	var plain := nerves.results()
+	var rows := 0
+	for row: Dictionary in plain["rows"]:
+		rows += int(row["viewers"])
+	_check(int(plain["total"]) == roundi(rows * nerves.buzz) and is_equal_approx(float(plain["buzz"]), nerves.buzz), "the buzz multiplies the episode's viewers")
+	# Some of it carries, and sponsors that grow add to where it starts.
+	var season := Season.new(4)
+	season.sponsors = []
+	season.begin_episode()
+	_check(is_equal_approx(season.episode.buzz, 1.0), "a season's first episode starts at x1")
+	season.episode.buzz = 1.6
+	season.end_episode()
+	_check(is_equal_approx(season.buzz, 1.0 + Content.BUZZ_CARRY * 0.6) and is_equal_approx(Season.from_dict(season.to_dict(), null).buzz, season.buzz), "a share of the buzz carries to the next episode, and is saved")
+	season.moments = 3
+	season.legends_made = 2
+	season.sponsors = ["tally", "frames"]
+	var grown := season.sponsor_buzz()
+	_check(is_equal_approx(grown, 3 * float(Content.SPONSORS["tally"]["buzz_each"]) + 2 * float(Content.SPONSORS["frames"]["buzz_each"])), "sponsors that grow count the season's 1 HP finishes and legends")
+	if season.state == Season.State.PLAYING:
+		var carried := season.buzz
+		season.begin_episode()
+		_check(is_equal_approx(season.episode.buzz, carried + grown) and is_equal_approx(season.episode.buzz_start, carried + grown), "and the next episode starts there")
+	# Stars get tougher.
+	var tough := Season.new(8)
+	var first := tough.begin_episode()
+	var survivor := first.contestants[0]
+	var before := survivor.max_hp
+	tough.end_episode()
+	_check(survivor.max_hp == before + Content.FAME_HP, "every episode survived adds %d to their maximum health" % Content.FAME_HP)
+	_finished = true
+
+
 func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_value := 9, setup := {}) -> Episode:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value

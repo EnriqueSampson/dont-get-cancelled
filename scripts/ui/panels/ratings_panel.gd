@@ -118,6 +118,12 @@ func show_season(season: Season) -> void:
 func set_viewers(viewers: int, target: int, animate := true) -> void:
 	_goal = maxi(1, target)
 	_target.text = "TARGET %s" % LiveBadge.format_count(target)
+	# The buzz multiplies the whole night: it sits beside what it is chasing.
+	var buzz := _season.episode.buzz if _season != null and _season.episode != null else 1.0
+	if buzz > 1.0:
+		_target.text += "%sBUZZ x%s" % ["\n" if _stacked else "   ", "%.2f" % buzz]
+	_target.tooltip_text = "The buzz multiplies everything tonight: scares survived, a scared contestant left at 1 HP, and set-ups from your hand paid off all add to it." if buzz > 1.0 else ""
+	_target.mouse_filter = Control.MOUSE_FILTER_STOP if buzz > 1.0 else Control.MOUSE_FILTER_IGNORE
 	_bar.max_value = _goal
 	if _tween != null:
 		_tween.kill()

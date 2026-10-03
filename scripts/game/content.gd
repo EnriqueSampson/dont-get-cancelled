@@ -100,6 +100,16 @@ const SAFE_JACKPOT_SHARE := 0.5
 ## count LEGEND_BONUS more.
 const LEGEND_RISK := 0.3
 const LEGEND_BONUS := 0.15
+## The buzz: one multiplier on the whole episode's viewers, built during it.
+## It starts at x1 and each of these moments adds its share: "scare" for
+## surviving a roll that could have killed them (a gasp of NAILBITER_GASP or
+## more), "jackpot" the first time a scared contestant is left at exactly
+## 1 HP, and "payoff" for a set-up played from the hand (a chill, a soaking,
+## bleeding, terror) used up by the hit it was set up for.
+const BUZZ := {"scare": 0.1, "jackpot": 0.15, "payoff": 0.1}
+## What the audience is still talking about next week: this share of the
+## buzz an episode ends with above x1 is where the next one starts.
+const BUZZ_CARRY := 0.0
 ## The first missed targets of a season (WARNINGS of them) are warnings, not
 ## cancellations; the episode after one has a target WARNING_TARGET_RISE
 ## higher.
@@ -129,6 +139,9 @@ const MAX_SPONSOR_SLOTS := 4
 ## Each episode survived makes a contestant's hits count this much more: the
 ## audience knows them now.
 const FAME_BONUS := 0.2
+## And each episode survived adds this to their maximum health before they
+## heal: a star is more to work with, not less.
+const FAME_HP := 0
 ## The audience tires of watching the same person: each hit a contestant
 ## has already taken in a room takes this much off what their next one there
 ## counts for, down to OVEREXPOSURE_FLOOR. A new room is a fresh start.
@@ -380,6 +393,10 @@ const SPONSORS := {
 	"bookies": {"name": "Hi-Lo Bookmakers", "text": "A hit that rolls its highest number counts double spectacle.", "price": 50, "tier": 3},
 	"fanclub": {"name": "Official Fan Club Ltd", "text": "Every star alive when the episode ends adds 8,000 viewers.", "price": 45, "tier": 3},
 	"earlybird": {"name": "Early Bird Breakfast Cereal", "text": "+1 airtime in the first room and the last.", "price": 45, "tier": 3},
+	# Sponsors that grow: each episode's buzz starts "buzz_each" higher for
+	# every one of what they count ("grows") so far this season.
+	"tally": {"name": "Tally-Ho Clickers", "text": "Every episode's buzz starts +5% higher for each time anyone has ended an episode at exactly 1 HP this season.", "price": 50, "tier": 0, "grows": "moments", "buzz_each": 0.05},
+	"frames": {"name": "Hall of Fame Frames", "text": "Every episode's buzz starts +10% higher for each legend made this season.", "price": 55, "tier": 1, "grows": "legends", "buzz_each": 0.1},
 }
 
 ## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.

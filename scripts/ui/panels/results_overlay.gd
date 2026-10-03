@@ -161,6 +161,16 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 		_row("Pay-Per-View Uprisings", "the mutiny", "+%s" % LiveBadge.format_count(int(results["mutiny"])), BroadcastTheme.SAFE, "ppv")
 	if int(results["encounters"]) > 0:
 		_row("In the corridors", "", "+%s" % LiveBadge.format_count(int(results["encounters"])), BroadcastTheme.SAFE)
+	if float(results.get("buzz", 1.0)) > 1.0:
+		var moments: Dictionary = results.get("buzz_moments", {})
+		var why := PackedStringArray()
+		if float(results.get("buzz_start", 1.0)) > 1.0:
+			why.append("started at x%.2f" % float(results["buzz_start"]))
+		for kind: String in ["scare", "jackpot", "payoff"]:
+			var count := int(moments.get(kind, 0))
+			if count > 0:
+				why.append("%d %s" % [count, {"scare": ["scare", "scares"], "jackpot": ["jackpot", "jackpots"], "payoff": ["set-up paid off", "set-ups paid off"]}[kind][0 if count == 1 else 1]])
+		_row("The buzz", ", ".join(why), "x %.2f" % float(results["buzz"]), BroadcastTheme.MAGENTA.lightened(0.2))
 	if float(results.get("favourite_factor", 1.0)) < 1.0:
 		_row("The audience's favourite died", "", "x %s" % VitalsPanel.number(float(results["favourite_factor"])), BroadcastTheme.DANGER)
 	if float(results.get("dead_air_factor", 1.0)) < 1.0:

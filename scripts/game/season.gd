@@ -171,6 +171,11 @@ var shop_pending := false
 ## watching when it opens, and a share added to (or taken off) its target.
 var head_start := 0
 var target_bonus := 0.0
+## Where the next episode's buzz starts: what the audience is still talking
+## about from the last one (Content.BUZZ_CARRY).
+var buzz := 1.0
+## Contestants made legends this season, for the sponsors that count them.
+var legends_made := 0
 ## Cards the next episode's first hand must hold, if any (the orientation
 ## names them). Used once, by begin_episode().
 var first_hand: Array[String] = []
@@ -318,7 +323,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "warnings": warnings, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "tier": tier, "finale": finale, "free_cuts": free_cuts,
+		"stays_left": stays_left, "warnings": warnings, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "tier": tier, "finale": finale, "free_cuts": free_cuts,
 		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -364,6 +369,8 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.warnings = int(data.get("warnings", season.warnings))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
+	season.buzz = float(data.get("buzz", 1.0))
+	season.legends_made = int(data.get("legends_made", 0))
 	season.tier = str(data.get("tier", ""))
 	season.free_cuts = int(data.get("free_cuts", season.free_cuts))
 	Content.restore_stitched(data.get("stitched", {}))
@@ -605,7 +612,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
 	head_start += int(night["head_start"])
-	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule()}
+	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule()}
 	first_hand.clear()
 	var rooms: Array[String] = []
 	rooms.assign(night["rooms"])
@@ -625,9 +632,25 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var on_air: Array = [] if is_finale() and finale_data().has("no_sponsors") else sponsors
 	if on_air.is_empty():
 		setup["demand"] = ""
+	setup["buzz"] = buzz + sponsor_buzz(on_air)
 	episode = Episode.new(group, deck, on_air, rng, rooms, setup)
 	order_target = episode.twist_sum("target")
 	return episode
+
+
+## What the sponsors that grow (Content.SPONSORS' "grows") add to where the
+## next episode's buzz starts, among `on_air` (the season's sponsors if
+## not given).
+func sponsor_buzz(on_air: Variant = null) -> float:
+	var extra := 0.0
+	for sponsor_id: String in (sponsors if on_air == null else on_air):
+		var data: Dictionary = Content.SPONSORS[sponsor_id]
+		match str(data.get("grows", "")):
+			"moments":
+				extra += moments * float(data["buzz_each"])
+			"legends":
+				extra += legends_made * float(data["buzz_each"])
+	return extra
 
 
 ## What `viewers` are worth to the shop: the budget an episode that drew
@@ -672,6 +695,7 @@ func end_episode() -> Dictionary:
 			if contestant.hp == 1:
 				moments += 1
 			contestant.fame += 1
+			contestant.max_hp += Content.FAME_HP
 			if contestant.is_star():
 				contestant.defiance += 1
 			contestant.hp = mini(contestant.max_hp, contestant.hp + ceili(contestant.max_hp * heal_share * (Content.HARDY_HEAL if contestant.has_trait("hardy") else 1.0)))
@@ -680,6 +704,7 @@ func end_episode() -> Dictionary:
 			if contestant.seasons > 0:
 				alumni_lost.append(contestant.display_name)
 	deaths += dead
+	legends_made += episode.legends_made
 	trust = maxi(0, trust + episode.trust + (1 if dead == 0 else 0))
 	plugs_pulled += episode.plugs_pulled
 	if sponsors.has("obituary"):
@@ -712,6 +737,8 @@ func end_episode() -> Dictionary:
 				_gets_out(contestant)
 	else:
 		episode_index += 1
+	# The audience is still talking about some of tonight next week.
+	buzz = 1.0 + Content.BUZZ_CARRY * maxf(0.0, episode.buzz - 1.0)
 	# After a warning the network wants more next time.
 	target_bonus = Content.WARNING_TARGET_RISE if results["warning"] else 0.0
 	order_target = 0.0

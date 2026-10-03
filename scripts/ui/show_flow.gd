@@ -829,6 +829,9 @@ func _show_event(event: Dictionary) -> void:
 		"legend":
 			_flash(slot, "LEGEND!", BroadcastTheme.GOLD)
 			sound.play("cheer")
+		"buzz":
+			_flash(slot, "BUZZ +%d%%" % int(event["amount"]), BroadcastTheme.MAGENTA)
+			sound.play("cheer", 1.15)
 		"gasp":
 			_flash(slot, "GASP!", BroadcastTheme.GOLD)
 			sound.play("gasp")
