@@ -21,7 +21,7 @@ var producer_notes := {}
 ## How wide the page is, and a candidate's tile on the casting call: five
 ## to a row, so the biggest call (nine) is two rows.
 const PAGE_WIDTH := 1080
-const CANDIDATE_SIZE := Vector2(192, 150)
+const CANDIDATE_SIZE := Vector2(192, 158)
 ## How big a candidate's figure is drawn on their tile, and the height of
 ## the band across the top of the tile it stands in.
 const CANDIDATE_FIGURE := 0.66
@@ -989,7 +989,8 @@ func _show_casting() -> void:
 		picture.notes = PackedStringArray([type.to_upper(), "BACK AGAIN" if candidate.seasons > 0 else "", "GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"] if candidate.seasons > 0 else "", "ALREADY KNOWN" if candidate.fame > 0 else ""])
 		column.add_child(picture)
 		var words := Label.new()
-		words.text = "%s\nHP %d   ·   %s\n%s" % [candidate.display_name.to_upper(), candidate.max_hp, candidate.quirk, candidate.perk_name().to_upper() if candidate.perk != "plain" else "NO PERK"]
+		# The perk comes before the quirk, which can wrap.
+		words.text = "%s\n%s   ·   HP %d\n%s" % [candidate.display_name.to_upper(), candidate.perk_name().to_upper() if candidate.perk != "plain" else "NO PERK", candidate.max_hp, candidate.quirk]
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
