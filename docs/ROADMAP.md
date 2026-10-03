@@ -709,6 +709,11 @@ Ideas without a phase yet:
 
 - Contestant relationships: rivals and couples, where one's death changes the other.
 - Calling the roll: bet on the result before it lands for a bonus.
+- **Combos.** Built and taken out again on October 3, 2026, to be thought through. The first try named the set-up and payoff pairs the cards already have (wet then shock, chilled then any hit, bleeding then Salt in the Wound, terrified then a wide roll, a spotlight then any hit, a room bonus then a hit-everyone card) and paid 25% more spectacle for each. In the sim they came once every four to eight cards. What was wrong with it:
+  - Many weren't the player's doing: the Finale Stage's bonus made every hit-everyone card one, the Confessional, the Dark Corridor, Stage Fright and the Splash Zone set people up without a card.
+  - A set-up that lasts the room (a spotlight, terror, a room bonus) made the same combo on every hit after it, each with a shout and a line.
+  - Combos whose set-up gets used up (wet, chill, salt on bleeding) were fine.
+  Ideas for next time: only a set-up played from the hand counts, and the combo uses it up; make a fuss the first time each lands in an episode and not after; or something different altogether (a room streak for hitting different contestants, or Balatro-style recipes of card kinds).
 - Trading with colleagues: a card, a contestant, a favour.
 - Standing up and walking around the control room, as in Inscryption. The seat you've upgraded becomes something you can see, and the room can hold game-changing items and puzzles. Phase 6's "getting up from the desk" would start here.
 
