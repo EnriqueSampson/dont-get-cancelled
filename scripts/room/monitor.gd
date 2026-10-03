@@ -131,6 +131,12 @@ func set_static(amount: float) -> void:
 	_glass.set_shader_parameter("noise", amount)
 
 
+## The tape losing tracking for `seconds`: a torn band runs down the
+## picture and it shivers, then settles. For a death on air.
+func tear(seconds: float) -> void:
+	create_tween().tween_method(func(amount: float) -> void: _glass.set_shader_parameter("tear", amount), 1.0, 0.0, seconds).set_ease(Tween.EASE_IN)
+
+
 ## A burst of static that clears over `seconds`, like a channel change,
 ## back to whatever static the set is holding.
 func glitch(seconds: float) -> void:

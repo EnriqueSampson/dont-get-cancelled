@@ -306,6 +306,7 @@ func _run() -> void:
 		# Someone speaking, over the room's rule.
 		flow.programme.stage.say(1, "Can I phone a friend?")
 		await _shoot("%s/%s_episode.png" % [folder, tag])
+		await _shoot_moments(flow, "%s/%s" % [folder, tag])
 		flow.call("_on_card_pressed", 0)
 		await _shoot("%s/%s_card_chosen.png" % [folder, tag])
 		flow.call("_on_card_pressed", 0)
@@ -570,6 +571,40 @@ func _skip_roll(flow: ShowFlow) -> void:
 		if not flow.get("_busy"):
 			return
 		flow.set("_skip", true)
+		await process_frame
+
+
+## The show's big moments and the room's moods (scripts/fx/): a hit that
+## leaves someone at exactly 1 HP (action lines, a shockwave, then the
+## sunburst), the held breath before a roll that could kill lands, and a
+## death on air. Timed by the clock, not frames: the room can be slow to draw
+## without a graphics card. `prefix` is the folder and the screen's tag.
+func _shoot_moments(flow: ShowFlow, prefix: String) -> void:
+	var stage := flow.programme.stage
+	var target := flow.episode.contestants[1]
+	var hp := target.hp
+	target.hp = 1
+	stage.react(1, "hit", 5, "-5", "slash")
+	await _wait_seconds(0.12)
+	_screen.get_texture().get_image().save_png("%s_impact.png" % prefix)
+	await _wait_seconds(0.45)
+	_screen.get_texture().get_image().save_png("%s_sunburst.png" % prefix)
+	await _wait_seconds(1.2)
+	flow.programme.hush()
+	await _wait_seconds(0.9)
+	_screen.get_texture().get_image().save_png("%s_dread.png" % prefix)
+	flow.programme.land("-9", "DIED ON AIR", BroadcastTheme.DANGER)
+	stage.react(2, "death", 0, "", "slash")
+	await _wait_seconds(0.35)
+	_screen.get_texture().get_image().save_png("%s_death.png" % prefix)
+	await _wait_seconds(2.6)
+	target.hp = hp
+	flow.call("_refresh")
+
+
+func _wait_seconds(seconds: float) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
 		await process_frame
 
 

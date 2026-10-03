@@ -8,6 +8,9 @@ extends PanelContainer
 
 ## Emitted each time the spinning number changes, for the tick sound.
 signal ticked
+## A roll that could kill has stopped on its question mark (true), or the
+## result has landed (false): the held breath, for the room to feel.
+signal breath(held: bool)
 
 ## Seconds between numbers at the start and the end of a spin.
 const TICK_FAST := 0.045
@@ -241,9 +244,11 @@ func hush() -> void:
 	_stop_fade()
 	_spinning = false
 	_number.text = "?"
+	breath.emit(true)
 
 
 func land(text: String, detail: String, color: Color) -> void:
+	breath.emit(false)
 	_spinning = false
 	_show(text, _number_size if text.length() <= 6 else _room_size(), color)
 	set_detail(detail, color)
