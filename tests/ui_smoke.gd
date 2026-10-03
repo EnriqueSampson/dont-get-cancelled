@@ -211,6 +211,32 @@ func _run(path: String) -> void:
 			died = true
 	_check(finished and gasped and died, "a roll that could kill plays out both ways: a gasp and a death")
 
+	# The show's big moments and the room's moods (scripts/fx/).
+	var stage := _flow.programme.stage
+	var aired: Array[int] = []
+	stage.death_aired.connect(func(slot: int) -> void: aired.append(slot))
+	stage.react(0, "gasp", 40, "", "slash")
+	_check(stage.bursting() and (stage.get("_burst_layer") as ColorRect).visible, "a gasp cuts the stage to a sunburst")
+	stage.react(0, "hit", 9, "-9", "slash")
+	_check((stage.get("_lines_layer") as ColorRect).visible and (stage.get("_ripple_layer") as ColorRect).visible, "a big hit brings action lines and a shockwave")
+	for frame in range(SETTLE_FRAMES):
+		if not stage.bursting() and not (stage.get("_lines_layer") as ColorRect).visible:
+			break
+		await process_frame
+	_check(not stage.bursting() and not (stage.get("_ripple_layer") as ColorRect).visible, "and they clear by themselves")
+	var held: Array[bool] = []
+	_flow.programme.breath.connect(func(on: bool) -> void: held.append(on))
+	_flow.programme.hush()
+	if _scene == "ControlRoom":
+		for frame in range(30):
+			await process_frame
+		_check(float(screen.get("_dread")) > 0.0, "a roll that could kill fills the control room with dread")
+	_flow.programme.land("-3", "", BroadcastTheme.TEXT)
+	stage.react(1, "death", 0, "", "slash")
+	_check(held == [true, false] and aired == [1], "the held breath and a death on air are told to the room")
+	if _scene == "ControlRoom":
+		_check(float(screen.get("_cold")) > 0.9, "and a death turns the room cold")
+
 	# With the kill switch, a fatal roll stops and asks, once an episode.
 	for pull: bool in [true, false]:
 		target.hp = 3

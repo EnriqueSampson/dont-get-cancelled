@@ -8,12 +8,25 @@ extends Control
 ## Clicking a figure picks that contestant, like clicking their monitor.
 
 signal picked(slot: int)
+## Someone has just died on air, in `slot`: backstage, the room feels it.
+signal death_aired(slot: int)
 
 const StageSet := preload("res://scripts/ui/panels/stage_set.gd")
 const StageHazards := preload("res://scripts/ui/panels/stage_hazards.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
 const Wardrobe := preload("res://scripts/game/wardrobe.gd")
 const WardrobeArt := preload("res://scripts/ui/wardrobe_art.gd")
+## The show's big-moment effects (scripts/fx/): a sunburst behind the
+## figures, and action lines and a shockwave over them.
+const BurstShader := preload("res://scripts/fx/show_burst.gdshader")
+const LinesShader := preload("res://scripts/fx/action_lines.gdshader")
+const RippleShader := preload("res://scripts/fx/ripple.gdshader")
+## How long the sunburst holds a big moment, and how long a big hit's
+## action lines and shockwave take; a hit of IMPACT_FROM or more gets them,
+## and so does one that leaves someone at exactly 1 HP.
+const BURST_SECONDS := 1.3
+const IMPACT_SECONDS := 0.55
+const IMPACT_FROM := 5
 
 ## Wall and floor colours for each room in Content.ROOMS.
 const PALETTES := {
@@ -120,6 +133,14 @@ var _rng := RandomNumberGenerator.new()
 ## and above anything a screen writes across it (the room's name and rule):
 ## a bubble covers those words while it is up, and can always be read.
 var _speech: Control
+## The big-moment layers, and how far into each one we are (-1 for not
+## showing). While the sunburst is up the room's backdrop is cut away, the
+## way the gallery cuts to the graphic.
+var _burst_layer: ColorRect
+var _lines_layer: ColorRect
+var _ripple_layer: ColorRect
+var _burst_age := -1.0
+var _impact_age := -1.0
 
 
 func _init() -> void:
@@ -133,6 +154,79 @@ func _init() -> void:
 		for bubble in _bubbles:
 			_draw_bubble(bubble))
 	add_child(_speech)
+	_burst_layer = _fx_layer(BurstShader, true)
+	_ripple_layer = _fx_layer(RippleShader, false)
+	_lines_layer = _fx_layer(LinesShader, false)
+
+
+## A full-size layer drawn with `shader`, hidden until a moment calls for
+## it; `behind` puts it under everything the stage draws.
+func _fx_layer(shader: Shader, behind: bool) -> ColorRect:
+	var layer := ColorRect.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.show_behind_parent = behind
+	layer.visible = false
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	layer.material = material
+	add_child(layer)
+	return layer
+
+
+## The show's big moment: the room cuts to a sunburst behind the figures,
+## centred on the contestant in `slot`. "brink" (left at exactly 1 HP) is
+## gold and magenta; "gasp" (a close call survived) is cyan and gold.
+func burst(kind: String, slot: int) -> void:
+	var material := _burst_layer.material as ShaderMaterial
+	material.set_shader_parameter("colour_a", BroadcastTheme.CYAN if kind == "gasp" else BroadcastTheme.GOLD)
+	material.set_shader_parameter("colour_b", BroadcastTheme.GOLD if kind == "gasp" else BroadcastTheme.MAGENTA)
+	_aim(material, slot)
+	_burst_age = 0.0
+	_burst_layer.visible = true
+
+
+## A big hit: action lines rush in on the contestant in `slot`, and a
+## shockwave spreads out from them.
+func impact(slot: int) -> void:
+	for layer in [_lines_layer, _ripple_layer]:
+		_aim(layer.material as ShaderMaterial, slot)
+		layer.visible = true
+	(_lines_layer.material as ShaderMaterial).set_shader_parameter("seed", _rng.randf() * 100.0)
+	_impact_age = 0.0
+	_fx_tick(0.0)
+
+
+## Whether a big moment's sunburst is up (for the tests).
+func bursting() -> bool:
+	return _burst_age >= 0.0
+
+
+## Points an effect at the middle of the figure in `slot`.
+func _aim(material: ShaderMaterial, slot: int) -> void:
+	var at := Vector2(_slot_x(slot), _ground() - _tall() * 0.55)
+	material.set_shader_parameter("focus", at / Vector2(maxf(1.0, size.x), maxf(1.0, size.y)))
+	material.set_shader_parameter("aspect", size.x / maxf(1.0, size.y))
+
+
+## Moves the big-moment effects on by `delta` seconds.
+func _fx_tick(delta: float) -> void:
+	if _burst_age >= 0.0:
+		_burst_age += delta
+		if _burst_age > BURST_SECONDS:
+			_burst_age = -1.0
+			_burst_layer.visible = false
+	if _impact_age >= 0.0:
+		_impact_age += delta
+		var share := minf(1.0, _impact_age / IMPACT_SECONDS)
+		(_lines_layer.material as ShaderMaterial).set_shader_parameter("strength", 1.0 - share * share)
+		var ripple := _ripple_layer.material as ShaderMaterial
+		ripple.set_shader_parameter("radius", 0.05 + share * 1.3)
+		ripple.set_shader_parameter("amount", 0.04 * (1.0 - share))
+		if share >= 1.0:
+			_impact_age = -1.0
+			_lines_layer.visible = false
+			_ripple_layer.visible = false
 
 
 ## The colour of a contestant's number, on their bib and on their monitor.
@@ -298,6 +392,10 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_effects.append({"style": style, "slot": slot, "age": 0.0})
 			_float(slot, "-%d" % amount, BroadcastTheme.DANGER)
 			_remark(slot, "brink" if actor.contestant.hp == 1 else "hit", 0.8 if actor.contestant.hp == 1 else 0.3)
+			if amount >= IMPACT_FROM or actor.contestant.hp == 1:
+				impact(slot)
+			if actor.contestant.hp == 1:
+				burst("brink", slot)
 		"bleed":
 			actor.flash = FLASH_SECONDS
 			actor.knock = 0.4
@@ -317,6 +415,7 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 		"gasp":
 			_float(slot, "GASP!", BroadcastTheme.GOLD)
 			_remark(slot, "gasp", 0.6)
+			burst("gasp", slot)
 		"faint":
 			_float(slot, "FAINTED", BroadcastTheme.CYAN)
 		"status":
@@ -328,6 +427,7 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 			_float(slot, "BACK!", BroadcastTheme.GOLD)
 		"death":
 			actor.knock = 1.4
+			death_aired.emit(slot)
 			# Somebody else saw that.
 			var witnesses: Array[int] = []
 			for other in range(_actors.size()):
@@ -425,6 +525,7 @@ func _process(delta: float) -> void:
 		if (struck >= 0.0 and float(_hazard["age"]) - struck > StageHazards.STRIKE_SECONDS + StageHazards.LEAVE_SECONDS) or float(_hazard["age"]) > 15.0:
 			_hazard = {}
 	_stare = maxf(0.0, _stare - delta)
+	_fx_tick(delta)
 	if _shout_age >= 0.0:
 		_shout_age += delta
 		if _shout_age > 2.2:
@@ -536,13 +637,16 @@ func _draw() -> void:
 	if size.x < 20.0 or size.y < 20.0:
 		return
 	var eased := 1.0 - pow(1.0 - _slide, 3.0)
-	if not _encounter.is_empty():
-		_draw_backdrop(_corridor_set(), 0.0)
-	elif _slide < 1.0:
-		_draw_backdrop(_previous_room, -eased * size.x)
-		_draw_backdrop(_room, (1.0 - eased) * size.x)
-	else:
-		_draw_backdrop(_room, 0.0)
+	# While the sunburst is up the room is cut away and it shows behind the
+	# figures instead.
+	if _burst_age < 0.0:
+		if not _encounter.is_empty():
+			_draw_backdrop(_corridor_set(), 0.0)
+		elif _slide < 1.0:
+			_draw_backdrop(_previous_room, -eased * size.x)
+			_draw_backdrop(_room, (1.0 - eased) * size.x)
+		else:
+			_draw_backdrop(_room, 0.0)
 	draw_set_transform(Vector2.ZERO)
 	# Darker toward the top, so the caption and the number read over the room.
 	draw_rect(Rect2(0.0, 0.0, size.x, size.y * 0.5), Color(0, 0, 0, 0.28))

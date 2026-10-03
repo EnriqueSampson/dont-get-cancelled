@@ -47,6 +47,12 @@ const WALLS := Color("1b1826")
 const FURNITURE := Color("262233")
 const SILHOUETTE := Color("0d0c12")
 const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
+const GRADE_SHADER: Shader = preload("res://scripts/fx/backstage.gdshader")
+## How fast dread rises while a roll hangs and ebbs once it lands, and how
+## long the cold of a death on air takes to leave the room.
+const DREAD_RISE := 3.0
+const DREAD_FALL := 1.5
+const COLD_SECONDS := 2.5
 ## What has piled up at each rival desk, by desk number: furniture-kit props
 ## (as StageSet's "model" props), each with its "place" (metres across from
 ## the desk's middle, up, and toward the aisle) and "face" (degrees turned).
@@ -118,6 +124,12 @@ var _rival_sets := {}
 ## How much static each contestant monitor holds: a covered camera, an
 ## empty chair, or none.
 var _static: Array[float] = []
+## The room's grade (scripts/fx/backstage.gdshader), and its two moods:
+## dread while a roll that could kill hangs, cold after a death on air.
+var _grade: ColorRect
+var _dread := 0.0
+var _dread_target := 0.0
+var _cold := 0.0
 ## Set once _ready() has built everything. Input can arrive before then (the
 ## editor's embedded game view delivers it while scripts are still running),
 ## and nothing below may touch the room until it exists.
@@ -141,6 +153,8 @@ func _ready() -> void:
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
 	flow.hijacked.connect(func() -> void: _programme.glitch(1.4))
+	flow.programme.breath.connect(func(held: bool) -> void: _dread_target = 1.0 if held else 0.0)
+	flow.programme.stage.death_aired.connect(_on_death_aired)
 	flow.channel_tuned.connect(func(on: bool, title: String) -> void: _corner.tune(on, title))
 	flow.play_ending = _play_ending
 	flow.ending_over.connect(_after_ending)
@@ -152,6 +166,7 @@ func _ready() -> void:
 	var cover := func() -> void:
 		var covered := flow.network.visible or (flow.menu.visible and flow.menu.title)
 		get_viewport().disable_3d = covered
+		_grade.visible = not covered
 		for monitor in _monitors:
 			monitor.set_live(not covered and _view == 0)
 	flow.network.visibility_changed.connect(cover)
@@ -166,6 +181,7 @@ func _process(delta: float) -> void:
 	# A description doesn't stay up under a dialog the pointer didn't move for.
 	if _bubble.visible and not _can_play():
 		_bubble.visible = false
+	_update_grade(delta)
 	# A covered camera is a monitor full of static, and a camera with nobody
 	# in front of it is snow with the words still showing through.
 	for slot in range(_vitals_monitors.size()):
@@ -437,6 +453,32 @@ func _after_ending() -> void:
 	_update_colleagues()
 
 
+# --- The room's mood ---------------------------------------------------------------
+
+## Someone has died on air: the room goes cold, and the tape loses tracking
+## on the programme monitor and on theirs.
+func _on_death_aired(slot: int) -> void:
+	_cold = 1.0
+	_programme.tear(1.4)
+	if slot >= 0 and slot < _vitals_monitors.size():
+		_vitals_monitors[slot].tear(2.0)
+
+
+## Eases the grade's dread toward what the roll is doing, and lets the cold
+## drain away.
+func _update_grade(delta: float) -> void:
+	var before := Vector2(_dread, _cold)
+	if _dread < _dread_target:
+		_dread = minf(_dread_target, _dread + delta * DREAD_RISE)
+	else:
+		_dread = maxf(_dread_target, _dread - delta * DREAD_FALL)
+	_cold = maxf(0.0, _cold - delta / COLD_SECONDS)
+	if Vector2(_dread, _cold) != before:
+		var grading := _grade.material as ShaderMaterial
+		grading.set_shader_parameter("dread", _dread)
+		grading.set_shader_parameter("cold", _cold)
+
+
 # --- Your corner and the state of your sets ---------------------------------------------
 
 func _build_corner() -> void:
@@ -691,6 +733,14 @@ func _build_hud() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
+	# First, so it grades the room and nothing drawn over it.
+	_grade = ColorRect.new()
+	_grade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var grading := ShaderMaterial.new()
+	grading.shader = GRADE_SHADER
+	_grade.material = grading
+	root.add_child(_grade)
 	var help := Label.new()
 	_help = help
 	# One quiet line along the top of the wall, clear of the desk.

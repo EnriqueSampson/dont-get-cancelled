@@ -2,6 +2,16 @@
 
 **Updated:** October 3, 2026
 
+## Shaders: the show pops, the room pays (October 3, 2026)
+
+The developer asked whether godotshaders.com had shaders worth bringing in, and set the art direction (now in `DESIGN.md`): backstage dark and gloomy among old CRTs, the show bright and outlandish like a Japanese game show, and the cost (scared, dying contestants, and us the cause) felt in the room. `docs/research/SHADERS.md` has the sources, their licences and the candidates to compare. godotshaders.com is blocked from the cloud sandbox, and the per-sprite shaders elsewhere don't fit a stage drawn in one pass, so four short procedural shaders of our own went in (`scripts/fx/`), with no third-party code:
+
+- **The jackpot and the gasp cut to a sunburst** on stage (both screens): rays, halftone dots and a hot centre on the contestant for 1.3 seconds, gold and magenta at exactly 1 HP, cyan and gold for a near miss.
+- **Big hits get manga speed lines and a shockwave** that bends the picture round the contestant (5 or more damage, or a hit to 1 HP).
+- **The control room has a grade:** grain and a vignette always; while a roll that could kill is held, the edges pulse dark red like a heartbeat; when someone dies on air, the room goes cold and grey-blue and the programme monitor and theirs tear.
+
+Checked with `tests/ui_smoke.gd` and `tests/ui_shots.gd` (`impact`, `sunburst`, `dread` and `death` shots for each screen). **For the developer:** look at them in play, and compare the godotshaders.com candidates in `SHADERS.md` on the Mac (the VHS ones for the worn sets especially). Are the stage effects too much on the small programme monitor? Is the dread pulse felt, or missed?
+
 ## The core loop pass (proposed, October 3, 2026)
 
 The developer asked for a step back: test and balance the core loop, look at what other games do (Inscryption above all), and find the fundamentals we might have missed, so the game is as fun as possible while staying strategic and challenging, with replay value and room for many card combinations and strategies.
