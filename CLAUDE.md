@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tested one question: is pushing someone to 1 HP thrilling? The playtest answer was yes (September 30, 2026), so it now grows in phases, each ending in a playable build that answers one question. The concept, what's decided and the open questions are in `docs/DESIGN.md`, and the phases are in `docs/ROADMAP.md`: read both before design work.
+Throwaway prototype of **Don't Get Cancelled**: a single-player roguelike card game on a deadly game show, in Godot 4.7.2 (GL Compatibility; keep it for older Intel Macs). The player is the network's loyal showrunner: deal damage for ratings but keep contestants alive, ideally at 1 HP. It tested one question: is pushing someone to 1 HP thrilling? The playtest answer was yes (September 30, 2026), so it now grows in phases, each ending in a playable build that answers one question. The concept, what's decided and the open questions are in `docs/DESIGN.md`, and the phases are in `docs/ROADMAP.md`: read both before design work. `docs/research/` holds notes on other games (Balatro, Slay the Spire 1 and 2, Inscryption, and others in `OTHER_GAMES.md`), the design principles and checklist we use (`PRINCIPLES.md`) and the latest review of the core loop (`LOOP_REVIEW.md`). The `design-review` skill (`.claude/skills/design-review/`) runs the checklist and the sims on a proposed change.
 
 ## Commands
 
@@ -16,6 +16,7 @@ godot --path . --script res://tests/ui_shots.gd -- /some/folder    # renders the
 godot --headless --path . --script res://tests/balance_sim.gd  # three bots (cautious, gambler, butcher) over 200 seasons
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 fresh  # the same, as a new profile with only the starting pool and a group of three (add chairs4 or chairs5 for the Talent Agency's chairs, a deck id such as wired to start with that deck, pitch for the writers' pitch)
 godot --headless --path . --script res://tests/balance_sim.gd -- 200 plug   # the same, with the resistance's kill switch in every season
+godot --headless --path . --script res://tests/loop_report.gd -- 40 fresh risk=0.35 # a bot that plays every card (tries each play on copies of the episode): renewals, every card's play rate and worth, how close the choices are, where viewers come from, how alike seasons are. About 4 s a season; add a deck id, pitch, risky, or drop fresh, as for balance_sim. See docs/research/LOOP_REVIEW.md
 godot --headless --path . --import                             # after adding a class_name script
 tools/export.sh                                                # release zips for Windows, macOS and Linux in builds/ (see docs/RELEASING.md)
 ```
