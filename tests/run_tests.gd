@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2396,17 +2396,19 @@ func _test_decks_and_pitch() -> void:
 	victim.bleed = 3
 	bled.next_room()
 	_check(not victim.is_alive(), "and anywhere else bleeding kills")
-	# The shop leans toward what the deck holds.
-	_check(Content.kind_family(Content.kind_of(Content.CARDS["bucket"])) == Content.kind_family(Content.kind_of(Content.CARDS["buzzer"])), "water and shock lean together")
+	# The shop leans toward the season's departments.
 	var wet_shop := Season.new(7, null, "standard", "wired")
 	var bleed_shop := Season.new(7, null, "standard", "slowburn")
+	_check(wet_shop.department_offers()[0] == "wired" and bleed_shop.department_offers()[0] == "blood" and wet_shop.department_offers().size() == Content.DEPARTMENT_OFFERS, "a themed deck's own department is always on offer")
+	wet_shop.departments.assign(["wired", "surgery"])
+	bleed_shop.departments.assign(["blood", "surgery"])
 	var wet_count := [0, 0]
 	for visit in range(300):
 		for card_id: String in wet_shop.shop_offers()["cards"]:
-			wet_count[0] += 1 if Content.kind_family(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
+			wet_count[0] += 1 if Content.department_of(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
 		for card_id: String in bleed_shop.shop_offers()["cards"]:
-			wet_count[1] += 1 if Content.kind_family(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
-	_check(wet_count[0] > wet_count[1] * 1.4, "a wet and wired deck is offered more water and shock (%d against %d)" % wet_count)
+			wet_count[1] += 1 if Content.department_of(Content.kind_of(Content.CARDS[card_id])) == "wired" else 0
+	_check(wet_count[0] > wet_count[1] * 1.8, "a season with Water & Power is offered more water and shock (%d against %d)" % wet_count)
 	# The writers' pitch.
 	var writer := Profile.new()
 	writer.royalties = 5000
@@ -2571,6 +2573,41 @@ func _test_buzz() -> void:
 		var carried := season.buzz
 		season.begin_episode()
 		_check(is_equal_approx(season.episode.buzz, carried + grown) and is_equal_approx(season.episode.buzz_start, carried + grown), "and the next episode starts there")
+	_finished = true
+
+
+func _test_departments() -> void:
+	# Banners: every card of a department's kinds gets its rule.
+	var wet := Content.with_banners(Content.card("bucket"), ["wired"])
+	_check(int(wet["chill"]) == 1 and str(wet["banner"]) == "wired" and Content.kind_of(wet) == "water" and str(wet["text"]).ends_with(str(Content.DEPARTMENTS["wired"]["short"])), "Water & Power: a water card also chills, says so, and is still a water card")
+	_check(Content.with_banners(Content.card("bucket"), ["blood"]) == Content.card("bucket") and Content.with_banners(Content.card("blade"), ["wired", "blood"]) == Content.card("blade"), "a banner only flies over its own kinds, and plain hits have none")
+	_check(int(Content.with_banners(Content.card("razor"), ["blood"])["bleed"]) == int(Content.card("razor")["bleed"]) + 1, "the Blood Bank adds to bleeding")
+	var wide := Content.with_banners(Content.card("coin"), ["casino"])
+	_check(bool(wide["fear"]) and Content.kind_of(wide) == "wide", "the Casino's rolls terrify, and stay wide rolls")
+	# In play.
+	var drawn := _contestant("", 30)
+	var surgery := _episode([drawn], ["laser", "blade", "blade", "blade", "blade", "blade", "blade"], [], [], 9, {"departments": ["surgery"]})
+	var before := surgery.hand.size()
+	var events := _play(surgery, "laser", 0)
+	_check(surgery.hand.size() == before and events.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "draw"), "Surgery: an exact card draws a card")
+	var crowd: Array = [_contestant("", 30), _contestant("", 30)]
+	var bigtop := _episode(crowd, ["papercuts"], [], [], 9, {"departments": ["bigtop"]})
+	_check(bigtop.damage_range("papercuts", crowd[0]) == Vector2i(2, 3), "the Big Top: hit-everyone cards deal +1, in the preview too")
+	var soaked := _contestant("", 30)
+	var wired := _episode([soaked], ["bucket", "blade"], [], [], 9, {"departments": ["wired"]})
+	_play(wired, "bucket", 0)
+	_check(soaked.chill == 1 and soaked.primed.has("chill") and wired.card(wired.hand.find("blade")) == Content.card("blade"), "a banner's set-up is primed like any other")
+	_play(wired, "blade", 0)
+	_check(is_equal_approx(wired.buzz, 1.0 + float(Content.BUZZ["payoff"])), "and the next hit pays it off for the buzz")
+	# The season's pick.
+	var season := Season.new(12, null, "standard", "rollers")
+	var offers := season.department_offers()
+	_check(offers.size() == Content.DEPARTMENT_OFFERS and offers[0] == "casino" and season.departments == offers.slice(0, 2) and offers == Season.new(12, null, "standard", "rollers").department_offers(), "three departments on offer, the deck's own first, the same every time; the first two run unless you pick")
+	_check(not season.choose_departments([offers[0]]) and not season.choose_departments([offers[1], offers[1]]) and not season.choose_departments(["nowhere", offers[1]]), "a pick is two different departments on offer")
+	_check(season.choose_departments([offers[2], offers[1]]) and season.departments == ([offers[2], offers[1]] as Array[String]) and Season.from_dict(season.to_dict(), null).departments == season.departments, "and the pick is kept and saved")
+	var running := season.begin_episode()
+	_check(running.departments == season.departments and not season.choose_departments([offers[0], offers[1]]), "the episode flies the season's banners, and the pick can't change once it's on air")
+	_check(Season.first_day_season(Profile.new()).departments.is_empty(), "the first day has no departments")
 	_finished = true
 
 

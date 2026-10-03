@@ -284,6 +284,9 @@ func _run() -> void:
 		flow.network.start_season.emit("standard")
 		flow.season.sponsors = ["splat", "ruler", "riot"]
 		flow.season.deck.assign(["blade", "laser", "frost", "guilt", "finisher", "hose", "taser", "bandage", "scapegoat", "mystery", "pit", "razor"])
+		# A season opens on its departments, then the casting call.
+		await _shoot("%s/%s_departments.png" % [folder, tag])
+		flow.overlay.call("_show_casting")
 		await _shoot("%s/%s_casting.png" % [folder, tag])
 		# Tonight's episode: the dangerous route, so the night has a theme.
 		flow.overlay.call("_show_routes")

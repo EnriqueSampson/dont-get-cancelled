@@ -145,7 +145,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 	var count := episode.hand.size()
 	var step := CARD_SIZE.x + CARD_GAP
 	for hand_index in range(count):
-		var data: Dictionary = Content.card(episode.hand[hand_index])
+		var data := episode.card(hand_index)
 		var cost := int(data["cost"])
 		var wanted := coach_lock and episode.hand[hand_index] == coached_card
 		var enabled := not locked and episode.playable(hand_index) and (wanted or not coach_lock)

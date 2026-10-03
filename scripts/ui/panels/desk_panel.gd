@@ -357,7 +357,7 @@ func show_hand(episode: Episode, selected: int, locked: bool) -> void:
 		_hand.remove_child(child)
 		child.queue_free()
 	for hand_index in range(episode.hand.size()):
-		var data: Dictionary = Content.card(episode.hand[hand_index])
+		var data := episode.card(hand_index)
 		var reason := episode.blocked_reason(hand_index)
 		var wanted := coach_lock and episode.hand[hand_index] == coached_card
 		var button := card(data, {"reason": reason, "usable": not locked and reason.is_empty() and (wanted or not coach_lock), "tag": "PLAY ME" if wanted and not locked else ""})

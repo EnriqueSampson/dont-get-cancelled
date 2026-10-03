@@ -229,6 +229,96 @@ func show_casting(season: Season) -> void:
 	visible = true
 
 
+## A new season's first page: pick two of the three departments on offer,
+## then on to the casting call.
+func show_departments(season: Season) -> void:
+	_season = season
+	producer_notes = {}
+	_show_departments()
+	visible = true
+
+
+func _show_departments() -> void:
+	_clear()
+	_heading("THIS SEASON'S DEPARTMENTS", 40, BroadcastTheme.CYAN)
+	_note("Pick two. The shop and the writers lean toward their cards all season, and each flies a banner: a rule every one of its cards plays by until the finale.", BroadcastTheme.MUTED)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_box.add_child(row)
+	var picks: Array[String] = _season.departments.duplicate()
+	var sheets: Array[Button] = []
+	var go := Button.new()
+	var offers := _season.department_offers()
+	var pool := _season.shop_pool()
+	for department_id in offers:
+		var department: Dictionary = Content.DEPARTMENTS[department_id]
+		var sheet := Button.new()
+		sheet.custom_minimum_size = Vector2(0, 230)
+		sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet.focus_mode = Control.FOCUS_NONE
+		sheet.toggle_mode = true
+		sheet.button_pressed = picks.has(department_id)
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var paper := StyleBoxFlat.new()
+			paper.bg_color = Color("fffaf0") if state.begins_with("hover") else Color("f6f1e3")
+			paper.set_corner_radius_all(2)
+			paper.set_border_width_all(4 if state.contains("pressed") else 1)
+			paper.border_color = BroadcastTheme.GOLD if state.contains("pressed") else Color(0, 0, 0, 0.3)
+			paper.shadow_color = Color(0, 0, 0, 0.45)
+			paper.shadow_size = 6
+			paper.shadow_offset = Vector2(2, 4)
+			sheet.add_theme_stylebox_override(state, paper)
+		row.add_child(sheet)
+		sheets.append(sheet)
+		var column := VBoxContainer.new()
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+		column.add_theme_constant_override("separation", 4)
+		sheet.add_child(column)
+		var write := func(text: String, font: Font, font_size: int, colour: Color) -> void:
+			var label := Label.new()
+			label.text = text
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.add_theme_font_override("font", font)
+			label.add_theme_font_size_override("font_size", font_size)
+			label.add_theme_constant_override("line_spacing", -3)
+			label.add_theme_color_override("font_color", colour)
+			column.add_child(label)
+		var own := str(Content.DECKS[_season.deck_kit].get("department", "")) == department_id
+		write.call("YOUR DECK'S OWN" if own else "DEPARTMENT", DeskPanel.MARKER_FONT, 12, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.4))
+		write.call(str(department["name"]), DeskPanel.MARKER_FONT, 24, DeskPanel.RED_INK)
+		write.call("BANNER: %s" % department["text"], DeskPanel.HAND_FONT, 16, DeskPanel.INK)
+		# A few of the cards it would lean the shop toward.
+		var cards := PackedStringArray()
+		for card_id in pool:
+			if cards.size() < 4 and Content.department_of(Content.kind_of(Content.CARDS[card_id])) == department_id:
+				cards.append(str(Content.CARDS[card_id]["name"]))
+		write.call("Cards like %s." % ", ".join(cards) if not cards.is_empty() else "Nothing of theirs is open to you yet.", DeskPanel.HAND_FONT, 14, DeskPanel.INK.lerp(DeskPanel.SPENT, 0.3))
+		sheet.pressed.connect(func() -> void:
+			SoundBoard.cue("card_pick")
+			if picks.has(department_id):
+				picks.erase(department_id)
+			else:
+				picks.append(department_id)
+				# Two at most: the one picked first gives way.
+				while picks.size() > Content.SEASON_DEPARTMENTS:
+					picks.pop_front()
+			for index in range(sheets.size()):
+				sheets[index].set_pressed_no_signal(picks.has(offers[index]))
+			go.disabled = picks.size() != Content.SEASON_DEPARTMENTS)
+	go.text = "TO THE CASTING CALL ▶"
+	go.custom_minimum_size = Vector2(0, 54)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.add_theme_font_size_override("font_size", 24)
+	go.disabled = picks.size() != Content.SEASON_DEPARTMENTS
+	go.pressed.connect(func() -> void:
+		if _season.choose_departments(picks):
+			_show_casting())
+	_footer.add_child(go)
+
+
 ## Opens wherever a season picked up between episodes had got to: the shop
 ## if it hadn't been left yet, then whatever has come up backstage, then
 ## the casting call. `note` is anything written on the shop's receipt.
@@ -300,7 +390,7 @@ func _build_pitch() -> void:
 	_pitch_box.add_child(row)
 	for index in range(_season.pitch.size()):
 		var card_id := _season.pitch[index]
-		var data: Dictionary = Content.card(card_id)
+		var data := Content.with_banners(Content.card(card_id), _season.departments)
 		var button := DeskPanel.card(data, {"zoom": 1.15, "tag": "FREE", "usable": true})
 		button.pressed.connect(func() -> void:
 			if _season.take_pitch(index):
@@ -369,6 +459,13 @@ func _build_shop() -> void:
 	heading.text = "THE STUDIO SHOP  ·  BUDGET $%d" % _season.budget
 	BroadcastTheme.headline(heading, 22, BroadcastTheme.GOLD, Color(0, 0, 0, 0.6))
 	_shop.add_child(heading)
+	if not _season.departments.is_empty():
+		var banners := Label.new()
+		banners.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		banners.text = "THIS SEASON:  %s" % "    ".join(_season.departments.map(func(department_id: String) -> String: return "%s (%s)" % [Content.DEPARTMENTS[department_id]["name"], Content.DEPARTMENTS[department_id]["text"]]))
+		banners.add_theme_font_size_override("font_size", 13)
+		banners.add_theme_color_override("font_color", BroadcastTheme.CYAN.lightened(0.2))
+		_shop.add_child(banners)
 	# A flow, not a row: with a sponsor and a prop on offer there can be more
 	# tiles than fit across the page.
 	var row := HFlowContainer.new()
@@ -379,7 +476,7 @@ func _build_shop() -> void:
 	var held_count := (_offers["held"] as Array).size()
 	for index in range(cards.size()):
 		var card_id := str(cards[index])
-		var data: Dictionary = Content.card(card_id)
+		var data := Content.with_banners(Content.card(card_id), _season.departments)
 		var sold := _bought.has(index)
 		var price_tag := "$%d" % _season.card_price(card_id)
 		var button := DeskPanel.card(data, {"zoom": 1.15, "tag": "BOUGHT" if sold else ("ON HOLD %s" % price_tag if index < held_count else price_tag), "usable": not sold and _season.budget >= _season.card_price(card_id)})

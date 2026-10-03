@@ -343,16 +343,33 @@ const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "laser", "
 ## ones with "deck") change only the house deck.
 const DECKS := {
 	"house": {"name": "THE HOUSE DECK", "short": "HOUSE", "text": "The network's standard issue: a little of everything, and no rule of its own.", "cards": STARTING_DECK},
-	"wired": {"name": "WET & WIRED", "short": "WET & WIRED", "text": "Water and shock. Everyone walks into the first room of every episode wet.", "cards": ["bucket", "bucket", "buzzer", "buzzer", "buzzer", "dunktank", "pit", "blade", "bandage", "guilt"], "rule": {"soak_first": true}},
-	"slowburn": {"name": "THE SLOW BURN", "short": "SLOW BURN", "text": "Bleeding. It never takes the last point of health: a bleed stops at 1 HP.", "cards": ["razor", "razor", "razor", "rosebush", "pit", "blade", "laser", "medic", "bandage", "guilt"], "rule": {"bleed_mercy": true}},
-	"surgeons": {"name": "THE SURGEON'S KIT", "short": "SURGEON'S KIT", "text": "Exact damage. Exactly 1 HP pays the full jackpot, scare or no scare.", "cards": ["laser", "laser", "laser", "tack", "tack", "pit", "pit", "blade", "bandage", "guilt"], "rule": {"full_jackpot": true}},
-	"rollers": {"name": "HIGH ROLLERS", "short": "HIGH ROLLERS", "text": "Wide rolls. A gasp (someone surviving a roll that could have killed them) pays 50% more.", "cards": ["mystery", "dice", "dice", "coin", "wheel", "laser", "pit", "blade", "bandage", "laugh"], "rule": {"gasp_pay": 0.5}},
-	"crowd": {"name": "CROWD WORK", "short": "CROWD WORK", "text": "Set-ups and grudges. Every episode opens with 1 more card in hand.", "cards": ["guilt", "guilt", "laugh", "adrenaline", "hush", "pit", "pit", "blade", "mimic", "bandage"], "rule": {"hand": 1}},
+	"wired": {"name": "WET & WIRED", "short": "WET & WIRED", "text": "Water and shock. Everyone walks into the first room of every episode wet.", "cards": ["bucket", "bucket", "buzzer", "buzzer", "buzzer", "dunktank", "pit", "blade", "bandage", "guilt"], "rule": {"soak_first": true}, "department": "wired"},
+	"slowburn": {"name": "THE SLOW BURN", "short": "SLOW BURN", "text": "Bleeding. It never takes the last point of health: a bleed stops at 1 HP.", "cards": ["razor", "razor", "razor", "rosebush", "pit", "blade", "laser", "medic", "bandage", "guilt"], "rule": {"bleed_mercy": true}, "department": "blood"},
+	"surgeons": {"name": "THE SURGEON'S KIT", "short": "SURGEON'S KIT", "text": "Exact damage. Exactly 1 HP pays the full jackpot, scare or no scare.", "cards": ["laser", "laser", "laser", "tack", "tack", "pit", "pit", "blade", "bandage", "guilt"], "rule": {"full_jackpot": true}, "department": "surgery"},
+	"rollers": {"name": "HIGH ROLLERS", "short": "HIGH ROLLERS", "text": "Wide rolls. A gasp (someone surviving a roll that could have killed them) pays 50% more.", "cards": ["mystery", "dice", "dice", "coin", "wheel", "laser", "pit", "blade", "bandage", "laugh"], "rule": {"gasp_pay": 0.5}, "department": "casino"},
+	"crowd": {"name": "CROWD WORK", "short": "CROWD WORK", "text": "Set-ups and grudges. Every episode opens with 1 more card in hand.", "cards": ["guilt", "guilt", "laugh", "adrenaline", "hush", "pit", "pit", "blade", "mimic", "bandage"], "rule": {"hand": 1}, "department": "stagecraft"},
 }
-## The shop and the writers' pitch lean toward the kinds of card already in
-## the deck (kind_of): a card of a kind the deck has is this much more
-## likely to be offered than one of a kind it hasn't (1.0: twice as likely).
-const SHOP_LEAN := 1.0
+## Departments: every season runs two, picked from DEPARTMENT_OFFERS at its
+## start (a starting deck's own department, "department" in DECKS, is
+## always among them). The shop and the writers' pitch lean toward their
+## kinds of card (kind_of): such a card is DEPARTMENT_LEAN more likely to be
+## offered (2.0: three times as likely). Plain hits belong to no department.
+## Each department flies a banner: every card of its kinds gets "banner"
+## (its keys added to the card's own) for the whole season, said in "short"
+## on the card. Wired's chill and the Casino's terror are set-ups from the
+## hand, so the next hit can pay them off for the buzz.
+const DEPARTMENTS := {
+	"wired": {"name": "WATER & POWER", "kinds": ["water", "shock"], "banner": {"chill": 1}, "short": "Also chills 1.", "text": "Water and shock cards also chill 1: the next hit on them deals +1."},
+	"blood": {"name": "THE BLOOD BANK", "kinds": ["bleed"], "banner": {"bleed": 1}, "short": "Bleeds 1 more.", "text": "Bleeding cards make them bleed 1 more."},
+	"surgery": {"name": "SURGERY", "kinds": ["exact"], "banner": {"draw": 1}, "short": "Draws a card.", "text": "Exact cards draw a card."},
+	"casino": {"name": "THE CASINO", "kinds": ["wide"], "banner": {"fear": true}, "short": "Terrifies them.", "text": "Wide rolls also terrify them for the room: hits on them roll lowest or highest."},
+	"bigtop": {"name": "THE BIG TOP", "kinds": ["all"], "banner": {"plus": 1}, "short": "+1 damage.", "text": "Hit-everyone cards deal +1."},
+	"stagecraft": {"name": "STAGECRAFT", "kinds": ["setup", "defiance"], "banner": {"draw": 1}, "short": "Draws a card.", "text": "Set-ups and grudge cards draw a card."},
+	"welfare": {"name": "WELFARE", "kinds": ["heal"], "banner": {"calm": 1}, "short": "Calms 1 more.", "text": "Heals also calm them by 1 more."},
+}
+const DEPARTMENT_OFFERS := 3
+const SEASON_DEPARTMENTS := 2
+const DEPARTMENT_LEAN := 2.0
 ## The writers' pitch, after every episode: take one of PITCH_SIZE cards
 ## for free, punch up a card in the deck (punch()), cut one for free, or
 ## pass on all of it for PITCH_PASS.
@@ -799,6 +816,9 @@ static func card(card_id: String) -> Dictionary:
 ## "defiance", "setup", "wide", "exact", "all" or "plain". The first that
 ## fits, in that order. DeskPanel.mark() draws each kind its own way.
 static func kind_of(data: Dictionary) -> String:
+	# A card under a banner keeps the kind it was printed as.
+	if data.has("banner_kind"):
+		return str(data["banner_kind"])
 	if data.has("heal_min"):
 		return "heal"
 	if data.has("shock"):
@@ -820,10 +840,37 @@ static func kind_of(data: Dictionary) -> String:
 	return "plain"
 
 
-## The family a kind belongs to for the shop's lean: water and shock go
-## together (a wet contestant takes double from a shock), the rest stand alone.
-static func kind_family(kind: String) -> String:
-	return "wired" if kind == "water" or kind == "shock" else kind
+## The department (DEPARTMENTS) a card of `kind` belongs to, or "" for
+## none (plain hits).
+static func department_of(kind: String) -> String:
+	for department_id: String in DEPARTMENTS:
+		if (DEPARTMENTS[department_id]["kinds"] as Array).has(kind):
+			return department_id
+	return ""
+
+
+## `data` (a card) with the banners of `departments` it falls under: their
+## keys added to its own (numbers add up, anything else is set), its text
+## saying so, and "banner" naming the department. Unchanged if none fly.
+static func with_banners(data: Dictionary, departments: Array) -> Dictionary:
+	if data.is_empty() or departments.is_empty():
+		return data
+	var department_id := department_of(kind_of(data))
+	if department_id.is_empty() or not departments.has(department_id):
+		return data
+	var department: Dictionary = DEPARTMENTS[department_id]
+	var out := data.duplicate()
+	var banner: Dictionary = department["banner"]
+	for key: String in banner:
+		var value: Variant = banner[key]
+		if (value is int or value is float) and out.has(key) and not (out[key] is bool):
+			out[key] = out[key] + value
+		else:
+			out[key] = value
+	out["banner"] = department_id
+	out["banner_kind"] = kind_of(data)
+	out["text"] = "%s %s" % [data["text"], department["short"]]
+	return out
 
 
 static func rarity(card_id: String) -> int:

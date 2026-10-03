@@ -67,6 +67,9 @@ var buzz := 1.0
 var buzz_start := 1.0
 ## Contestants made legends tonight (Content.LEGEND_RISK).
 var legends_made := 0
+## The season's departments (Content.DEPARTMENTS): their banners fly over
+## every card of their kinds.
+var departments: Array[String] = []
 ## How many of each moment have added to the buzz tonight, by kind.
 var buzz_moments := {}
 ## The audience's favourite this episode, or null: worth more to hurt, and
@@ -194,6 +197,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_brink_pay = float(setup.get("brink_pay", 0.0))
 	_gasp_pay = float(setup.get("gasp_pay", 0.0))
 	buzz = float(setup.get("buzz", 1.0))
+	departments.assign(setup.get("departments", []))
 	buzz_start = buzz
 	plugs_left = int(setup.get("plugs", 0))
 	_closeups = bool(setup.get("closeup", false))
@@ -260,7 +264,13 @@ func standing() -> Array[Contestant]:
 
 
 func card(hand_index: int) -> Dictionary:
-	return Content.card(hand[hand_index]) if hand_index >= 0 and hand_index < hand.size() else {}
+	return _card(hand[hand_index]) if hand_index >= 0 and hand_index < hand.size() else {}
+
+
+## A card as it plays this season: with the banners of the season's
+## departments it falls under (Content.with_banners).
+func _card(card_id: String) -> Dictionary:
+	return Content.with_banners(Content.card(card_id), departments)
 
 
 ## The executive order's rules, or the season finale's, or {} in an
@@ -369,7 +379,7 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		return events
 	_doomed = {}
 	var card_id := hand[hand_index]
-	var data: Dictionary = Content.card(card_id)
+	var data := _card(card_id)
 	airtime -= int(data["cost"])
 	hand.remove_at(hand_index)
 	_cards_played += 1
@@ -495,7 +505,7 @@ func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
 ## room, statuses, sponsors and perks; (0, 0) for cards that don't hurt. For
 ## the press-your-luck preview.
 func damage_range(card_id: String, target: Contestant) -> Vector2i:
-	var data: Dictionary = Content.card(card_id)
+	var data := _card(card_id)
 	var rolls := _rolls(data, target)
 	if rolls.is_empty():
 		return Vector2i.ZERO
@@ -512,7 +522,7 @@ func damage_range(card_id: String, target: Contestant) -> Vector2i:
 ## a miss, a dodge or a block. Empty for cards that don't hurt. Ignores
 ## Ogre-Shield.
 func hit_outcomes(card_id: String, target: Contestant) -> Array[Dictionary]:
-	var data: Dictionary = Content.card(card_id)
+	var data := _card(card_id)
 	var outcomes: Array[Dictionary] = []
 	var rolls := _rolls(data, target)
 	if rolls.is_empty():
@@ -538,7 +548,7 @@ func kill_chance(card_id: String, target: Contestant) -> float:
 	var own := _lethal_chance(card_id, target)
 	if own <= 0.0 or not sponsors.has("ogre") or _ogre_used:
 		return own
-	if str(Content.card(card_id)["target"]) != "all":
+	if str(_card(card_id)["target"]) != "all":
 		return 0.0
 	var none_before := 1.0
 	for other in standing():
@@ -757,7 +767,7 @@ func resolve_cut_in() -> Array[Dictionary]:
 	var target := _cut_in_target
 	_cut_in_target = null
 	var card_id := str(cut_in["card"])
-	var data: Dictionary = Content.card(card_id)
+	var data := _card(card_id)
 	var risk := gasp_chance(card_id, target)
 	events.append({"kind": "cutin", "who": target, "amount": int(cut_in["desk"]), "text": "Desk %02d cuts in: %s on %s" % [int(cut_in["desk"]), data["name"], target.display_name]})
 	var rolls := _rolls(data, target)
@@ -1135,7 +1145,7 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
 	if data.has("half") or data.has("finish") or data.has("brink"):
 		return rolled
-	var damage := rolled + target.chill + (1 if sponsors.has("splat") else 0)
+	var damage := rolled + target.chill + int(data.get("plus", 0)) + (1 if sponsors.has("splat") else 0)
 	if str(data["target"]) == "all":
 		damage += (1 if sponsors.has("megaphone") else 0) + int(room_data().get("all_bonus", 0))
 	if data.has("shock"):

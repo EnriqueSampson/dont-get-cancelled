@@ -312,7 +312,10 @@ func _new_season(format_id: String, deck_id := "house") -> void:
 	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id, deck_id)
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
-	overlay.show_casting(season)
+	if season.departments.is_empty():
+		overlay.show_casting(season)
+	else:
+		overlay.show_departments(season)
 
 
 ## Today's broadcast: the season everyone gets today.

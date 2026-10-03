@@ -182,6 +182,7 @@ func _run(path: String) -> void:
 		_flow.profile.royalties = 30
 	_flow.call("_new_season", "standard")
 	_check(not _flow.network.visible and _flow.overlay.visible and _flow.episode == null and _flow.season.pool_ids(Content.CARDS).has("half"), "a season opens on the casting call, with what the Network has unlocked")
+	_check(_flow.season.departments.size() == Content.SEASON_DEPARTMENTS and ((_flow.overlay.get("_footer") as Control).get_child(0) as Button).text.contains("CASTING CALL"), "after its departments are picked")
 	_flow.call("_start_episode", false)
 	_check(int(_flow.profile.season_in_progress.get("episode_index", -1)) == 0, "the season is saved as each episode starts")
 	_flow.call("_open_network", {})
@@ -189,6 +190,8 @@ func _run(path: String) -> void:
 	_check(not _flow.network.visible and _flow.overlay.visible and _flow.season.cast.size() > 80, "and can be picked up from the Network")
 	_flow.call("_start_episode", false)
 	var episode := _flow.episode
+	# The checks below count exact effects: no banners over them.
+	episode.departments.clear()
 	var detail: Label = _flow.programme.get("_detail")
 	var target := episode.contestants[0]
 	target.perk = "plain"
