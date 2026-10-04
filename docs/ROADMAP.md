@@ -59,6 +59,8 @@ The developer's idea after the core loop pass (`DESIGN.md`, "Proposed: the One-M
 - **The meters are worth going deeper,** as in Darkest Dungeon.
 - **His will works:** something to play with, and unpredictable.
 - **Panics and the talks:** not sure yet; it needs more playtesting, after the layout.
+- **The layout** (three mockups on a design canvas: the stage as the screen, three big screens, a dossier beside the show): **the control room cut to three big screens** (his vitals, the show, the next room; the cards on the desk; Wendell and Dana at the edges), **plus his file on the desk**, a dossier that opens over the wall with his meters explained, his quirks as they come in (flagged when one is new) and what he remembers. The meters going deeper (Darkest Dungeon's quirks) lives in the dossier, so the episode screen stays at two bars and an intent.
+- **Both games in one build.** The group game stays, and the One-Man Show sits beside it, so playtesters can try both and say which they prefer. Anything built for him (the layout, a first day of his own) is switched on by the format and leaves the group game as it is. Before that build: flesh the one-man idea out more.
 
 **Not built yet:** branching paths he learns across runs, and a room shared with another desk's contestant on one meter (the duel). Also missing:
 
