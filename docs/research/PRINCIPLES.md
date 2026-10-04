@@ -1,6 +1,6 @@
 # Design principles, and where they come from
 
-The rules of thumb this project designs by, each with its source and what it means for Don't Get Cancelled. Read with `DESIGN.md` (what's decided) and `LOOP_REVIEW.md` (what the sims say). The checklist at the end is what a new mechanic should pass before it is built; `.claude/skills/design-review/` runs it.
+The rules of thumb this project designs by, each with its source and what it means for Don't Get Cancelled. Principles 15-18 were added on October 4, 2026, with `DEPTH_REVIEW.md`. Read with `DESIGN.md` (what's decided) and `LOOP_REVIEW.md` (what the sims say). The checklist at the end is what a new mechanic should pass before it is built; `.claude/skills/design-review/` runs it.
 
 ## The principles
 
@@ -46,6 +46,18 @@ The rules of thumb this project designs by, each with its source and what it mea
 **14. Measure, but read the numbers with care** (Giovannetti again: metrics can mislead). A bot that plays badly says nothing about a card it doesn't play.
 *Here:* `balance_sim.gd`'s bots only play damage cards, so they couldn't see set-ups, heals or showstoppers. `loop_report.gd` plays every card, but it is still a bot: its numbers point at where to look, not at the answer.
 
+**15. Depth, not complexity** (the depth-to-complexity ratio; "elegance"). Depth is how many meaningfully different choices a ruleset makes; complexity is how hard it is to learn. Get the most of the first from the least of the second; too much complexity lowers depth, because nobody masters it.
+*Here:* `DEPTH_REVIEW.md` (October 4, 2026): about twenty multipliers on one number, 98 cards, 133 nodes. A lot of complexity for the depth it buys.
+
+**16. Clarity over cool ideas** (Subset Games, Into the Breach: "We would sacrifice cool ideas for the sake of clarity every time"). Show what will *happen*; let the player decide what it's worth. A preview that computes the value of each play makes the decision for them.
+*Here:* our WORTH line does exactly that. The wall should have one focal point (the stage) and only what the next decision needs.
+
+**17. Horizontal, not vertical** (roguelite meta progression; Slay the Spire's small meta). Unlocks should add options, not power: the player's own improvement is the progression. Open a lot early; later unlocks get niche.
+*Here:* our six trees lean vertical (budget, airtime, prices, jackpots), and a big tree can hide a shallow core.
+
+**18. Decision density and length** (Balatro's 15-30 minute runs; Slay the Spire's map, where a shop is a place you choose). A run should be as long as its decisions earn, and every page between fights should hold a choice worth making.
+*Here:* 25 rooms a season and up to five pages between episodes, four times a season.
+
 ## A checklist for a new mechanic
 
 Before building it, answer in the roadmap entry:
@@ -59,6 +71,10 @@ Before building it, answer in the roadmap entry:
 7. **What does a new showrunner see,** and what does a veteran?
 8. **Is it data?** A card, a rule, a sponsor, a node: content in `content.gd` or `network.gd`, not a special case.
 9. **What does it cost the screen?** Every mark on a monitor competes with the others (playtest question 1 in the roadmap).
+10. **Does it add depth or only complexity?** A new multiplier on the same number usually adds only complexity (15).
+11. **Does the screen show the outcome or the answer?** Show what will happen, not what it's worth (16).
+12. **Is it horizontal?** An unlock should add an option, not power (17).
+13. **Does it add a page, or a wait?** Every page between fights must hold a choice (18).
 
 ## Sources and tools
 
