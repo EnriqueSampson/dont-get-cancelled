@@ -41,8 +41,10 @@ var watched: Array[String] = []
 var spared: Array[String] = []
 ## The highest sweeps level a season has been renewed at (Content.SWEEPS).
 var sweeps_cleared := 0
-## The One-Man Show's man, as he is between seasons (Season.solo_record).
+## The One-Man Show's man, as he is between seasons (Season.solo_record),
+## and how the stories of the ones before him ended: {number, name, ending}.
 var solo := fresh_solo_record()
+var solo_endings: Array[Dictionary] = []
 ## The last HISTORY_KEPT seasons, newest first, as summaries for the
 ## Network's history page; each is also written in full to a file of its
 ## own beside the save (history_folder()).
@@ -132,6 +134,7 @@ static func load_from(save_path: String) -> Profile:
 	profile.sweeps_cleared = int(data.get("sweeps_cleared", 0))
 	var record: Dictionary = data.get("solo", {})
 	profile.solo.merge(record, true)
+	profile.solo_endings.assign(data.get("solo_endings", []))
 	profile.history.assign(data.get("history", []))
 	profile.plugs_pulled = int(data.get("plugs_pulled", 0))
 	profile.watched.assign(data.get("watched", []))
@@ -163,7 +166,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "sweeps_cleared": sweeps_cleared, "solo": solo, "history": history, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "alumni": alumni, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "sweeps_cleared": sweeps_cleared, "solo": solo, "solo_endings": solo_endings, "history": history, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "alumni": alumni, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -453,6 +456,14 @@ func add_season(season: Season) -> Dictionary:
 	if season.is_solo():
 		solo = season.solo_record.duplicate(true)
 		solo["seasons"] = int(solo.get("seasons", 0)) + 1
+		# His story is over: the network casts the next one.
+		if solo.has("ending"):
+			var who := Content.Solo.who(solo)
+			solo_endings.append({"number": int(who["number"]), "name": str(who["name"]), "ending": str(solo["ending"])})
+			var next := fresh_solo_record()
+			next["contestant"] = int(solo.get("contestant", 0)) + 1
+			next["seasons"] = int(solo["seasons"])
+			solo = next
 	var format: Dictionary = Network.FORMATS[season.format]
 	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus")) * (1.0 + Content.SWEEPS_ROYALTIES * season.sweeps)
 	var lump := roundi((season.total_viewers / 10000.0 * Network.ROYALTIES_PER_10K + (Network.RENEWAL_BONUS if season.state == Season.State.RENEWED else 0)) * scale)

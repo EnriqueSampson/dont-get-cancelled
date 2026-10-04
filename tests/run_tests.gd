@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2934,6 +2934,46 @@ func _test_his_wardrobe() -> void:
 	var profile := Profile.new()
 	profile.bought.append("costumes")
 	_check(Season.new(6, profile, Content.Solo.FORMAT).wardrobe().has("suit"), "and the Costume Department, on the Network, gives him outfits")
+	_finished = true
+
+
+func _test_his_story() -> void:
+	var record := Profile.fresh_solo_record()
+	record["memories"] = ["vat", "outside"]
+	record["talks"] = ["first_words", "the_door", "your_name", "wrist", "loading_bay", "wendell_note"]
+	_check(Content.Solo.next_talk(record, 0) == "car_park", "after he has been outside, he wants to talk about the car park")
+	# Selling him out is counted, and three times ends his story.
+	var profile := Profile.new()
+	var season := Season.new(9, profile, Content.Solo.FORMAT)
+	season.solo_record["memories"] = ["vat", "outside"]
+	season.solo_record["talks"] = ["first_words", "the_door", "your_name", "wrist", "loading_bay", "wendell_note"]
+	season.solo_record["counts"] = {"betrayals": 2}
+	var episode := season.begin_episode()
+	while episode.room < Content.Solo.TALK_CORRIDOR:
+		episode.next_room()
+	_check(episode.pending_encounter() == "car_park", "the talk comes up in the corridor")
+	episode.resolve_encounter(2)
+	season.warnings = 1
+	season.end_episode()
+	_check(str(season.solo_record.get("ending", "")) == "discontinued", "a third betrayal and the network discontinues him")
+	season.state = Season.State.CANCELLED
+	profile.add_season(season)
+	_check(profile.solo_endings.size() == 1 and str(profile.solo_endings[0]["ending"]) == "discontinued" and int(profile.solo.get("contestant", 0)) == 1 and (profile.solo["memories"] as Array).is_empty(), "and the next season the network casts someone new, who remembers nothing")
+	var next := Season.new(10, profile, Content.Solo.FORMAT)
+	_check(next.group[0].display_name == str(Content.Solo.CONTESTANTS[1]["name"]) and next.begin_episode().his_number == int(Content.Solo.CONTESTANTS[1]["number"]), "with a new name and number")
+	_check(Story._due({"solo_ending": "discontinued"}, profile) and not Story._due({"solo_ending": "free"}, profile), "and the story knows how it ended")
+	# The switch: in a finale, he goes for the power; leave him be and he's gone.
+	var free := Season.new(11, Profile.new(), Content.Solo.FORMAT)
+	free.solo_record["memories"] = ["vat", "the_switch"]
+	free.episode_index = free.episode_count() - 1
+	var finale := free.begin_episode()
+	while finale.room < finale.room_count() - 2:
+		finale.next_room()
+	_check(finale.intent == "cut", "in the finale, on the way to the last room, he goes for the power")
+	finale.next_room()
+	_check(finale.him().escaped and finale.is_last_room(), "left unhurt, he cuts it, and he's gone")
+	free.end_episode()
+	_check(str(free.solo_record.get("ending", "")) == "free", "and that is the end of his story")
 	_finished = true
 
 

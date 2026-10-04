@@ -170,6 +170,7 @@ func _run(seasons: int) -> void:
 	if _carried != null and _format == Content.Solo.FORMAT:
 		print("HIS RECORD after %d seasons: clone %d, %d deaths, %d breaking points, %d escapes, trust %d, remembers %s, talks had %s" % [seasons, int(_carried.solo["clone"]), int(_carried.solo["deaths"]), int(_carried.solo["panics"]), int(_carried.solo["escapes"]), int(_carried.solo["trust"]), _carried.solo["memories"], _carried.solo["talks"]])
 		print("HIS QUIRKS at the end: %s  ·  ever earned: %s" % [(_carried.solo["quirks"] as Array).map(func(entry: Dictionary) -> String: return str(entry["id"])), _quirks_seen.keys()])
+		print("HIS STORIES that ended: %s" % [_carried.solo_endings])
 
 
 # --- Playing ------------------------------------------------------------------------

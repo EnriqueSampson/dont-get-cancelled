@@ -2,6 +2,34 @@
 
 **Updated:** October 4, 2026
 
+## The One-Man Show: his will, his look, and his story (October 4, 2026, on `one-man-show`)
+
+Step 4 of `ONE_MAN_SHOW.md`'s order, overnight.
+
+- **His will, more of it and harder to read.**
+  - **Five new intents:** hiding (blocks the next hit), wanting a deal (be kind and everything he earns after counts double), and three a room gives him: praying in the Chapel, raiding the fridge in the Studio Kitchen, waving to the Viewing Gallery.
+  - **Hunches:** at trust -1 or lower you can't read him. His monitor shows two things he might mean, one of them true, and he only mutters.
+  - **Changes of mind:** a fright that doesn't break him changes his mind one time in five, unless a card has made it up for him.
+- **His look.** Thirteen pieces over the default (`Solo.WARDROBE`), from three places:
+  - **The story:** remembering the vat gives a lab coat, the back office a lanyard, your voice a headset, the number wristbands, outside a hi-vis jacket.
+  - **The shop:** in his seasons it offers one piece a visit (cap, sunglasses, cardigan, bow tie, striped shirt, top hat).
+  - **The Network:** a new Backlot node, The Costume Department (50, after Finishing School), gives a suit and chef's whites.
+
+  You dress him from his file; at trust -2 or lower he won't change for you. His file says what he's wearing.
+- **His story** goes on past "outside", in four new talks:
+  - **Wendell's note** in the back office.
+  - **The woman at Desk 05** (after three deaths).
+  - **The car park**, after he's been outside. It gives THE PLAN.
+  - **The power**, which gives THE SWITCH.
+- **It can end two ways** (`Solo.ENDINGS`):
+  - **He gets out.** With THE SWITCH, in a finale, on the way to the last room he goes for the power. Leave him unhurt in that room and the vat goes dark, he's gone, and the finale is lost.
+  - **The network discontinues him.** Sell him out three times: REPORT IT, REPORT WENDELL, TELL THE NETWORK. Each pays, and Dana approves.
+
+  Either way the next season the network casts someone new (Theo Vance, 48; Rudy Okafor, 49; Mal Ferris, 50; then just numbers), who remembers nothing. The profile keeps how each story ended (`Profile.solo_endings`).
+- **Wendell and Dana between seasons:** seven notes on the Network, keyed to his story (`Story.BEATS`, new conditions `solo_memory`, `solo_deaths`, `solo_seasons`, `solo_betrayals`, `solo_ending`): the tank, one contestant, the back office, good instinct, the switch, and the two endings.
+- **A campaign** (`loop_report.gd -- 40 fresh oneman carry risk=0.35`): 14 of 40 renewed. All four named contestants got out ("free"), about ten seasons each. Letting him go costs that finale, which is part of why renewals are lower than in a fresh run.
+- **Tests:** 926 rule checks, 309 smoke checks, fuzz.
+
 ## The One-Man Show: his wall, his file, and his first day (October 4, 2026, on `one-man-show`)
 
 Steps 2 and 3 of `ONE_MAN_SHOW.md`'s order, built overnight while the developer slept.

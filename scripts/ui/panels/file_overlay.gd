@@ -109,7 +109,8 @@ func _fill(season: Season, episode: Episode) -> void:
 	# The left page: him.
 	var head := HBoxContainer.new()
 	_left.add_child(head)
-	head.add_child(_type("CONTESTANT FILE 0047", 16, INK, true))
+	var person := Content.Solo.who(record)
+	head.add_child(_type("CONTESTANT FILE %04d" % int(person["number"]), 16, INK, true))
 	var clone := _type("CLONE %d" % int(record.get("clone", 1)), 16, STAMP)
 	clone.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -124,7 +125,7 @@ func _fill(season: Season, episode: Episode) -> void:
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.add_child(about)
 	face.contestant = man
-	about.add_child(_type(Content.Solo.NAME.to_upper(), 30, INK, false, BroadcastTheme.HEADLINE_FONT))
+	about.add_child(_type(str(person["name"]).to_upper(), 30, INK, false, BroadcastTheme.HEADLINE_FONT))
 	about.add_child(_type("Wears: %s" % _wearing(record), 14, INK))
 	about.add_child(_type("%d deaths  ·  %d breaking points  ·  %d escapes  ·  %d seasons" % [int(record.get("deaths", 0)), int(record.get("panics", 0)), int(record.get("escapes", 0)), int(record.get("seasons", 0))], 14, FADED))
 	_add_wardrobe(season)

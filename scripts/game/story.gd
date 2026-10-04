@@ -13,7 +13,10 @@ extends RefCounted
 ## "watched" is a Channel 13 transmission already seen;
 ## "walk" is how the control room plays an ending out before its note
 ## (EndingWalk: you get up from the desk); "ending" is an ending reached. "grants" hands
-## over a node for free. Beats are checked in order.
+## over a node for free. The One-Man Show's: "solo_memory" (he remembers
+## it), "solo_deaths", "solo_seasons" and "solo_betrayals" (minimums), and
+## "solo_ending" (one of his stories has ended that way). Beats are checked
+## in order.
 
 const BEATS: Array[Dictionary] = [
 	{"id": "receipt", "when": {"seasons": 1}, "from": "A NOTE IN THE RECEIPTS", "title": "WE CAN SEE THE RED LIGHT", "text": "Whoever is watching the monitors: we can see the red light on the camera. When it blinks, we know you looked away. Some of us think that was a kindness.\n\n— the green room"},
@@ -26,6 +29,14 @@ const BEATS: Array[Dictionary] = [
 	{"id": "suspicion", "when": {"trust": 12}, "from": "THE SYSTEM", "title": "AN ANOMALY IN YOUR METRICS", "text": "Your contestants like you. I ran the numbers twice.\n\nLiking is not a metric we sell. Correct it."},
 	{"id": "signal", "when": {"owns": "signal"}, "from": "WENDELL, DESK 02", "title": "IT'S BUILT", "text": "One season where nobody dies on your watch, start to finish, and I can hold the doors.\n\nIt's on your list now: The Last Broadcast. It pays nothing. That's rather the point.\n\nDon't tell Dana."},
 	{"id": "loyal", "when": {"owns": "head"}, "from": "THE TOP FLOOR", "title": "HEAD OF PROGRAMMING", "ending": "loyal", "walk": "loyal", "text": "They give you the corner office and a wall of monitors with no faces on it, only graphs. The System reports to you now. It is very polite about it.\n\nDown the hall, somebody new has just sat down at Desk 03. You send them a note: \"They're inventory.\"\n\nYou almost believe it.\n\nThe Network continues. So can you."},
+	# The One-Man Show: Wendell and Dana on him, and how his story ends.
+	{"id": "solo_vat", "when": {"solo_deaths": 1}, "from": "WENDELL, DESK 02", "title": "THE TANK", "text": "I watched the tank open on the feed last night. They hose them down before the cameras come back.\n\nHe came out of it asking for a voice in the ceiling. I think he meant you.\n\n— W."},
+	{"id": "solo_dana", "when": {"solo_seasons": 2}, "from": "DANA, DESK 05", "title": "ONE CONTESTANT", "text": "One contestant. One! Cheapest show in the building, and the network loves a margin.\n\nDon't get attached. The vat doesn't."},
+	{"id": "solo_door", "when": {"solo_memory": "back_office"}, "from": "WENDELL, DESK 02", "title": "THE BACK OFFICE", "text": "I left him a note in the back office. If you're who I think you are, you won't make me regret it.\n\nThe files in there go back further than either of us."},
+	{"id": "solo_report", "when": {"solo_betrayals": 1}, "from": "DANA, DESK 05", "title": "GOOD INSTINCT", "text": "Heard you reported your boy. Good instinct.\n\nUpstairs noticed. Upstairs always notices. Do it again and they'll start to think of you as management."},
+	{"id": "solo_plan", "when": {"solo_memory": "the_plan"}, "from": "WENDELL, DESK 02", "title": "THE SWITCH", "text": "He asked me about the power. I told him the truth: the vat runs off the same breaker as the studio lights. Nobody upstairs has ever thought that through.\n\nWhen he goes for it, look away. That's all I ask.\n\n— W."},
+	{"id": "solo_free", "when": {"solo_ending": "free"}, "from": "THE VAT ROOM", "title": "THE LIGHTS GO OUT", "text": "In the finale, on the way to the last room, the studio went dark. Facilities found the vat room's breaker thrown and nobody in the tank.\n\nThe feed came back eleven seconds later on an empty stage. He was never found. The paperwork says he was never cast.\n\nNext season the network casts someone new. They're sure it's their first time."},
+	{"id": "solo_discontinued", "when": {"solo_ending": "discontinued"}, "from": "THE NETWORK", "title": "DISCONTINUED", "text": "Your contestant has been discontinued. The network thanks Desk 03 for its vigilance.\n\nThe vat has been drained and refilled. Next season the network casts someone new. They're sure it's their first time.\n\nDana sends a card. It says: \"Inventory.\""},
 	{"id": "rebel", "when": {"ending": "rebel"}, "from": "CHANNEL 13", "title": "THE LAST BROADCAST", "walk": "rebel", "text": "The fifth episode ends with five people standing and every door in the building open.\n\nThe feed stays live for eleven more minutes: an empty stage, a red light, and then a hand reaching up to cover the lens. The System's last line reads: \"Viewers: all of them.\"\n\nIn the morning Wendell's chair is empty. So is yours.\n\nThe Network always finds another showrunner. It might even be you."},
 ]
 
@@ -293,5 +304,14 @@ static func _due(when: Dictionary, profile: Profile) -> bool:
 	if when.has("owns") and not profile.owns(str(when["owns"])):
 		return false
 	if when.has("watched") and not profile.watched.has(str(when["watched"])):
+		return false
+	var record := profile.solo
+	if when.has("solo_memory") and not (record.get("memories", []) as Array).has(str(when["solo_memory"])):
+		return false
+	if int(record.get("deaths", 0)) < int(when.get("solo_deaths", 0)) or int(record.get("seasons", 0)) < int(when.get("solo_seasons", 0)):
+		return false
+	if int((record.get("counts", {}) as Dictionary).get("betrayals", 0)) < int(when.get("solo_betrayals", 0)):
+		return false
+	if when.has("solo_ending") and not profile.solo_endings.any(func(entry: Dictionary) -> bool: return str(entry["ending"]) == str(when["solo_ending"])):
 		return false
 	return not when.has("ending") or profile.endings.has(str(when["ending"]))

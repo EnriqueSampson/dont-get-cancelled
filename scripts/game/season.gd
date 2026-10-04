@@ -337,8 +337,9 @@ func _start_solo(profile: Profile) -> void:
 ## A fresh clone of him: full health and nerve, his face, his number.
 func _make_him() -> Contestant:
 	var man := Contestant.new()
-	man.display_name = Content.Solo.NAME
-	man.quirk = Content.Solo.QUIRK
+	var who := Content.Solo.who(solo_record)
+	man.display_name = str(who["name"])
+	man.quirk = str(who["quirk"])
 	man.look = his_look()
 	man.max_hp = Content.Solo.MAX_HP
 	man.hp = man.max_hp
@@ -505,7 +506,7 @@ func _solo_after() -> void:
 	var counts: Dictionary = solo_record.get("counts", {})
 	var season_counts: Dictionary = solo_record.get("season_counts", {})
 	for what: String in episode.tally:
-		if what == "killing_hit":
+		if what == "killing_hit" or what == "freed":
 			continue
 		counts[what] = int(counts.get(what, 0)) + int(episode.tally[what])
 		season_counts[what] = int(season_counts.get(what, 0)) + int(episode.tally[what])
@@ -536,6 +537,13 @@ func _solo_after() -> void:
 		solo_record["escapes"] = int(solo_record.get("escapes", 0)) + 1
 		if memories.has("loading_bay") and is_finale() and not memories.has("outside"):
 			memories.append("outside")
+	# The end of his story: he got out for good, or you sold him out once too
+	# often. The season is filed with it (Profile.add_season).
+	if not solo_record.has("ending"):
+		if episode.tally.has("freed"):
+			solo_record["ending"] = "free"
+		elif int(counts.get("betrayals", 0)) >= Content.Solo.BETRAYALS:
+			solo_record["ending"] = "discontinued"
 	if episode.his_trust >= Content.Solo.VOICE_TRUST and not memories.has("your_voice"):
 		memories.append("your_voice")
 	solo_record["memories"] = memories
@@ -1002,7 +1010,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	if is_solo():
 		# A Mute has nothing to say to you.
 		var talk := "" if has_quirk("mute") else Content.Solo.next_talk(solo_record, int(solo_record.get("trust", 0)))
-		setup.merge({"solo": true, "his_trust": int(solo_record.get("trust", 0)), "quirks": quirk_ids(), "hand": opening_hand - (1 if has_quirk("butterfingers") else 0), "memories": (solo_record.get("memories", []) as Array).duplicate(), "closeup": false, "favourite": false, "cut_in": {}, "order": finale if is_finale() else "", "encounters": {Content.Solo.TALK_CORRIDOR: talk} if not talk.is_empty() else {}}, true)
+		setup.merge({"solo": true, "number": int(Content.Solo.who(solo_record)["number"]), "his_trust": int(solo_record.get("trust", 0)), "quirks": quirk_ids(), "hand": opening_hand - (1 if has_quirk("butterfingers") else 0), "memories": (solo_record.get("memories", []) as Array).duplicate(), "closeup": false, "favourite": false, "cut_in": {}, "order": finale if is_finale() else "", "encounters": {Content.Solo.TALK_CORRIDOR: talk} if not talk.is_empty() else {}}, true)
 	episode = Episode.new(group, deck, on_air, rng, rooms, setup)
 	order_target = episode.twist_sum("target")
 	return episode

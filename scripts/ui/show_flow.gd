@@ -91,6 +91,7 @@ var play_ending := Callable()
 ## What the One-Man Show's man remembered when the episode started, so its
 ## results can say what's new.
 var _memories_before: Array = []
+var _ending_before := false
 ## His file (FileOverlay), on screens that have one, and the control room's
 ## screen for the room next door (it has show_episode()), if it has one.
 var file: Control
@@ -427,6 +428,7 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	sound.play("deal")
 	sound.play("say_start")
 	_memories_before = (season.solo_record.get("memories", []) as Array).duplicate()
+	_ending_before = season.solo_record.has("ending")
 	_say_intent()
 	episode_started.emit()
 
@@ -663,6 +665,11 @@ func _wrap_episode() -> void:
 			var data: Dictionary = Content.Solo.MEMORIES[memory]
 			receipt = ("HE REMEMBERS: %s.  %s" % [data["name"], data["text"]]) + ("\n\n" + receipt if not receipt.is_empty() else "")
 	if season.is_solo():
+		# His story has ended tonight.
+		var ended := str(season.solo_record.get("ending", ""))
+		if not ended.is_empty() and not _ending_before:
+			var data: Dictionary = Content.Solo.ENDINGS[ended]
+			receipt = ("%s.  %s" % [data["title"], str(data["text"]) % int(Content.Solo.who(season.solo_record)["number"])]) + ("\n\n" + receipt if not receipt.is_empty() else "")
 		for quirk_id in season.quirks_new:
 			var quirk: Dictionary = Content.Solo.QUIRKS[quirk_id]
 			receipt = ("NEW QUIRK: %s.  %s" % [quirk["name"], quirk["text"]]) + ("\n\n" + receipt if not receipt.is_empty() else "")

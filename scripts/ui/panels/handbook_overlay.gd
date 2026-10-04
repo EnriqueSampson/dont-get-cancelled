@@ -255,7 +255,7 @@ static func pages() -> Array[Dictionary]:
 		]},
 		{"title": "ONE-MAN SHOW", "sections": [
 			{"heading": "ONE MAN", "lines": [
-				"A prototype format, on the Network beside the standard season. One contestant, %s, the same man every season: no casting call, no group. Everything you play, you play on him." % Content.Solo.NAME,
+				"A prototype format, on the Network beside the standard season. One contestant, the same man every season (contestant %d to start with): no casting call, no group. Everything you play, you play on him." % Content.Solo.NUMBER,
 				"Body and nerve.  His health works as it always has: exactly 1 HP is the jackpot. His nerve (%d) is the second meter: frights take it, kindness and pep talks give it back, and a night's sleep gives back half of what he lost. On his last nerve his viewers count x%s, with 2 left x%s, with 3 left x%s, on top of whatever his health is paying." % [Content.Solo.MAX_NERVE, VitalsPanel.number(Content.Solo.NERVE_EDGE[1]), VitalsPanel.number(Content.Solo.NERVE_EDGE[2]), VitalsPanel.number(Content.Solo.NERVE_EDGE[3])],
 				"His breaking point.  A fright that takes the last of his nerve brings him to it, and he breaks or he rises. He rises %d%% of the time, %d%% more for every point of trust, and his quirks move it; the preview says the odds. Breaking: he bolts (the room is over), breaks down (the audience can't look away, and he won't forgive you), lashes out (two cards torn out of your hand) or curls up (nothing reaches him this room). Rising: he stands his ground (full nerve, and he counts double this room), plays to the gallery (buzz +%d%%), gets lucky (the next killing hit leaves him at 1 HP) or takes charge (+1 airtime). Then he's back to %d nerve, or full if he stood his ground." % [roundi(Content.Solo.RISE_BASE * 100.0), roundi(Content.Solo.RISE_PER_TRUST * 100.0), roundi(Content.Solo.GALLERY_BUZZ * 100.0), Content.Solo.PANIC_NERVE],
 				"Quirks.  What happens to him leaves quirks, good and bad: breaking in the dark, three laughs at his expense in a season, surviving hits that could well have killed him. He holds %d of each kind; a new one pushes out the oldest. He keeps them all through a season he survives; when he dies, at least one goes with the old body, and the bad ones are stickier. A bad one can be taken away on the Network between seasons, for royalties." % Content.Solo.QUIRK_LIMIT,
@@ -265,7 +265,9 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "THE VAT", "lines": [
 				"When he dies, the episode is over. The next one starts with another of him, fresh from the vat, and he remembers a little more each time. What he remembers lasts, and opens things: a word with you between rooms (the audience hears it), the back office (the shop can stitch), your voice (a new card), the number on his wrist (more nerve).",
-				"Wendell (Desk 02) and Dana (Desk 05) are watching him too, and they'll tell you what they think.",
+				"His wardrobe.  He starts in the default: a plain blue shirt and black hair. Some of what he remembers comes with something to wear, the shop sells him a piece in every season of his, and the Costume Department (the Backlot) gives him outfits. Dress him from his file; a man who doesn't trust you (trust %d or less) won't change for you." % Content.Solo.REFUSE_TRUST,
+				"How it ends.  His story can end two ways: he gets out for good, or you sell him out to the network once too often (%d times). Either way, the next season the network casts someone new, who remembers nothing." % Content.Solo.BETRAYALS,
+				"Wendell (Desk 02) and Dana (Desk 05) are watching him too, and they'll tell you what they think: on the ticker over his wall, and in notes between seasons.",
 			]},
 		]},
 		{"title": "CREDITS", "sections": [

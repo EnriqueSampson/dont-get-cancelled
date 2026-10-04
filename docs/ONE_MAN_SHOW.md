@@ -108,7 +108,7 @@ To expand. Today there are six talks and six memories, ending at "outside". Stil
 1. Quirks and the breaking point: the rules, the sims (`loop_report.gd -- oneman carry`), and the file page. **Built October 4** (the rules, and quirks on the monitors, the results page and the Network; the file page comes with the layout): see the roadmap.
 2. The layout: three screens and his file, for his format only. **Built October 4.**
 3. His tutorial, and the new save's choice of show. **Built October 4.**
-4. His will, his look, and the story, in that order.
+4. His will, his look, and the story, in that order. **Built October 4** (the story to a first pair of endings; branching paths and the duel still to come).
 
 Then a playtest build with both games.
 

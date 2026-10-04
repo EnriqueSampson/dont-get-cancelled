@@ -210,7 +210,7 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		return
 	var sponsors := episode.sponsors
 	_chip.contestant = contestant
-	_chip.number = Content.Solo.NUMBER if episode.solo else episode.contestants.find(contestant) + 1
+	_chip.number = episode.his_number if episode.solo else episode.contestants.find(contestant) + 1
 	_chip.queue_redraw()
 	_name.text = contestant.display_name.to_upper()
 	# A long name is set smaller so it stays on one line beside the portrait.

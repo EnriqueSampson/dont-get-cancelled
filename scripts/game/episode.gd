@@ -155,6 +155,8 @@ var safety_net := false
 ## tonight, what he remembers, and what he has remembered tonight (for the
 ## season to keep). The talk he has for you is in `encounters`.
 var solo := false
+## The number on his bib (Solo.CONTESTANTS).
+var his_number := 47
 var his_trust := 0
 var intent := ""
 var panics := 0
@@ -207,6 +209,7 @@ var _rng: RandomNumberGenerator
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
 	solo = bool(setup.get("solo", false))
+	his_number = int(setup.get("number", Content.Solo.NUMBER))
 	his_trust = int(setup.get("his_trust", 0))
 	memories.assign(setup.get("memories", []))
 	quirks.assign(setup.get("quirks", []))
@@ -1725,6 +1728,10 @@ func _choose_intent(avoid := "") -> String:
 	var man := him()
 	if man == null or not man.is_alive():
 		return "none"
+	# The end of his story: in a finale, on the way to the last room, he goes
+	# for the power.
+	if showdown and memories.has("the_switch") and room == room_count() - 2:
+		return "cut"
 	# Once: after he has been outside, he knows the vat is waiting there too.
 	if showdown and memories.has("loading_bay") and not memories.has("outside") and room == room_count() - 2:
 		return "run"
@@ -1746,7 +1753,7 @@ func _choose_intent(avoid := "") -> String:
 			continue
 		if data.has("room") and str(data["room"]) != rooms[room]:
 			continue
-		if id == avoid:
+		if id == avoid or float(data["weight"]) <= 0.0:
 			continue
 		ids.append(id)
 		weights.append(float(data["weight"]))
@@ -2064,6 +2071,14 @@ func _resolve_will() -> Array[Dictionary]:
 				events.append({"kind": "will", "who": man, "amount": 0, "text": "He patched himself up"})
 		"hide":
 			man.shielded = false
+		"cut":
+			if not _hurt_here:
+				man.escaped = true
+				tally["freed"] = 1
+				events.append({"kind": "escaped", "who": man, "amount": 0, "text": "He cut the power. The vat is dark, and he's gone."})
+			else:
+				events.append_array(_move_trust(-2))
+				events.append({"kind": "will", "who": man, "amount": 0, "text": "He stopped. He knows you stopped him."})
 		"pray":
 			if not _hurt_here:
 				var found := mini(3, man.max_nerve - man.nerve)
@@ -2093,6 +2108,8 @@ func _solo_effects(effects: Dictionary) -> Array[Dictionary]:
 		return events
 	if effects.has("his_trust"):
 		events.append_array(_move_trust(int(effects["his_trust"])))
+	if effects.has("betrayal"):
+		_count("betrayals")
 	if effects.has("nerve") and man.is_alive():
 		var change := clampi(int(effects["nerve"]), -man.nerve, man.max_nerve - man.nerve)
 		man.nerve += change

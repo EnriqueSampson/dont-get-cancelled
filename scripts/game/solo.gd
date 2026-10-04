@@ -74,8 +74,24 @@ const WARDROBE := {
 }
 const REFUSE_TRUST := -2
 
-## The number on his bib.
+## The number on his bib (the first of him).
 const NUMBER := 47
+## Who he is, and who comes after him: when his story ends (ENDINGS) the
+## network casts the next one, and the show goes on. Each is
+## {number, name, quirk}; Season.solo_record["contestant"] is the index.
+const CONTESTANTS: Array[Dictionary] = [
+	{"number": 47, "name": "Eli Marsh", "quirk": "Contestant 47. Sure it's his first time."},
+	{"number": 48, "name": "Theo Vance", "quirk": "Contestant 48. Someone else's jumpsuit."},
+	{"number": 49, "name": "Rudy Okafor", "quirk": "Contestant 49. Asks a lot of questions."},
+	{"number": 50, "name": "Mal Ferris", "quirk": "Contestant 50. Already looking for the door."},
+]
+## How his story can end: "free" (he cut the vat's power) or
+## "discontinued" (betrayed BETRAYALS times, the network retires him).
+const BETRAYALS := 3
+const ENDINGS := {
+	"free": {"title": "THE LIGHTS GO OUT", "text": "In the finale, on the way to the last room, the studio went dark. Facilities found the vat room's breaker thrown and nobody in the tank.\n\nThe feed came back eleven seconds later on an empty stage. Contestant %d was never found. The paperwork says he was never cast.\n\nNext season the network casts someone new. They're sure it's their first time."},
+	"discontinued": {"title": "DISCONTINUED", "text": "Contestant %d has been discontinued. The network thanks Desk 03 for its vigilance; a bonus is on its way.\n\nThe vat has been drained and refilled. Next season the network casts someone new. They're sure it's their first time.\n\nDana sends a card. It says: \"Inventory.\""},
+}
 
 ## His first day (ShowFlow's tutorial for the One-Man Show): the hand the
 ## first episode opens with, so the cards Dot names are there.
@@ -103,6 +119,8 @@ const INTENTS := {
 	"sulk": {"name": "WON'T LOOK AT THE CAMERA", "text": "Everything he earns this room counts half, until something wins him back (a card that raises his trust).", "weight": 2, "trust_at_most": -1},
 	"pocket": {"name": "POCKETING YOUR PROPS", "text": "He takes a card from your hand when he leaves this room.", "weight": 2, "trust_at_most": -2},
 	"run": {"name": "MAKING A RUN FOR IT", "text": "Unless something hurts him this room, he gets out of the episode.", "weight": 3, "trust_at_most": -3},
+	# The end of his story: never picked by chance (Episode._choose_intent).
+	"cut": {"name": "GOING FOR THE POWER", "text": "Leave him unhurt this room and he cuts the vat's power on the way out. There'll be no more of him.", "weight": 0},
 	"hide": {"name": "HIDING", "text": "The next hit on him this room is blocked.", "weight": 2, "nerve_at_most": 3},
 	"bargain": {"name": "WANTS A DEAL", "text": "Be kind to him this room (a card that earns trust) and he'll play along: everything he earns here counts double after it.", "weight": 2, "trust_at_least": -1, "trust_at_most": 2},
 	# Rooms he has his own ideas about ("room": only there, and likely).
@@ -123,6 +141,7 @@ const INTENT_LINES := {
 	"sulk": "I'm not doing this for you any more.",
 	"pocket": "What's this? Mine now.",
 	"run": "That door. That door's open.",
+	"cut": "Lights out. Don't stop me.",
 	"hide": "If I stay very still...",
 	"bargain": "I'll play along. If you make it worth my while.",
 	"pray": "I don't even believe in anything. Just in case.",
@@ -259,6 +278,8 @@ const MEMORIES := {
 	"the_number": {"name": "THE NUMBER", "text": "The number on his wrist goes up by one every time. He has seen worse than anything in the next room: +2 nerve for good."},
 	"loading_bay": {"name": "THE LOADING BAY", "text": "There's a loading bay behind the last room. In the next finale he'll make a run for it on the way to the last room. Let him go and the finale is lost; stop him and he'll know you did."},
 	"outside": {"name": "OUTSIDE", "text": "He got out. There was a car park, and rain, and then there was the vat again. But for eleven minutes he was outside, and he knows you let him go."},
+	"the_plan": {"name": "THE PLAN", "text": "There's a way out that doesn't end in the vat. He's going to find it, and he's asked you to help."},
+	"the_switch": {"name": "THE SWITCH", "text": "The vat runs on the studio's power. In the next finale, on the way to the last room, he'll go for the switch. Leave him unhurt in that room and there'll be no more of him to wake up."},
 }
 ## Trust he has to reach for YOUR VOICE, if no talk has given it first.
 const VOICE_TRUST := 4
@@ -278,7 +299,7 @@ const TALKS := {
 	"the_door": {"needs": ["talk:first_words"], "name": "THE DOOR", "text": "\"There's a door behind the set in the second room. It isn't on the map. It isn't on anything.\" He's whispering. \"Should I try it?\"", "options": [
 		{"label": "SEND HIM THROUGH", "text": "He finds the back office. Nerve -2. Trust +1.", "nerve": -2, "his_trust": 1, "memory": "back_office"},
 		{"label": "NOT TONIGHT", "text": "\"Not with the cameras on.\" Nerve +1.", "nerve": 1},
-		{"label": "REPORT IT", "text": "The network sends a man with a padlock, and a thank-you: +$30. Trust -3.", "budget": 30, "his_trust": -3},
+		{"label": "REPORT IT", "text": "The network sends a man with a padlock, and a thank-you: +$30. Trust -3.", "budget": 30, "his_trust": -3, "betrayal": true},
 	]},
 	"your_name": {"needs": ["talk:first_words", "trust:2"], "name": "WHAT DO I CALL YOU", "text": "\"I've been calling you 'the ceiling'. What's your name?\"", "options": [
 		{"label": "TELL HIM", "text": "He says it back, quietly, like it matters. Trust +2. He'll know your voice from now on.", "his_trust": 2, "memory": "your_voice", "truth": true},
@@ -294,6 +315,26 @@ const TALKS := {
 		{"label": "I'LL LOOK AWAY", "text": "\"Thank you.\" Trust +2. He'll run in the next finale.", "his_trust": 2, "memory": "loading_bay"},
 		{"label": "DON'T", "text": "\"They'll only make another one of you.\" Nerve -2.", "nerve": -2},
 		{"label": "I'LL STOP YOU", "text": "He nods, like he expected it. Trust -3.", "his_trust": -3},
+	]},
+	"wendell_note": {"needs": ["back_office", "trust:2"], "name": "A NOTE IN THE FILES", "text": "\"Someone left a note in the back office. It says: 'The man at Desk 03 is all right. Ask about the door. W.'\" He holds it up to the lens. \"Who's W?\"", "options": [
+		{"label": "WENDELL. TRUST HIM", "text": "\"Desk 02. He's on your side.\" Trust +1.", "his_trust": 1, "truth": true},
+		{"label": "I DON'T KNOW", "text": "He folds it very small and keeps it.", "nerve": 1},
+		{"label": "REPORT WENDELL", "text": "The network has a word with Desk 02, and a bonus for you: +$40. Trust -3.", "budget": 40, "his_trust": -3, "betrayal": true},
+	]},
+	"dana": {"needs": ["vat", "deaths:3"], "name": "THE WOMAN AT DESK 05", "text": "\"There's a woman at the desk two along from yours. She watches me every episode. She smiles when I'm hurt.\" A pause. \"Who is she?\"", "options": [
+		{"label": "THE NETWORK'S FAVOURITE", "text": "\"Dana. She thinks you're inventory.\" Trust +2. Nerve -2.", "his_trust": 2, "nerve": -2, "truth": true},
+		{"label": "NOBODY", "text": "\"Right.\" He doesn't believe you. Trust -1.", "his_trust": -1},
+		{"label": "PLAY TO HER", "text": "\"Give her a show.\" +25,000 viewers. Trust -1.", "viewers": 25000, "his_trust": -1},
+	]},
+	"car_park": {"needs": ["outside"], "name": "THE CAR PARK", "text": "\"There was rain. Real rain. Eleven minutes of it.\" He's whispering. \"There's a way out that doesn't end in the vat. I just have to find it. Will you help me?\"", "options": [
+		{"label": "I'LL HELP", "text": "\"Then we have a plan.\" Trust +2.", "his_trust": 2, "memory": "the_plan"},
+		{"label": "NOT NOW", "text": "\"Not with the cameras on.\" Nerve +1.", "nerve": 1},
+		{"label": "TELL THE NETWORK", "text": "The network thanks you for your vigilance: +$80. Trust -4.", "budget": 80, "his_trust": -4, "betrayal": true},
+	]},
+	"the_power": {"needs": ["the_plan"], "name": "THE POWER", "text": "\"Wendell left another note. The vat runs off the studio's power: the same switch as the lights.\" He looks up at the ceiling, at you. \"If it goes dark in the finale, there's nobody to wake up in it.\"", "options": [
+		{"label": "DO IT IN THE FINALE", "text": "\"On the way to the last room. Don't stop me.\" Trust +2.", "his_trust": 2, "memory": "the_switch"},
+		{"label": "IT'S TOO RISKY", "text": "\"Everything in here is too risky.\" Trust -1. Nerve +2.", "his_trust": -1, "nerve": 2},
+		{"label": "TELL THE NETWORK", "text": "Facilities move the switch. +$100. Trust -5.", "budget": 100, "his_trust": -5, "betrayal": true},
 	]},
 	"chat": {"needs": ["vat"], "name": "A WORD IN HIS EAR", "text": "\"Talk to me. Anything. It's quiet in these corridors.\"", "options": [
 		{"label": "TELL HIM A JOKE", "text": "It's not a good joke. He laughs anyway. Nerve +2. Trust +1.", "nerve": 2, "his_trust": 1},
@@ -330,6 +371,16 @@ static func _met(needs: Array, record: Dictionary, trust: int) -> bool:
 		elif not (record.get("memories", []) as Array).has(need):
 			return false
 	return true
+
+
+## Who the record is about: CONTESTANTS' entry for it.
+## Past the named ones, the network stops bothering with names.
+static func who(record: Dictionary) -> Dictionary:
+	var index := maxi(0, int(record.get("contestant", 0)))
+	if index < CONTESTANTS.size():
+		return CONTESTANTS[index]
+	var number := NUMBER + index
+	return {"number": number, "name": "No. %d" % number, "quirk": "Contestant %d. Nobody bothered with a name." % number}
 
 
 ## The parts of him a wardrobe piece takes ("hat", "jacket", ...).
