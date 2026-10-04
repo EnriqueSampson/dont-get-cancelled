@@ -169,12 +169,15 @@ func idle(episode: Episode) -> void:
 	_show(str(data["name"]), _room_size(), BroadcastTheme.GOLD)
 	set_detail(str(data["text"]), BroadcastTheme.TEXT)
 	_fade_title()
+	var caption := PackedStringArray()
 	if episode.is_last_room():
-		_caption.text = "LAST ROOM"
+		caption.append("LAST ROOM")
 	elif episode.cut_in_room() == episode.room + 1:
-		_caption.text = cut_in_text(episode).replace("THERE", "IN THE NEXT ROOM")
-	else:
-		_caption.text = ""
+		caption.append(cut_in_text(episode).replace("THERE", "IN THE NEXT ROOM"))
+	# What the room will do as the group leaves it.
+	if not episode.threat_text().is_empty():
+		caption.append("⚠ " + episode.threat_text().to_upper())
+	_caption.text = "  ·  ".join(caption)
 	_caption.add_theme_color_override("font_color", _idle_color(episode))
 
 
@@ -283,7 +286,7 @@ func _process(delta: float) -> void:
 ## The caption's colour while nothing is rolling: a warning if another desk
 ## cuts in on the next room.
 func _idle_color(episode: Episode) -> Color:
-	return BroadcastTheme.DANGER.lightened(0.4) if episode.cut_in_room() == episode.room + 1 else BroadcastTheme.MUTED
+	return BroadcastTheme.DANGER.lightened(0.4) if episode.cut_in_room() == episode.room + 1 or not episode.threat.is_empty() else BroadcastTheme.MUTED
 
 
 ## Font size for words (a room's name, MISS) rather than a number.

@@ -282,6 +282,7 @@ func _run() -> void:
 		flow.coach.emit_signal("ok_pressed")
 		flow.coach.emit_signal("ok_pressed")
 		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
 		await _shoot("%s/%s_first_day_corridor.png" % [folder, tag])
 		flow.call("_on_encounter_chosen", 2)
 		await _skip_roll(flow)
@@ -293,6 +294,7 @@ func _run() -> void:
 		for contestant in flow.episode.alive():
 			contestant.spectacle = 30.0
 		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
 		await _shoot("%s/%s_first_day_ratings.png" % [folder, tag])
 		# One page: the ratings, then the casting call and the storyboard
 		# further down it.
@@ -346,6 +348,7 @@ func _run() -> void:
 		flow.call("_on_card_pressed", 0)
 		episode.encounters = {0: "straggler"}
 		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
 		await _shoot("%s/%s_encounter.png" % [folder, tag])
 		flow.call("_on_encounter_chosen", 3)
 		for frame in range(80):
@@ -647,6 +650,7 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	solo.memories.append("vat")
 	solo.encounters = {solo.room: "first_words"}
 	flow.call("_on_next_pressed")
+	await _skip_roll(flow)
 	await _shoot("%s_oneman_talk.png" % prefix)
 	flow.call("_on_encounter_chosen", 0)
 	await _skip_roll(flow)

@@ -363,6 +363,9 @@ func _log_season(season: Season, earned: int) -> void:
 		"deaths": season.deaths,
 		"royalties": earned,
 		"episodes": episodes.map(func(entry: Dictionary) -> Array: return [int(entry["viewers"]), int(entry["target"])]),
+		# How long it took to play, episodes and the pages between them (0 for
+		# a season played without a clock, such as by a test).
+		"minutes": snappedf(episodes.reduce(func(total: float, entry: Dictionary) -> float: return total + float(entry.get("seconds", 0)) + float(entry.get("page_seconds", 0)), 0.0) / 60.0, 0.1),
 	}
 	history.push_front(summary)
 	if history.size() > HISTORY_KEPT:

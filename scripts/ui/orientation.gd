@@ -46,7 +46,8 @@ const PRODUCER := {"name": "DOT", "role": "LEAD PRODUCER", "look": {
 ## In a text, {target} is tonight's target, {first} the first contestant
 ## hit, {who} the one to hit now, {left} the airtime left, {spent} the
 ## airtime a room gives, {closeup} who the cameras have picked, {rule} the
-## room's rule, and {grudge} and {tier} the first contestant with defiance
+## room's rule, {threat} what the room will do as they leave it, and
+## {grudge} and {tier} the first contestant with defiance
 ## and what their monitor calls it.
 const STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "point": "ratings", "text": "Welcome to your first day! I'm Dot, your producer. I'll get you through tonight's episode, and then I've got six other desks to mind.\n\nThe network wants {target} viewers tonight. The count is on the RATINGS monitor. Miss it and we're cancelled."},
@@ -58,11 +59,11 @@ const STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "follows": true, "text": "A miss! Lucky contestants dodge one hit in four, and the airtime is spent all the same. (I had props loosen that one, so you'd see it.)\n\nPerks change who you want to hit, and with what."},
 	{"wants": "play", "card": "laser", "on": "any", "point": "vitals", "text": "Before you play a card, point at it and read the monitors: each says what the hit would do to them, and what it could leave them at. What that's worth is your call.\n\nPlay PRECISION LASER on whoever you think should have it."},
 	{"wants": "next", "text": "That's this room spent. Press NEXT ROOM."},
-	{"wants": "ok", "button": "GO ON", "after": "room", "text": "New room: full airtime, new cards. Every room has a rule: it comes up on the PROGRAMME monitor as you walk in, and pointing at the room's name along the top shows it again. This one: {rule}\n\nRead it before you play: a room's rule changes who you want to hit, and with what."},
+	{"wants": "ok", "button": "GO ON", "after": "room", "text": "New room: full airtime, new cards. Every room has a rule, and a threat: what it does to someone as you leave. Both come up on the PROGRAMME monitor, and the threat stays on its victim's monitor. This one: {rule}\nIts threat: {threat}.\n\nPlan for it. Someone just above the threat is someone it lands at 1 HP."},
 	{"wants": "ok", "button": "GO ON", "point": "defiant", "if": "defiance", "text": "See {tier} ● under {grudge}'s name? That's defiance: a grudge against the show. A small one is a sulk. Let it grow and it's sabotage, then a run for the door.\n\nWatching someone die feeds it. A heal card takes a point off. So does a bribe, after the show."},
 	{"wants": "ok", "button": "TAKE THE DESK", "text": "From here it's your show. One tip: hurt everyone early, while they're healthy and it's safe. Save the careful work for the last room.\n\nI'll be right here. Pretend I'm not."},
 	{"wants": "choice", "where": "corridor", "text": "The corridor. Now and then something is waiting between rooms, and you decide what the show does about it.\n\nNo wrong answers. Well. Some. Read what each one costs."},
-	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever they're at when you press WRAP EPISODE is what counts, so bring them as low as you dare. A card that MIGHT kill pays a GASP if they live.\n\nGone too far? BANDAGE DRONE buys a little back."},
+	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. The pyro goes off as you wrap: 1 to everyone. What they're at after that is what counts, so bring them to 2 and let it finish the job. A card that MIGHT kill pays a GASP if they live.\n\nGone too far? BANDAGE DRONE buys a little back."},
 ]
 
 ## What Dot says on the page after the episode, by part of it: the ratings,
@@ -72,7 +73,7 @@ const NOTES := {
 	"results": "And we're clear! Everything between episodes is on this one page, top to bottom. The writers pitch something free: a new card, or a fix for one you've got. Every viewer is budget, and tonight was a shop night, so the studio shop is open: it opens after one idea on the storyboard each week, and after A SMASH (double the target).",
 	"cancelled": "Ah. Well. It happens to the best of us, and to most of the rest. The Network will have you back: every season you air earns royalties as reruns, and royalties buy you a better start.",
 	"casting": "Survivors come back next week: better known, so their hits count for more, but not fully healed. Anyone with a grudge can be bribed down a point here: cheap the first time, dearer every time after. Empty chairs are filled from the stage door.",
-	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The green note marks the shop night. The line under the board is the season finale's rule, so you've four episodes to get ready for it. You don't need me any more.",
+	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The green note marks the shop night. The line under the board is the season finale's rule, so you've three episodes to get ready for it. You don't need me any more.",
 }
 
 ## His first day, in the One-Man Show: Dot again, the first time you play
@@ -88,7 +89,7 @@ const SOLO_STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "after": "room", "text": "If a fright takes the last of his nerve, he reaches his breaking point. Usually he breaks: bolts, sobs, smashes the props. Now and then he rises to it, and that's the best television there is.\n\nThe preview tells you the odds before you play."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Click him, any time, for his FILE. What happens to him leaves QUIRKS, good and bad, and they stay with him.\n\nAnd when he dies, the network makes another one. He remembers a little more each time. Try not to find out tonight."},
 	{"wants": "ok", "button": "TAKE THE DESK", "text": "Your show. Bring him in low on both meters, and alive.\n\nI'll be right here. Pretend I'm not."},
-	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever he's at when you press WRAP EPISODE is what counts. Exactly 1 HP on his last nerve is the dream.\n\nGone too far? BANDAGE DRONE and A PEP TALK buy a little back."},
+	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. The pyro takes 1 off him as you wrap, and what he's at after that is what counts. Exactly 1 HP on his last nerve is the dream.\n\nGone too far? BANDAGE DRONE and A PEP TALK buy a little back."},
 ]
 ## What she says on the pages after his first episode.
 const SOLO_NOTES := {
@@ -250,6 +251,7 @@ func text(episode: Episode, target: int) -> String:
 		"spent": Content.AIRTIME_PER_ROOM,
 		"closeup": episode.closeup.display_name.to_upper() if episode.closeup != null else "someone",
 		"rule": str(episode.room_data()["text"]),
+		"threat": episode.threat_text() if not episode.threat_text().is_empty() else "nothing at all, for once",
 		"grudge": _grudge(episode).display_name.to_upper() if _grudge(episode) != null else "someone",
 		"tier": str(Content.defiance_tier(_grudge(episode).defiance if _grudge(episode) != null else 1).get("name", "DEFIANCE")),
 		"intent": str(episode.intent_data().get("name", "getting through it")).to_lower(),

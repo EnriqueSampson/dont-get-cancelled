@@ -101,6 +101,11 @@ var _selected_card := -1
 var _hovered_card := -1
 ## A roll is playing out: input waits, and a click skips to the result.
 var _busy := false
+## When the episode on the desk started, and when the page after the last
+## one opened (Time.get_ticks_msec(), 0 for not yet): how long each takes to
+## play goes into the season's log (Season.clock()).
+var _episode_clock := 0
+var _page_clock := 0
 var _skip := false
 ## The System's pick of what to say about the events being shown.
 var _line := ""
@@ -406,6 +411,10 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	elif season.solo_first_day and season.episode_index == 0 and _solo_first_day_due():
 		_orientation = Tutor.new(true)
 	overlay.producer_notes = {}
+	if _page_clock > 0:
+		season.clock("page_seconds", (Time.get_ticks_msec() - _page_clock) / 1000.0)
+	_page_clock = 0
+	_episode_clock = Time.get_ticks_msec()
 	episode = season.begin_episode(picks)
 	_selected_card = -1
 	_hovered_card = -1
@@ -511,6 +520,12 @@ func _on_next_pressed() -> void:
 			return
 		_orientation.advance()
 	_selected_card = -1
+	# The room does what it said it would as the group leaves it.
+	if episode.threat_waiting():
+		await _land_threat()
+		if episode == null:
+			return
+		_refresh()
 	if episode.is_last_room():
 		_wrap_episode()
 		return
@@ -526,6 +541,21 @@ func _on_next_pressed() -> void:
 		sound.play("click")
 		return
 	_enter_next_room()
+
+
+## Plays out the room's threat as the group leaves it, like a hit.
+func _land_threat() -> void:
+	var title := str(episode.threat["name"])
+	_busy = true
+	_skip = false
+	_style = "slash"
+	_refresh_desk()
+	sound.play("click")
+	var events := episode.leave_room()
+	programme.stage.recast(episode)
+	await _land(events, title)
+	await _wait(0.5)
+	_busy = false
 
 
 ## The player answered the corridor's encounter: show what it did, then
@@ -625,6 +655,10 @@ func _wrap_episode() -> void:
 		_finish_orientation()
 		_coach()
 	var results := season.end_episode()
+	if _episode_clock > 0:
+		season.clock("seconds", (Time.get_ticks_msec() - _episode_clock) / 1000.0)
+	_episode_clock = 0
+	_page_clock = Time.get_ticks_msec()
 	overlay.producer_notes = notes
 	var total := int(results["total"])
 	match season.state:

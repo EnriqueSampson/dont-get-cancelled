@@ -6,7 +6,7 @@ extends RefCounted
 
 const LINES := {
 	"season_start": [
-		"Welcome to the network, showrunner. A hundred contestants, five episodes. Don't get cancelled.",
+		"Welcome to the network, showrunner. A hundred contestants, four episodes. Don't get cancelled.",
 		"Season one! The contestants signed the waivers. Mostly without reading them.",
 	],
 	"episode_start": [

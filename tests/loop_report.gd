@@ -334,11 +334,13 @@ func _later(contestant: Contestant) -> float:
 	return _episodes_left * FUTURE_WORTH
 
 
-## Damage `contestant` can't avoid in the rooms still ahead: bleeding, what
+## Damage `contestant` can't avoid: the room's threat, and in the rooms
+## still ahead bleeding, what
 ## rooms do on the way in, and the most a cut-in still to come could do (as
 ## balance_sim.gd's bots plan for).
 func _doom(episode: Episode, contestant: Contestant) -> int:
-	var doom := 0
+	# What this room will do to them as they leave it, as it stands.
+	var doom := episode.threat_damage(contestant)
 	for index in range(episode.room + 1, episode.room_count()):
 		doom += contestant.bleed + episode.entry_damage(index)
 	if episode.cut_in_room() >= 0:

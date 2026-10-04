@@ -249,10 +249,10 @@ const PROPS := {
 ## the season the moment an episode finishes with anyone dead; "budget" is
 ## what the season starts with on top.
 const FORMATS := {
-	"standard": {"name": "THE STANDARD SEASON", "text": "A hundred nobodies, five episodes."},
+	"standard": {"name": "THE STANDARD SEASON", "text": "A hundred nobodies, four episodes."},
 	"celebrity": {"name": "CELEBRITY SEASON", "text": "Everyone arrives famous: their hits count 40% more from the first episode, and they arrive with a grudge. Royalties +25%.", "fame": 2, "defiance": 1, "royalties": 1.25},
 	"shoestring": {"name": "SHOESTRING SEASON", "text": "1 less airtime in every room, and targets 20% lower. Royalties +50%.", "airtime": -1, "target_scale": 0.8, "royalties": 1.5},
-	"lastbroadcast": {"name": "THE LAST BROADCAST", "text": "Nobody dies on your watch: finish an episode with anyone dead and the season is over. Targets are halved, and it pays no royalties. Get all five episodes out and the doors open.", "no_deaths": true, "target_scale": 0.5, "royalties": 0.0},
+	"lastbroadcast": {"name": "THE LAST BROADCAST", "text": "Nobody dies on your watch: finish an episode with anyone dead and the season is over. Targets are halved, and it pays no royalties. Get all four episodes out and the doors open.", "no_deaths": true, "target_scale": 0.5, "royalties": 0.0},
 	"liveaudience": {"name": "LIVE STUDIO AUDIENCE", "text": "They clap when the sign says so: +1 airtime in every room. They also expect a show: targets 25% higher. Royalties +25%.", "airtime": 1, "target_scale": 1.25, "royalties": 1.25},
 	"telethon": {"name": "THE TELETHON", "text": "The phones are open: the season starts with $100. The pledges come with a number: targets 15% higher.", "budget": 100, "target_scale": 1.15},
 	# A prototype, open to everyone while it's being tried (Profile.formats).

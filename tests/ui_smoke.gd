@@ -419,7 +419,7 @@ func _run(path: String) -> void:
 	_check(str(room_labels[Content.ROOMS_PER_EPISODE - 1].text).ends_with("⚠"), "the room another desk will cut in on is marked")
 	_check(str(room_labels[1].text).begins_with(ProgrammePanel.UNSEEN_ROOM) and str(room_labels[Content.ROOMS_PER_EPISODE - 1].text).begins_with(str(Content.ROOMS[Content.LAST_ROOM]["name"])) and str(room_labels[0].text) == str(episode.room_data(0)["name"]), "the rooms ahead are unknown until the group walks in, except the Finale Stage")
 	for step in range(Content.ROOMS_PER_EPISODE - 1):
-		_flow.call("_on_next_pressed")
+		await _next()
 		_check(_flow.encounter.visible and episode.room == step, "the corridor stops the group at an encounter")
 		# The second option each time: a swap, a straggler joining, a first-aid kit used, a boarded door.
 		_flow.call("_on_encounter_chosen", 1)
@@ -469,7 +469,7 @@ func _run(path: String) -> void:
 		for contestant in episode.contestants:
 			contestant.spectacle = 0.0
 		episode.bonus_viewers = 0
-	_flow.call("_on_next_pressed")
+	await _next()
 	_check(_flow.overlay.visible, "wrapping the episode shows the ratings")
 	_check((_flow.season.state == Season.State.PLAYING) == (_scene == "Main"), "and the season goes on or ends as the ratings say")
 	if _flow.season.state != Season.State.PLAYING:
@@ -668,6 +668,10 @@ func _run(path: String) -> void:
 		_find_button(_flow.overlay, "LET GO").pressed.emit()
 		_flow.season.spikes = 0
 		_flow.season.hold_slots = 0
+		# Backstage comes up before the episodes in BACKSTAGE_EPISODES; this
+		# may not be one of them.
+		if _flow.season.backstage_event.is_empty():
+			_flow.season.backstage_event = "leak"
 		_check(not _flow.season.backstage_event.is_empty(), "something has come up backstage")
 		_flow.overlay.call("_show_backstage")
 		await process_frame
@@ -721,18 +725,18 @@ func _run_one_man(path: String) -> void:
 	_check(_flow.episode.intent == "showoff" and (_flow.vitals[1].get("_note_title") as Label).text.contains("PLAYING TO THE CAMERA"), "a card that changes his mind shows on that monitor")
 	_flow.episode.memories.append("vat")
 	_flow.episode.encounters = {_flow.episode.room: "first_words"}
-	_flow.call("_on_next_pressed")
+	await _next()
 	_check(_flow.encounter.visible and _flow.episode.pending_encounter() == "first_words", "once he remembers the vat, he talks to you in the corridor")
 	_flow.call("_on_encounter_chosen", 0)
 	await _settle()
 	_check(not _flow.encounter.visible and _flow.episode.talked == "first_words" and _flow.episode.room == 1, "and the answer is given on the way to the next room")
 	while not _flow.episode.is_last_room():
-		_flow.call("_on_next_pressed")
+		await _next()
 		await _settle()
 		if _flow.encounter.visible:
 			_flow.call("_on_encounter_chosen", 1)
 			await _settle()
-	_flow.call("_on_next_pressed")
+	await _next()
 	await process_frame
 	_check(_flow.overlay.visible and _flow.season.solo_record.has("trust"), "his episode wraps like any other")
 	_flow.call("_new_season", "standard")
@@ -773,7 +777,7 @@ func _run_solo_first_day(path: String) -> void:
 			_:
 				if _flow.episode.is_last_room():
 					break
-				_flow.call("_on_next_pressed")
+				await _next()
 				await _settle()
 				if _flow.encounter.visible:
 					_flow.call("_on_encounter_chosen", 0)
@@ -781,9 +785,9 @@ func _run_solo_first_day(path: String) -> void:
 		await process_frame
 	_check(_flow.episode.is_last_room() and (_flow.get("_orientation") == null or (_flow.get("_orientation") as RefCounted).call("done")), "her steps are done by the last room")
 	while not _flow.episode.is_last_room():
-		_flow.call("_on_next_pressed")
+		await _next()
 		await _settle()
-	_flow.call("_on_next_pressed")
+	await _next()
 	await process_frame
 	_check(_flow.overlay.visible and _flow.profile.seen.has(ShowFlow.Tutor.SOLO_SEEN) and _flow.overlay.producer_notes == ShowFlow.Tutor.SOLO_NOTES, "wrapping it ends his first day, with her notes for his pages")
 	_check(not _flow.call("_solo_first_day_due") and _flow.call("_first_day_due"), "and the standard season's first day is still to come")
@@ -824,7 +828,7 @@ func _run_first_day(path: String) -> void:
 			turned.append(int(screen.get("_view")))
 		_check(turned == ([-1, 2, 0, 1, 2, 0] as Array[int]), "looking left twice turns you round to your corner, as right twice does")
 	_flow.call("_on_card_pressed", episode.hand.find("blade"))
-	_flow.call("_on_next_pressed")
+	await _next()
 	_check(int(_flow.get("_selected_card")) == -1 and episode.room == 0, "a step that is only to be read holds the desk")
 	for read in range(3):
 		coach.emit_signal("ok_pressed")
@@ -858,7 +862,7 @@ func _run_first_day(path: String) -> void:
 	_flow.call("_on_contestant_picked", anyone[0])
 	await _settle()
 	_check(str(day.call("wants")) == "next" and bool(_flow.desk.get("coach_next")) and episode.airtime == 0, "with the room's airtime spent, she asks for the next room")
-	_flow.call("_on_next_pressed")
+	await _next()
 	await _walk(episode, 1)
 	_check(episode.room == 1 and coach.visible and str(day.call("wants")) == "ok" and str(coach.call("current_text")).contains(str(episode.room_data()["text"])), "in the second room she explains its rule")
 	coach.emit_signal("ok_pressed")
@@ -866,21 +870,21 @@ func _run_first_day(path: String) -> void:
 	coach.emit_signal("ok_pressed")
 	coach.emit_signal("ok_pressed")
 	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")) and _flow.get("_orientation") != null, "then the desk is the player's")
-	_flow.call("_on_next_pressed")
+	await _next()
 	_check(_flow.encounter.visible and coach.visible and str(day.call("wants")) == "choice", "she has a word in the corridor")
 	_flow.call("_on_encounter_chosen", 2)
 	await _walk(episode, 2)
 	_check(episode.room == 2 and not coach.visible, "and leaves the third room alone")
 	while not episode.is_last_room():
 		_check(not coach.visible, "and the rooms before the last")
-		_flow.call("_on_next_pressed")
+		await _next()
 		await _walk(episode, episode.room + 1)
 	_check(episode.is_last_room() and coach.visible, "in the last room she has one more thing to say")
 	coach.emit_signal("ok_pressed")
 	_check(not coach.visible and not bool(_flow.desk.get("coach_lock")), "and that is the last of her at the desk")
 	for contestant in episode.alive():
 		contestant.spectacle = 40.0
-	_flow.call("_on_next_pressed")
+	await _next()
 	await process_frame
 	_check(_flow.overlay.visible and _flow.season.state == Season.State.PLAYING and _flow.get("_orientation") == null and _flow.profile.seen.has(ShowFlow.ORIENTATION_SEEN) and _flow.overlay.producer_notes.has("results"), "wrapping the episode ends the first day, with a note from her on the ratings")
 	_flow.overlay.call("_show_casting")
@@ -939,6 +943,13 @@ func _settle() -> void:
 			return
 		_flow.set("_skip", true)
 		await process_frame
+
+
+## Presses NEXT ROOM (or WRAP EPISODE) and skips whatever it plays out:
+## the room's threat lands first.
+func _next() -> void:
+	_flow.call("_on_next_pressed")
+	await _settle()
 
 
 ## Puts `card_id` in the hand, plays it through the screen, and skips the

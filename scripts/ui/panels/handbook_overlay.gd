@@ -148,6 +148,7 @@ static func pages() -> Array[Dictionary]:
 		{"title": "THE DESK", "sections": [
 			{"heading": "AIRTIME AND CARDS", "lines": [
 				"An episode is %d rooms. Each room gives you %d airtime, and cards cost airtime. You open with %d cards and draw %d in each new room, up to %d in hand." % [Content.ROOMS_PER_EPISODE, Content.AIRTIME_PER_ROOM, Content.OPENING_HAND, Content.DRAW_PER_ROOM, Content.MAX_HAND],
+				"Rooms that act.  Every room after the first has a threat: what it does as the group leaves it (the Finale Stage's, as you wrap). THE PENDULUM: 3 to whoever is healthiest; THE PYRO: 1 to everyone. It comes up on the programme monitor as you walk in and stays on its victim's monitor, and it lands like a hit: it pays, and it can kill. A threat for one person names them as you walk in; one for the healthiest or the weakest lands on whoever that is when you leave.",
 				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
 				"Airtime is what you spend in a room: the dots beside AIRTIME. A card costs the dots in its corner, so a room is usually three cards, or fewer dear ones. It comes back in full in the next room.",
 				"Hover a card to see what it would do to each contestant: the damage it could deal, what it would leave them at, and the chance it kills them.",
@@ -202,13 +203,13 @@ static func pages() -> Array[Dictionary]:
 			]},
 		]},
 		{"title": "THE SEASON", "sections": [
-			{"heading": "FIVE EPISODES", "lines": [
+			{"heading": "FOUR EPISODES", "lines": [
 				"Targets: %s viewers." % "  ·  ".join(targets),
 				"Corridors.  Between rooms the group may run into something, and you choose what the show does with it. An option that could kill someone names them.",
 				"Tonight's episode.  After every casting call but the last, three ideas for the night are pinned to the storyboard, and you pick the one to shoot. A regular one; a risky one, with a theme that makes the night harder and %d%% of the target already watching when it opens; and a dangerous one, with a risky theme and a nastier one on top, and %d%%. Which rooms it goes through you find out as the group walks in: the programme monitor names a room once you're in it, and the last is always the Finale Stage." % [percent.call(Content.ROUTE_HEAD_START[1]), percent.call(Content.ROUTE_HEAD_START[2])],
 				"Themes.  %s" % "  ".join(Content.THEMES.values().map(func(theme: Dictionary) -> String: return "%s: %s" % [str(theme["name"]).capitalize(), theme["text"]])),
 				"Executive orders.  Episode%s %s come%s with a rule from upstairs, for the whole episode." % ["s" if order_episodes.size() != 1 else "", " and ".join(order_episodes), "" if order_episodes.size() != 1 else "s"],
-				"The season finale has a rule of its own, bigger than an order. It is picked when the season starts and every casting call names it, so there are four episodes to get ready for it.",
+				"The season finale has a rule of its own, bigger than an order. It is picked when the season starts and every casting call names it, so there are three episodes to get ready for it.",
 				"Finales.  %s" % "  ".join(Content.FINALES.values().map(func(finale: Dictionary) -> String: return "%s: %s" % [str(finale["name"]).capitalize(), finale["text"]])),
 				"Cut-ins.  From episode %d another desk plays a hazard on one of your contestants, picked at random, as the group enters the room marked ⚠. It pays you like any hit. Keep everyone above its range, or take the gasp." % first_cut_in,
 			]},

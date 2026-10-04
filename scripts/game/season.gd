@@ -620,6 +620,15 @@ func apply_sweeps(level: int) -> void:
 			contestant.defiance += int(hardship.get("defiance", 0))
 
 
+## Puts how long something took to play (`key`: "seconds" for the episode,
+## "page_seconds" for the page after it) on the log's last episode.
+func clock(key: String, seconds: float) -> void:
+	for index in range(log.size() - 1, -1, -1):
+		if str(log[index]["kind"]) == "episode":
+			log[index][key] = roundi(seconds)
+			return
+
+
 ## Writes one thing that happened into the season's log.
 func _note(kind: String, details: Dictionary = {}) -> void:
 	var entry := {"episode": episode_index + 1, "kind": kind}
@@ -1063,6 +1072,9 @@ func budget_from(viewers: int) -> int:
 ## "broken" (someone died in a format that forbids it) and "stay" (the
 ## target was missed by a little, and a stay of execution forgave it).
 func end_episode() -> Dictionary:
+	# The last room's threat lands as the episode wraps, if the screen
+	# hasn't played it out already.
+	episode.leave_room()
 	var results := episode.results()
 	var viewers: int = results["total"]
 	total_viewers += viewers

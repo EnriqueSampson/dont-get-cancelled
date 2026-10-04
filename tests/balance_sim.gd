@@ -242,7 +242,8 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 ## it. While another desk's cut-in is still to come, they also keep everyone
 ## above the most it could do: it lands on someone at random.
 func _doom(episode: Episode, contestant: Contestant) -> int:
-	var doom := 0
+	# What this room will do to them as they leave it, as it stands.
+	var doom := episode.threat_damage(contestant)
 	for index in range(episode.room + 1, episode.room_count()):
 		doom += contestant.bleed + episode.entry_damage(index)
 	if episode.cut_in_room() >= 0:

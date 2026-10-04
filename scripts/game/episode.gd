@@ -95,6 +95,13 @@ var cut_in := {}
 ## Who the cut-in is about to land on, from entering its room until
 ## resolve_cut_in().
 var _cut_in_target: Contestant
+## What the room the group is in is about to do to them (its "threat" in
+## Content.ROOMS): {name, damage, who, target}, shown from the moment they
+## walk in and landing as they leave (leave_room()). "target" is the
+## contestant a threat for "one" has picked. {} for a room with none, or
+## once it has landed. Off for an episode set up with "threats": false.
+var threat := {}
+var _threats := true
 ## Encounter ids (Content.ENCOUNTERS), keyed by the room the group is leaving.
 var encounters := {}
 ## The season's last episode: a defiant star may call a showdown before the
@@ -248,6 +255,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	_closeups = false
 	_closeup_from = int(setup.get("closeup_from", 0))
 	_rigged_dodge = bool(setup.get("rigged_dodge", false))
+	_threats = bool(setup.get("threats", true))
 	deck_rule = setup.get("deck_rule", {})
 	rooms = room_ids.duplicate()
 	while rooms.size() < Content.ROOMS_PER_EPISODE:
@@ -729,6 +737,8 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 			trust += 2
 			events.append({"kind": "escaped", "who": contestant, "amount": 0, "text": "%s got away" % contestant.display_name})
 		contestant.running = false
+	# Whoever is still here as they leave gets what the room promised.
+	events.append_array(leave_room())
 	room += 1
 	_encounter_done = false
 	var drawn := maxi(0, Content.DRAW_PER_ROOM + int(room_data().get("draw", 0)) + (1 if sponsors.has("stopwatch") else 0) + _draw_bonus + int(twist_sum("draw")))
@@ -1176,6 +1186,94 @@ func _enter_room() -> Array[Dictionary]:
 	if rule.has("spotlight_lowest") and weakest != null:
 		weakest.spotlight += 1.0
 		events.append({"kind": "bonus", "who": weakest, "amount": 0, "text": "%s is in the spotlight" % weakest.display_name})
+	_roll_threat()
+	return events
+
+
+# --- Rooms that act ------------------------------------------------------------------
+
+## The room's threat, as the group walks in: a threat for "one" picks its
+## victim now, and says so.
+func _roll_threat() -> void:
+	threat = {}
+	var data: Dictionary = room_data().get("threat", {})
+	var people := standing()
+	if not _threats or data.is_empty() or people.is_empty():
+		return
+	threat = data.duplicate()
+	if str(data["who"]) == "one":
+		threat["target"] = people[_rng.randi_range(0, people.size() - 1)]
+
+
+## Whether the room still has something waiting for the group as it leaves.
+func threat_waiting() -> bool:
+	return not threat_targets().is_empty()
+
+
+## Who the room's threat would land on if the group left now: the one it
+## picked, everyone, or whoever is healthiest or weakest at that moment.
+func threat_targets() -> Array[Contestant]:
+	var out: Array[Contestant] = []
+	if threat.is_empty():
+		return out
+	var people := alive()
+	match str(threat["who"]):
+		"one":
+			var named: Contestant = threat.get("target")
+			if named != null and people.has(named):
+				out.append(named)
+		"all":
+			out = people
+		"healthiest", "weakest":
+			var pick: Contestant = null
+			for contestant in people:
+				if pick == null or (contestant.hp > pick.hp if str(threat["who"]) == "healthiest" else contestant.hp < pick.hp):
+					pick = contestant
+			if pick != null:
+				out.append(pick)
+	return out
+
+
+## What the room's threat would take off `contestant` if the group left now.
+func threat_damage(contestant: Contestant) -> int:
+	return int(threat["damage"]) if threat_targets().has(contestant) else 0
+
+
+## The threat in a few words: "THE PENDULUM: 3 to the healthiest as you
+## leave". "" for none.
+func threat_text() -> String:
+	if threat.is_empty():
+		return ""
+	var whom := "everyone"
+	match str(threat["who"]):
+		"one":
+			var named: Contestant = threat.get("target")
+			whom = named.display_name if named != null else "nobody"
+		"healthiest":
+			whom = "whoever is healthiest"
+		"weakest":
+			whom = "whoever is weakest"
+	if solo:
+		whom = "him"
+	return "%s: %d to %s %s" % [threat["name"], int(threat["damage"]), whom, "as you wrap" if is_last_room() else "as you leave"]
+
+
+## The group leaves the room, and the room does what it said it would: the
+## damage lands like a hit (it pays, and it can kill). Returns what
+## happened. Called by next_room() and by Season.end_episode() if nobody
+## has yet; calling it again does nothing.
+func leave_room() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var data := threat
+	var targets := threat_targets()
+	threat = {}
+	if targets.is_empty():
+		return events
+	events.append({"kind": "threat", "who": null, "amount": int(data["damage"]), "text": str(data["name"])})
+	for target in targets:
+		events.append_array(_wound(target, int(data["damage"]), "hit"))
+	# It was on the monitor all along: there's no plug to pull on it.
+	_doomed = {}
 	return events
 
 

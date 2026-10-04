@@ -21,7 +21,7 @@ const STARTING_GROUP := 3
 ## network expects more of a fuller stage.
 const GROUP_TARGET_SCALE := {1: Solo.TARGET_SCALE, 3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [115000, 170000, 230000, 300000, 370000]
+const EPISODE_TARGETS: Array[int] = [100000, 150000, 215000, 300000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
@@ -201,7 +201,7 @@ const FIRST_DAY_CAST: Array[Dictionary] = [
 	{"name": "Gus Pennywhistle", "quirk": "came with a coupon", "perk": "lucky", "hp": 18},
 	{"name": "Priya Fenwick", "quirk": "thought this was a cooking show", "perk": "plain", "hp": 20, "defiance": 1},
 ]
-const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "lounge", "finale"]
+const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "finale"]
 const FIRST_DAY_ENCOUNTERS := {1: "rivals"}
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
@@ -217,7 +217,7 @@ const RIVAL_DESKS := 5
 ## as the group walks into one of the later rooms, its showrunner plays a
 ## hazard on one of your contestants, picked at random. This is the card
 ## they play in each episode (counted from 0), "" for none.
-const CUT_IN_CARDS: Array[String] = ["", "", "pit", "blade", "mimic"]
+const CUT_IN_CARDS: Array[String] = ["", "", "pit", "mimic"]
 ## Shop services: cutting a card from the deck, rerolling the offers (the
 ## price rises with each reroll in one visit), and settling a star's
 ## defiance. The deck can't be cut below MIN_DECK cards.
@@ -479,29 +479,34 @@ const SPONSORS := {
 }
 
 ## An episode runs FIRST_ROOM, two rooms drawn from the rest, then LAST_ROOM.
-## Each room's rule applies while the contestants are in it.
-const ROOMS_PER_EPISODE := 5
+## Each room's rule applies while the contestants are in it. A room with a
+## "threat" acts: {name, damage, who}, where "who" is "one" (picked as the
+## group walks in, and named), "all", "healthiest" or "weakest" (whoever
+## is, as the group leaves). It is shown from the moment they walk in and
+## lands as they leave (as the episode wraps, in the last room), like a hit:
+## it pays, and it can kill (Episode.threat).
+const ROOMS_PER_EPISODE := 4
 const FIRST_ROOM := "green"
 const LAST_ROOM := "finale"
 const ROOMS := {
 	"green": {"name": "THE GREEN ROOM", "text": "No rule here. Hurt them all a little: the audience tires of one face.", "tier": 0},
-	"blades": {"name": "BLADE HALL", "text": "Single-target hits can roll 2 higher.", "single_max": 2, "tier": 0},
-	"splash": {"name": "THE SPLASH ZONE", "text": "Everyone enters wet: their next shock hit is doubled.", "enter_wet": true, "tier": 0},
-	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1},
-	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 0},
-	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 0},
-	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 0},
-	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 0},
-	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 0},
-	"gallery": {"name": "THE VIEWING GALLERY", "text": "The audience is right there: gasps pay +50% here.", "gasp_bonus": 0.5, "tier": 3},
-	"armoury": {"name": "THE PROP ARMOURY", "text": "Draw 1 more card on the way in.", "draw": 1, "tier": 3},
-	"ballpit": {"name": "THE BALL PIT", "text": "Hit-everyone cards deal +1 here.", "all_bonus": 1, "tier": 3},
-	"chapel": {"name": "THE CHAPEL OF REST", "text": "Deaths here pay double. Everyone's defiance falls by 1 on the way in.", "death_bonus": 1.0, "enter_calm": 1, "tier": 3},
-	"lift": {"name": "THE SERVICE LIFT", "text": "1 less airtime, but every hit is worth +50% spectacle.", "airtime": -1, "room_bonus": 0.5, "tier": 3},
-	"kitchen": {"name": "THE STUDIO KITCHEN", "text": "Everyone enters wet and chilled: their next hit deals +1, and the next shock hit is doubled.", "enter_wet": true, "enter_chill": 1, "tier": 1},
-	"gantry": {"name": "THE LIGHTING GANTRY", "text": "The healthiest contestant is in the spotlight: their hits count double.", "spotlight_highest": true, "tier": 1},
-	"press": {"name": "THE PRESS ROOM", "text": "The cameras are hungry: the close-up's hits count triple here, not +50%.", "closeup_bonus": 2.0, "tier": 1},
-	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0},
+	"blades": {"name": "BLADE HALL", "text": "Single-target hits can roll 2 higher.", "single_max": 2, "tier": 0, "threat": {"name": "THE PENDULUM", "damage": 3, "who": "healthiest"}},
+	"splash": {"name": "THE SPLASH ZONE", "text": "Everyone enters wet: their next shock hit is doubled.", "enter_wet": true, "tier": 0, "threat": {"name": "THE WAVE", "damage": 1, "who": "all"}},
+	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1, "threat": {"name": "SOMETHING IN THE DARK", "damage": 3, "who": "one"}},
+	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 0, "threat": {"name": "A PIPE BURSTS", "damage": 2, "who": "one"}},
+	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 0, "threat": {"name": "THE WRONG DOSE", "damage": 3, "who": "healthiest"}},
+	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 0, "threat": {"name": "THE SPONSOR'S STUNT", "damage": 4, "who": "one"}},
+	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 0, "threat": {"name": "THE TRUTH HURTS", "damage": 1, "who": "weakest"}},
+	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 0, "threat": {"name": "THE HOOKS", "damage": 3, "who": "one"}},
+	"gallery": {"name": "THE VIEWING GALLERY", "text": "The audience is right there: gasps pay +50% here.", "gasp_bonus": 0.5, "tier": 3, "threat": {"name": "THE CROWD THROWS THINGS", "damage": 1, "who": "all"}},
+	"armoury": {"name": "THE PROP ARMOURY", "text": "Draw 1 more card on the way in.", "draw": 1, "tier": 3, "threat": {"name": "A PROP MISFIRES", "damage": 3, "who": "one"}},
+	"ballpit": {"name": "THE BALL PIT", "text": "Hit-everyone cards deal +1 here.", "all_bonus": 1, "tier": 3, "threat": {"name": "SOMETHING IN THE BALLS", "damage": 2, "who": "one"}},
+	"chapel": {"name": "THE CHAPEL OF REST", "text": "Deaths here pay double. Everyone's defiance falls by 1 on the way in.", "death_bonus": 1.0, "enter_calm": 1, "tier": 3, "threat": {"name": "THE BELL", "damage": 2, "who": "weakest"}},
+	"lift": {"name": "THE SERVICE LIFT", "text": "1 less airtime, but every hit is worth +50% spectacle.", "airtime": -1, "room_bonus": 0.5, "tier": 3, "threat": {"name": "THE CABLE SNAPS", "damage": 2, "who": "all"}},
+	"kitchen": {"name": "THE STUDIO KITCHEN", "text": "Everyone enters wet and chilled: their next hit deals +1, and the next shock hit is doubled.", "enter_wet": true, "enter_chill": 1, "tier": 1, "threat": {"name": "THE FRYER", "damage": 3, "who": "one"}},
+	"gantry": {"name": "THE LIGHTING GANTRY", "text": "The healthiest contestant is in the spotlight: their hits count double.", "spotlight_highest": true, "tier": 1, "threat": {"name": "A LIGHT FALLS", "damage": 4, "who": "healthiest"}},
+	"press": {"name": "THE PRESS ROOM", "text": "The cameras are hungry: the close-up's hits count triple here, not +50%.", "closeup_bonus": 2.0, "tier": 1, "threat": {"name": "THE FLASHBULBS", "damage": 1, "who": "all"}},
+	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0, "threat": {"name": "THE PYRO", "damage": 1, "who": "all"}},
 }
 
 ## Executive orders: on the episodes in ORDER_EPISODES (counted from 0), a
@@ -679,7 +684,7 @@ const SPECIAL_ENCOUNTERS := {
 ## "subject_heal" (99 is all of it), "subject_hurt" (never below 1 HP) and
 ## "subject_out" (they go home alive). "after" is what the page says once
 ## the choice is made.
-const BACKSTAGE_EPISODES: Array[int] = [1, 3]
+const BACKSTAGE_EPISODES: Array[int] = [2]
 const BACKSTAGE := {
 	"agent": {"tier": 0, "subject": "famous", "name": "THE AGENT CALLS", "text": "{name}'s agent is on line two. {name} did not have an agent last week.", "options": [
 		{"label": "PAY THE RAISE", "text": "$25. {name}'s defiance drops to 0.", "price": 25, "subject_defiance": -99, "after": "{name} signs. The agent takes fifteen percent of the pen."},

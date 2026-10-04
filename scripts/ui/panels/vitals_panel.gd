@@ -272,6 +272,10 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		_outlook.text = "GOT AWAY" if contestant.escaped else "DIED ON AIR"
 		_next.text = "no close call for an escape" if contestant.escaped else "the shock of it, once"
 	var status := PackedStringArray()
+	# What the room will do to them as the group leaves it, first.
+	var coming := episode.threat_damage(contestant)
+	if coming > 0:
+		status.append("⚠ %s%s: -%d %s" % [episode.threat["name"], " KILLS" if coming >= contestant.hp and not contestant.refuses_death() else "", coming, "AS YOU WRAP" if episode.is_last_room() else "AS YOU LEAVE"])
 	if episode.cut_in_could_kill(contestant):
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
 	if contestant.protected:

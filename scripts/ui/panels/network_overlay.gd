@@ -324,7 +324,7 @@ func _refresh() -> void:
 		_start_about.text = "You left %s between episodes. It picks up at the casting call for episode %d." % ["today's broadcast" if daily else "this season", int(_profile.season_in_progress["episode_index"]) + 1]
 	else:
 		_start.text = "START SEASON %d ▶" % (_profile.seasons_played + 1)
-		_start_about.text = "YOUR SHOW.  Five episodes with the cards, sponsors and perks your Network has unlocked. What it earns buys more of the tree."
+		_start_about.text = "YOUR SHOW.  Four episodes with the cards, sponsors and perks your Network has unlocked. What it earns buys more of the tree."
 
 
 func _rebuild_tree() -> void:

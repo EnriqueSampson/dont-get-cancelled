@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes, _test_shop_nights]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes, _test_shop_nights, _test_room_threats]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -967,12 +967,13 @@ func _test_backstage() -> void:
 				events_sound = events_sound and side.has("after")
 	_check(events_sound, "every backstage event has options, a known subject and something to say afterwards")
 	var season := Season.new(91)
-	season.begin_episode()
-	for contestant in season.group:
-		contestant.spectacle = 50.0
-		contestant.hp = 4
-	season.end_episode()
-	_check(season.episode_index == Content.BACKSTAGE_EPISODES[0] and Content.BACKSTAGE.has(season.backstage_event), "something comes up backstage before the second episode")
+	while season.episode_index < Content.BACKSTAGE_EPISODES[0] and season.state == Season.State.PLAYING:
+		season.begin_episode()
+		for contestant in season.group:
+			contestant.spectacle = 200.0
+			contestant.hp = 4
+		season.end_episode()
+	_check(season.episode_index == Content.BACKSTAGE_EPISODES[0] and Content.BACKSTAGE.has(season.backstage_event), "something comes up backstage before the episodes in BACKSTAGE_EPISODES")
 	season.group[2].fame = 3
 	season.group[2].defiance = 2
 	season.group[2].display_name = "Morag Pew"
@@ -987,10 +988,11 @@ func _test_backstage() -> void:
 	season.resolve_backstage(0)
 	_check(season.budget == 55 and season.target() == roundi(before * 1.15), "an executive's deal pays now and raises the next target")
 	season.backstage_event = "leak"
-	var leaked := roundi(Content.EPISODE_TARGETS[1] * 0.2 / 1000.0) * 1000
+	var leaked := roundi(Content.EPISODE_TARGETS[season.episode_index] * 0.2 / 1000.0) * 1000
 	_check(str(season.backstage_options()[0]["text"]).contains("%d,000 viewers" % (leaked / 1000)), "a head start is shown as a share of the next target")
+	var calm := season.group[0].defiance
 	season.resolve_backstage(0)
-	_check(season.head_start == leaked and season.group[0].defiance == 1, "leaning into a leak buys a head start and raises defiance")
+	_check(season.head_start == leaked and season.group[0].defiance == calm + 1, "leaning into a leak buys a head start and raises defiance")
 	season.backstage_event = "props"
 	var size := season.deck.size()
 	var found := season.resolve_backstage(0)
@@ -1012,7 +1014,7 @@ func _test_backstage() -> void:
 		contestant.spectacle = 500.0
 		contestant.hp = 1
 	var results := season.end_episode()
-	_check(int(results["target"]) == roundi(before * 1.15) and is_zero_approx(season.target_bonus) and season.backstage_event.is_empty(), "the raised target lasts one episode, and nothing comes up before the third")
+	_check(int(results["target"]) == roundi(before * 1.15) and is_zero_approx(season.target_bonus) and season.backstage_event.is_empty(), "the raised target lasts one episode, and nothing comes up before the next")
 	var alone := Season.new(92, Profile.new())
 	alone.episode_index = Content.BACKSTAGE_EPISODES[0]
 	var seen := {}
@@ -1566,16 +1568,17 @@ func _test_save_slots() -> void:
 	profile.renewals = 1
 	profile.bought.append("budget1")
 	var season := Season.new(81, profile)
-	season.begin_episode()
-	for contestant in season.group:
-		contestant.spectacle = 50.0
-		contestant.hp = 4
-	season.end_episode()
+	while season.episode_index < Content.BACKSTAGE_EPISODES[0] and season.state == Season.State.PLAYING:
+		season.begin_episode()
+		for contestant in season.group:
+			contestant.spectacle = 200.0
+			contestant.hp = 4
+		season.end_episode()
 	_check(season.shop_pending and not season.backstage_event.is_empty(), "after an episode the shop is waiting, and something has come up backstage")
 	profile.season_in_progress = JSON.parse_string(JSON.stringify(season.to_dict()))
 	profile.save()
 	var summary := Profile.slot_summary(folder, 2)
-	_check(int(summary["seasons"]) == 3 and int(summary["renewals"]) == 1 and int(summary["royalties"]) == 77 and int(summary["nodes"]) == 2 and int(summary["nodes_total"]) == Network.NODES.size() and str(summary["in_progress"]) == "Season 4, episode 2" and int(summary["played_at"]) > 0, "saving to a slot makes its folder, and the slot says what is in it")
+	_check(int(summary["seasons"]) == 3 and int(summary["renewals"]) == 1 and int(summary["royalties"]) == 77 and int(summary["nodes"]) == 2 and int(summary["nodes_total"]) == Network.NODES.size() and str(summary["in_progress"]) == "Season 4, episode %d" % (season.episode_index + 1) and int(summary["played_at"]) > 0, "saving to a slot makes its folder, and the slot says what is in it")
 	var loaded := Profile.load_from(Profile.slot_path(folder, 2))
 	var resumed := Season.from_dict(loaded.season_in_progress, loaded)
 	_check(resumed.shop_pending and resumed.backstage_event == season.backstage_event and resumed.budget == season.budget, "a season saved in the shop comes back in the shop, with its backstage event")
@@ -2611,7 +2614,10 @@ func _episode(group: Array, deck: Array, sponsors: Array, rooms: Array, seed_val
 	typed_deck.assign(deck)
 	var typed_rooms: Array[String] = []
 	typed_rooms.assign(rooms)
-	var episode := Episode.new(typed_group, typed_deck, sponsors, rng, typed_rooms, setup)
+	# Rooms don't act in these unless a test asks them to.
+	var rules := {"threats": false}
+	rules.merge(setup, true)
+	var episode := Episode.new(typed_group, typed_deck, sponsors, rng, typed_rooms, rules)
 	episode.airtime = 10
 	return episode
 
@@ -3045,5 +3051,59 @@ func _test_shop_nights() -> void:
 	_check(not last.routes()[0].has("shop"), "the finale is never a shop night")
 	var first := Season.first_day_season(Profile.new())
 	_check(first.routes().size() == 1 and first.routes()[0].get("shop", false), "a new showrunner's first day is a shop night, so the shop is seen early")
+	_finished = true
+
+
+func _test_room_threats() -> void:
+	var sound := true
+	for room_id: String in Content.ROOMS:
+		var data: Dictionary = Content.ROOMS[room_id]
+		if room_id == Content.FIRST_ROOM:
+			sound = sound and not data.has("threat")
+			continue
+		var threat: Dictionary = data.get("threat", {})
+		sound = sound and not str(threat.get("name", "")).is_empty() and int(threat.get("damage", 0)) > 0 and ["one", "all", "healthiest", "weakest"].has(str(threat.get("who", "")))
+	_check(sound, "every room but the first has a threat: a name, its damage and who it lands on")
+	# Walking into a room shows its threat; leaving lands it, like a hit.
+	var first := _contestant("plain", 20)
+	var second := _contestant("plain", 20)
+	var episode := _episode([first, second], [], [], ["green", "gantry", "splash", "finale"], 9, {"threats": true})
+	_check(episode.threat.is_empty() and not episode.threat_waiting(), "the green room does nothing to anyone")
+	episode.next_room()
+	_check(str(episode.threat["name"]) == "A LIGHT FALLS" and episode.threat_text().contains("whoever is healthiest") and episode.threat_text().ends_with("as you leave"), "the next room says what it will do as the group leaves")
+	first.hp = 12
+	_check(episode.threat_targets() == [second] and episode.threat_damage(second) == 4 and episode.threat_damage(first) == 0, "the healthiest is whoever is healthiest when they leave")
+	var before := second.spectacle
+	var events := episode.leave_room()
+	_check(second.hp == 16 and second.spectacle > before and events.any(func(event: Dictionary) -> bool: return event["kind"] == "threat") and episode.threat.is_empty() and episode.leave_room().is_empty(), "leaving lands it once, and it pays like a hit")
+	episode.next_room()
+	_check(str(episode.threat["name"]) == "THE WAVE" and episode.threat_targets().size() == 2, "a threat for everyone lands on everyone")
+	episode.next_room()
+	_check(first.hp == 11 and second.hp == 15 and episode.is_last_room() and episode.threat_text().ends_with("as you wrap"), "moving on lands the room's threat, and the last room's lands as the episode wraps")
+	# One it names, picked as they walk in.
+	var named := _episode([_contestant("plain", 20), _contestant("plain", 20)], [], [], ["green", "dark", "finale"], 4, {"threats": true})
+	named.next_room()
+	var victim: Contestant = named.threat["target"]
+	_check(named.contestants.has(victim) and named.threat_text().contains(victim.display_name), "a threat for one names them")
+	victim.hp = 2
+	named.next_room()
+	_check(not victim.is_alive(), "and it can kill")
+	# The season lands the last one as it wraps the episode.
+	var season := Season.new(70)
+	season.episode_index = 0
+	var aired := season.begin_episode()
+	while not aired.is_last_room():
+		aired.threat = {}
+		aired.next_room()
+	for contestant in aired.contestants:
+		contestant.hp = 2
+		contestant.perk = "plain"
+		contestant.gear = ""
+		contestant.lucky_save = false
+	aired.contestants[0].hp = 1
+	var wrapped := season.end_episode()
+	var jackpot := (wrapped["rows"] as Array).filter(func(row: Dictionary) -> bool: return row["contestant"] == aired.contestants[1])
+	_check(aired.deaths_here == 1 and not aired.contestants[0].is_alive() and str(jackpot[0]["label"]).contains("AT 1 HP"), "the pyro goes off as the season wraps the episode: 2 HP becomes 1, and 1 HP becomes a death")
+	_check(_episode([first], [], [], ["green", "gantry"]).threat.is_empty(), "an episode set up without threats has none")
 	_finished = true
 
