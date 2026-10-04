@@ -268,6 +268,10 @@ func show_casting(season: Season) -> void:
 func show_departments(season: Season) -> void:
 	_season = season
 	producer_notes = {}
+	# Nothing of the last season's pages carries into this one.
+	_results = {}
+	_receipt = ""
+	_begin_visit()
 	_show_departments()
 	visible = true
 
