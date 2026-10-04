@@ -91,6 +91,10 @@ The question this pass should answer: **with less on screen and fewer systems, i
 
 **Which show to carry forward** is the developer's call after playing both. This review leans toward the One-Man Show's structure (one target, two meters, a will with intents), with the group game's best parts (the cast, defiance as a slow turn) kept as content, not systems.
 
+## What was done
+
+All seven steps were built on October 4, 2026, one commit each, for both shows. What they did and what the sims said is the roadmap's entry "The subtraction pass". The short of it: the season is a third shorter, the shop is a choice, rooms push back, the tree opens kinds of thing rather than power, and the wall is quieter; the group game came out harder, and its 1 HP moments rarer, which the next playtest has to look at first.
+
 ## Sources
 
 - Mega Crit on Slay the Spire's design (Road to the IGF): https://www.gamedeveloper.com/game-platforms/road-to-the-igf-mega-crit-games-i-slay-the-spire-i-

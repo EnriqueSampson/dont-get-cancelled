@@ -21,7 +21,7 @@ const STARTING_GROUP := 3
 ## network expects more of a fuller stage.
 const GROUP_TARGET_SCALE := {1: Solo.TARGET_SCALE, 3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [120000, 150000, 215000, 220000]
+const EPISODE_TARGETS: Array[int] = [120000, 150000, 215000, 200000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2

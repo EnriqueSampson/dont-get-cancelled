@@ -2,6 +2,43 @@
 
 **Updated:** October 4, 2026
 
+## The subtraction pass (October 4, 2026, on `one-man-show`)
+
+The seven steps recommended in `research/DEPTH_REVIEW.md`, for both shows. The developer's worries were that both shows are surface level, the screens cluttered, the tree doubtful, the shop too often and the runs too long. The review's diagnosis: the game solved itself on screen, its depth was multipliers rather than tensions, and nothing pushed back. Each step is its own commit.
+
+1. **Previews show outcomes, not worth.** Pointing a card at someone says what it takes, what it leaves them at, and the kill chance (TAKES 3-7 · LEFT AT 4-8 · 20% KILL CHANCE), never what it's worth in viewers. The player values it.
+2. **The multipliers that just happen are retired:** fame's bonus, the close-up, the audience's favourite, overexposure, and the perks, sponsors, orders and themes that only multiplied (`Content.RETIRED`). A hit counts its spotlight and its legend, nothing else. The multipliers the player builds stay: the buzz, legends, his nerve edge.
+3. **One page between episodes.** The ratings, the writers' pitch, anything backstage, the casting call and the storyboard are one page with one START at the foot (`ResultsOverlay._compose()`). **The shop is a shop night:** one of each week's three ideas on the storyboard carries a green note, and the studio shop is on the page only after that episode (or after A SMASH, which now opens it whatever the night). Budget keeps until then. The pitch is still every episode: it's the steady drip.
+4. **Four episodes of four rooms** (16 rooms, from 25), and the season's log now records how long each episode and each page took to play (`Season.clock()`; the history's summary has `minutes`), so the next playtest says how long a season really is. Backstage comes up once, before the third episode. Targets recalibrated (below).
+5. **Rooms that act.** Every room after the first has a threat (`"threat"` in `Content.ROOMS`): THE PENDULUM, 3 to whoever is healthiest; THE WAVE, 1 to everyone; SOMETHING IN THE DARK, 3 to someone it names as you walk in; THE PYRO, 1 to everyone as you wrap. It comes up on the programme monitor as the group walks in, stays on its victim's monitor, and lands as they leave, like a hit: it pays, and it can kill. The puzzle is Into the Breach's: someone just above the threat is someone it lands at 1 HP, and someone at it is someone you have to heal or give up. **In the One-Man Show the rooms go for his nerve**, not his body: as damage they killed him walking between rooms and made his early episodes free.
+6. **A smaller, horizontal tree:** 59 nodes, from 133. The trees open more kinds of thing (cards, rooms, sponsors, formats, starting decks, open calls, props, chairs), in bigger packs, mostly one step from each root. **What made every season easier moved to the sweeps ladder:** each level cleared earns a reward for good (petty cash, the Blue Pencil, a trade discount, healthier newcomers, a third ad slot, craft services, the money shot, better lawyers, a bigger opening hand, a stay of execution). The ladder is now where the game gets easier, by getting harder first. Old saves keep what was merged and get their royalties back for the rest (`Network.MERGED`, `Network.REFUNDED`). The perk code for the removed nodes is left in `Season`, unused, for whatever earns it next.
+7. **The wall:** a contestant's monitor is their face, name and health (one number) and one line: the most urgent thing coming for them (the room's threat, a cut-in that could kill, what a grudge will do next room, a run for it). What they'd pay, the next multiplier, their perk and every other status are on the tooltip, which the control room shows under the wall. The ratings monitor is the viewers against the target, the buzz, and how far to the next name. His show's side monitors are a title and a line each.
+
+**Measured** (planner = `loop_report.gd`, a new profile, 30-40 seasons; "before" is the build before the pass, five episodes of five rooms):
+
+| Renewed | Never risks a kill | Up to 35% risk |
+|---|---|---|
+| The group, before (40 seasons) | 22 of 40 (55%) | 29 of 40 (73%) |
+| **The group, after (30 seasons)** | **10 of 30 (33%)** | **13 of 30 (43%)** |
+| His show, before (40 seasons) | 22 of 40 (55%) | 25 of 40 (63%) |
+| **His show, after (30 seasons)** | **18 of 30 (60%)** | **18 of 30 (60%)** |
+
+| | The group, before | The group, after | His show, after |
+|---|---|---|---|
+| Deaths an episode (risk-taker) | 0.47 | 0.69 | 0.13 |
+| Viewers from contestants at 1 HP (cautious / risk-taker) | 23% / 18% | 9% / 6% | 24% / 15% |
+| Obvious choices (best beats next by >35%) | 34% / 41% | 36% / 40% | 38% / 41% |
+
+- **Risk still pays in the group** (13 to 10), and ties in his show (18 each). The targets were set over two rounds of sims: episodes 1-4 at 120k, 150k, 215k and 200k (before the finale's rule and the group-size scale), and his show at 0.55 of those (from 0.45 on five episodes).
+- **The group game is now hard,** harder than before the pass: a third to under half the seasons renew, and the cautious bot's finale is a cliff (median 0.9x). Shorter episodes earn less, and room threats add deaths. A person may read threats better than the bot (it plans for the threat it can see, but not for the room after), so this is the first thing to watch in a playtest; if it's confirmed, the finale's target is the lever.
+- **The concern: 1 HP is a smaller share of the viewers** in the group (6-9%, from about 20%). Threats take people to 1 HP *safely* (no scare, so no full jackpot), and the bot doesn't use them to set up a scare first. That's the pitch's moment getting rarer, and it needs a decision: let a threat that lands someone at 1 HP count as a scare (a near thing on live TV), or leave it and see whether people play the threats better than the bot does.
+- **Obvious choices are unchanged** (about four in ten contested decisions). The bot reads outcomes, not the screen, so step 1 (no worth on screen) can't move this number; only a person can say whether the decision now feels like theirs.
+- **The decks are no more alike than before** (58-70% shared, as before): the shop opening less often hasn't narrowed the decks the bot ends with.
+
+**What the sims can't say,** and what playtesting should: whether a decision feels like yours without the worth on screen; whether one page reads as calm or as long; whether a shop night is a choice or a chore; whether a threat on a monitor is read before the card is played; whether a season now takes 20-30 minutes; and whether the one line on a monitor is the right line.
+
+**Not checked:** the screenshots (`tests/ui_shots.gd`) render blank in this session (the display is a remote-desktop one), so nothing here has been looked at on screen. The rules (894 checks), the smoke test (303) and `ui_fuzz.gd -- 20 7` pass.
+
 ## Version 0.4.0 (October 4, 2026)
 
 Everything since 0.3.0, packaged from the branch `one-man-show`, with **both shows in one build** for playtesters to compare:

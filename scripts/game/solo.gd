@@ -42,7 +42,7 @@ const TRUST_MAX := 5
 ## Trust he loses when you stop him running.
 const CAUGHT_TRUST := 1
 ## A season's targets against the standard season's for a group of five.
-const TARGET_SCALE := 0.65
+const TARGET_SCALE := 0.55
 ## What he looks like out of the vat: the default, a plain blue shirt and
 ## black hair (Wardrobe ids and WardrobeArt colour indexes). What he wears
 ## is meant to change with upgrades and the story (Season.solo_record's
