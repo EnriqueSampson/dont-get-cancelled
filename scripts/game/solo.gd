@@ -37,10 +37,11 @@ const TRUST_MAX := 5
 const CAUGHT_TRUST := 1
 ## A season's targets against the standard season's for a group of five.
 const TARGET_SCALE := 0.45
-## What his look (rolled from his name, so it's the same every time) is
-## made to be, over the roll: bare-headed, nothing on his eyes.
-const LOOK := {"hat": "", "glasses": "", "extra": ""}
-const LOOK_SALT := 47
+## What he looks like out of the vat: the default, a plain blue shirt and
+## black hair (Wardrobe ids and WardrobeArt colour indexes). What he wears
+## is meant to change with upgrades and the story (Season.solo_record's
+## "look", laid over this), not with the dice.
+const LOOK := {"type": "anyone", "egg": "", "suit": 6, "skin": 1, "hair": 5, "cut": "flat", "beard": "", "hat": "", "hat_c": 0, "glasses": "", "top": "tee", "top_c": 0, "bottom": "trousers", "bottom_c": 2, "jacket": "", "jacket_c": 0, "extra": "", "extra_c": 0, "shoes": 2}
 
 ## What a season of his starts with.
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "laser", "jumpscare", "jumpscare", "vent", "peptalk", "pie", "bandage"]

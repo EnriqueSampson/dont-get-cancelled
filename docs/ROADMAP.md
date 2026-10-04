@@ -10,7 +10,7 @@ The developer's idea after the core loop pass (`DESIGN.md`, "Proposed: the One-M
 
 **What's in it:**
 
-- **One man, Eli Marsh (a placeholder name), contestant 47,** the same every season: no casting call, no group, no departments. A card aimed at a contestant plays on him with one click. He stands centre stage.
+- **One man, Eli Marsh (a placeholder name), contestant 47,** the same every season, in a default black hair and blue shirt: no casting call, no group, no departments. A card aimed at a contestant plays on him with one click. He stands centre stage.
 - **Body and nerve.** His health works as ever (24 HP; exactly 1 HP is the jackpot). Nerve (10) is the second meter. Frights take it, and the nerve they take is spectacle. Kindness and pep talks give it back, and he sleeps off half of what he lost between episodes. On his last nerve his viewers count x2.5, with 2 left x1.6, with 3 left x1.25, multiplied with whatever his health pays. A fright that takes the last of it makes him **panic**, and he does something of his own: bolts (the room ends), breaks down (big spectacle, trust -1), lashes out (two cards torn from your hand) or curls up (nothing reaches him this room). The preview says "NERVE -2-4 · 33% HE PANICS".
 - **His will.** As each room opens he means to do something: steel himself, play to the camera, freeze up, patch himself up, ask for a word, dare you, sulk, pocket your props, run. He says it aloud on the stage, and the monitor beside his explains it. Most of it happens as he leaves the room, so you have the room to work with it or against it. Some cards change his mind: Dangle the Prize, a Pep Talk, Cut His Mic, Dare Him.
 - **Trust,** from -5 to 5, lasting from season to season, decides which intents he picks. Laughs at his expense cost it (Pie in the Face, Slime Time, the Chicken Suit, a lie); kindness earns it. Stopping him running costs 1. A grudge halves between seasons ("the vat takes the edge off").
@@ -52,9 +52,16 @@ The developer's idea after the core loop pass (`DESIGN.md`, "Proposed: the One-M
 6. Do the talks make you want to see the next one? Does dying feel like losing, or like the story moving on?
 7. Is there enough to decide with one target? Where did you feel you had no real choice?
 
+**The developer's first answers** (October 3, after looking at it):
+
+- **The layout would have to start from scratch,** and so would the first day (Dot's tutorial). The wall was built for five; one man needs his own screen. Layout first, before more playtesting.
+- **He isn't someone to care about yet.** He should start from a default (black hair, a plain blue shirt), and his look should change through upgrades and the story. Done for the default (`Solo.LOOK`); what changes it isn't designed yet (`solo_record["look"]` is where it would go).
+- **The meters are worth going deeper,** as in Darkest Dungeon.
+- **His will works:** something to play with, and unpredictable.
+- **Panics and the talks:** not sure yet; it needs more playtesting, after the layout.
+
 **Not built yet:** branching paths he learns across runs, and a room shared with another desk's contestant on one meter (the duel). Also missing:
 
-- His own look (he's rolled from his name, minus hat and glasses).
 - The control room's camera labels still say CONTESTANT 2-5.
 - Sponsors and finales written for a group (Fan Club, Packed House) are still in his pool.
 - Sound for his panics, beyond the gasp.

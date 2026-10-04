@@ -300,7 +300,7 @@ func decks() -> Array[String]:
 ## What the One-Man Show's man starts out as: the first of him, who
 ## remembers nothing.
 static func fresh_solo_record() -> Dictionary:
-	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0}
+	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0, "look": {}}
 
 
 func sweeps_open() -> int:

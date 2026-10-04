@@ -326,8 +326,8 @@ func _make_him() -> Contestant:
 	var man := Contestant.new()
 	man.display_name = Content.Solo.NAME
 	man.quirk = Content.Solo.QUIRK
-	man.look = CastGenerator.Wardrobe.roll(man.display_name, [], Content.Solo.LOOK_SALT)
-	man.look.merge(Content.Solo.LOOK, true)
+	man.look = Content.Solo.LOOK.duplicate()
+	man.look.merge(solo_record.get("look", {}), true)
 	man.max_hp = Content.Solo.MAX_HP
 	man.hp = man.max_hp
 	man.max_nerve = Content.Solo.MAX_NERVE + (2 if remembers("the_number") else 0)
