@@ -21,7 +21,7 @@ const STARTING_GROUP := 3
 ## network expects more of a fuller stage.
 const GROUP_TARGET_SCALE := {1: Solo.TARGET_SCALE, 3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
-const EPISODE_TARGETS: Array[int] = [100000, 150000, 215000, 300000]
+const EPISODE_TARGETS: Array[int] = [120000, 150000, 215000, 220000]
 const AIRTIME_PER_ROOM := 3
 const OPENING_HAND := 5
 const DRAW_PER_ROOM := 2
@@ -501,7 +501,7 @@ const ROOMS := {
 	"dark": {"name": "THE DARK CORRIDOR", "text": "Everyone is terrified: hits roll lowest or highest only.", "enter_fear": true, "tier": 1, "threat": {"name": "SOMETHING IN THE DARK", "damage": 3, "who": "one"}},
 	"boiler": {"name": "THE BOILER ROOM", "text": "Everyone takes 1 damage on the way in.", "enter_damage": 1, "tier": 0, "threat": {"name": "A PIPE BURSTS", "damage": 2, "who": "one"}},
 	"infirmary": {"name": "THE INFIRMARY", "text": "Everyone heals 2 on the way in.", "enter_heal": 2, "tier": 0, "threat": {"name": "THE WRONG DOSE", "damage": 3, "who": "healthiest"}},
-	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 0, "threat": {"name": "THE SPONSOR'S STUNT", "damage": 4, "who": "one"}},
+	"lounge": {"name": "THE SPONSOR LOUNGE", "text": "+1 airtime in this room.", "airtime": 1, "tier": 0, "threat": {"name": "THE SPONSOR'S STUNT", "damage": 3, "who": "one"}},
 	"confessional": {"name": "THE CONFESSIONAL", "text": "The weakest contestant is in the spotlight: their hits count double.", "spotlight_lowest": true, "tier": 0, "threat": {"name": "THE TRUTH HURTS", "damage": 1, "who": "weakest"}},
 	"locker": {"name": "THE MEAT LOCKER", "text": "Everyone enters chilled: their next hit deals +2.", "enter_chill": 2, "tier": 0, "threat": {"name": "THE HOOKS", "damage": 3, "who": "one"}},
 	"gallery": {"name": "THE VIEWING GALLERY", "text": "The audience is right there: gasps pay +50% here.", "gasp_bonus": 0.5, "tier": 3, "threat": {"name": "THE CROWD THROWS THINGS", "damage": 1, "who": "all"}},
@@ -510,7 +510,7 @@ const ROOMS := {
 	"chapel": {"name": "THE CHAPEL OF REST", "text": "Deaths here pay double. Everyone's defiance falls by 1 on the way in.", "death_bonus": 1.0, "enter_calm": 1, "tier": 3, "threat": {"name": "THE BELL", "damage": 2, "who": "weakest"}},
 	"lift": {"name": "THE SERVICE LIFT", "text": "1 less airtime, but every hit is worth +50% spectacle.", "airtime": -1, "room_bonus": 0.5, "tier": 3, "threat": {"name": "THE CABLE SNAPS", "damage": 2, "who": "all"}},
 	"kitchen": {"name": "THE STUDIO KITCHEN", "text": "Everyone enters wet and chilled: their next hit deals +1, and the next shock hit is doubled.", "enter_wet": true, "enter_chill": 1, "tier": 1, "threat": {"name": "THE FRYER", "damage": 3, "who": "one"}},
-	"gantry": {"name": "THE LIGHTING GANTRY", "text": "The healthiest contestant is in the spotlight: their hits count double.", "spotlight_highest": true, "tier": 1, "threat": {"name": "A LIGHT FALLS", "damage": 4, "who": "healthiest"}},
+	"gantry": {"name": "THE LIGHTING GANTRY", "text": "The healthiest contestant is in the spotlight: their hits count double.", "spotlight_highest": true, "tier": 1, "threat": {"name": "A LIGHT FALLS", "damage": 3, "who": "healthiest"}},
 	"press": {"name": "THE PRESS ROOM", "text": "The cameras are hungry: the close-up's hits count triple here, not +50%.", "closeup_bonus": 2.0, "tier": 1, "threat": {"name": "THE FLASHBULBS", "damage": 1, "who": "all"}},
 	"finale": {"name": "THE FINALE STAGE", "text": "Every hit is worth +50% spectacle.", "room_bonus": 0.5, "tier": 0, "threat": {"name": "THE PYRO", "damage": 1, "who": "all"}},
 }

@@ -3031,14 +3031,14 @@ func _test_room_threats() -> void:
 	episode.next_room()
 	_check(str(episode.threat["name"]) == "A LIGHT FALLS" and episode.threat_text().contains("whoever is healthiest") and episode.threat_text().ends_with("as you leave"), "the next room says what it will do as the group leaves")
 	first.hp = 12
-	_check(episode.threat_targets() == [second] and episode.threat_damage(second) == 4 and episode.threat_damage(first) == 0, "the healthiest is whoever is healthiest when they leave")
+	_check(episode.threat_targets() == [second] and episode.threat_damage(second) == 3 and episode.threat_damage(first) == 0, "the healthiest is whoever is healthiest when they leave")
 	var before := second.spectacle
 	var events := episode.leave_room()
-	_check(second.hp == 16 and second.spectacle > before and events.any(func(event: Dictionary) -> bool: return event["kind"] == "threat") and episode.threat.is_empty() and episode.leave_room().is_empty(), "leaving lands it once, and it pays like a hit")
+	_check(second.hp == 17 and second.spectacle > before and events.any(func(event: Dictionary) -> bool: return event["kind"] == "threat") and episode.threat.is_empty() and episode.leave_room().is_empty(), "leaving lands it once, and it pays like a hit")
 	episode.next_room()
 	_check(str(episode.threat["name"]) == "THE WAVE" and episode.threat_targets().size() == 2, "a threat for everyone lands on everyone")
 	episode.next_room()
-	_check(first.hp == 11 and second.hp == 15 and episode.is_last_room() and episode.threat_text().ends_with("as you wrap"), "moving on lands the room's threat, and the last room's lands as the episode wraps")
+	_check(first.hp == 11 and second.hp == 16 and episode.is_last_room() and episode.threat_text().ends_with("as you wrap"), "moving on lands the room's threat, and the last room's lands as the episode wraps")
 	# One it names, picked as they walk in.
 	var named := _episode([_contestant("plain", 20), _contestant("plain", 20)], [], [], ["green", "dark", "finale"], 4, {"threats": true})
 	named.next_room()
@@ -3070,8 +3070,8 @@ func _test_room_threats() -> void:
 	him.nerve = 10
 	var alone := _episode([him], [], [], ["green", "gantry", "finale"], 9, {"threats": true, "solo": true})
 	alone.next_room()
-	_check(alone.threat_damage(him) == 0 and alone.threat_fright(him) == 4 and alone.threat_text().contains("of his nerve"), "in the One-Man Show a room's threat is for his nerve")
+	_check(alone.threat_damage(him) == 0 and alone.threat_fright(him) == 3 and alone.threat_text().contains("of his nerve"), "in the One-Man Show a room's threat is for his nerve")
 	alone.next_room()
-	_check(him.hp == 20 and him.nerve == 10 - alone.fright_amount(4), "and takes nerve, not health, as he leaves")
+	_check(him.hp == 20 and him.nerve == 10 - alone.fright_amount(3), "and takes nerve, not health, as he leaves")
 	_finished = true
 

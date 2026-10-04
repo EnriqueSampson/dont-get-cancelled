@@ -1144,20 +1144,20 @@ func _refresh() -> void:
 
 ## The One-Man Show puts what's around him on the monitors beside his: what
 ## he means to do, the room ahead, what he remembers, and the desks either
-## side of yours.
+## side of yours. A title and one line each; the rest is on the tooltip.
 func _show_solo_notes() -> void:
 	var notes: Array[Array] = []
 	var will := episode.intent_view()
 	if not will.is_empty() and episode.him().is_alive():
-		var line := "" if not episode.hunch.is_empty() else "\n\n\"%s\"" % Content.Solo.INTENT_LINES.get(episode.intent, "")
-		notes.append(["HE MEANS TO: %s" % will["name"], "%s%s" % [will["text"], line], BroadcastTheme.CYAN])
+		var said := "" if not episode.hunch.is_empty() else "\"%s\"" % Content.Solo.INTENT_LINES.get(episode.intent, "")
+		notes.append(["HE MEANS TO: %s" % will["name"], str(will["text"]), BroadcastTheme.CYAN, said])
 	else:
-		notes.append(["HE MEANS TO", "Nothing, now.", BroadcastTheme.MUTED])
+		notes.append(["HE MEANS TO", "Nothing, now.", BroadcastTheme.MUTED, ""])
 	if episode.is_last_room():
-		notes.append(["NO MORE ROOMS", "This is the last one. What he's worth when you wrap is what the episode pays.", BroadcastTheme.MUTED])
+		notes.append(["NO MORE ROOMS", "What he's worth when you wrap is what it pays.", BroadcastTheme.MUTED, ""])
 	else:
 		var ahead := episode.room_data(episode.room + 1)
-		notes.append(["NEXT: %s" % ahead["name"], str(ahead["text"]), BroadcastTheme.GOLD])
+		notes.append(["NEXT: %s" % ahead["name"], str(ahead["text"]), BroadcastTheme.GOLD, ""])
 	var record := season.solo_record
 	var remembered := PackedStringArray()
 	for memory: String in record.get("memories", []):
@@ -1167,17 +1167,17 @@ func _show_solo_notes() -> void:
 		quirk_names.append(str(Content.Solo.QUIRKS[quirk_id]["name"]).capitalize())
 	var file := ("He remembers: %s." % ", ".join(remembered)) if not remembered.is_empty() else "He remembers nothing. It's his first time, he says."
 	if not quirk_names.is_empty():
-		file += "\n\nQuirks: %s." % ", ".join(quirk_names)
-	notes.append(["CLONE %d" % int(record.get("clone", 1)), file, BroadcastTheme.MAGENTA.lightened(0.3)])
+		file += "\nQuirks: %s." % ", ".join(quirk_names)
+	notes.append(["CLONE %d" % int(record.get("clone", 1)), "%d memor%s  ·  %d quirk%s" % [remembered.size(), "y" if remembered.size() == 1 else "ies", quirk_names.size(), "" if quirk_names.size() == 1 else "s"], BroadcastTheme.MAGENTA.lightened(0.3), file])
 	var mood := episode.desk_mood(int(record.get("clone", 1)))
 	var desks := PackedStringArray()
 	for desk_id: String in Content.Solo.DESKS:
 		var desk_data: Dictionary = Content.Solo.DESKS[desk_id]
 		desks.append("%s\n\"%s\"" % [desk_data["name"], desk_data["lines"][mood]])
-	notes.append(["THE OTHER DESKS", "\n\n".join(desks), BroadcastTheme.MUTED.lightened(0.3)])
+	notes.append(["THE OTHER DESKS", "\"%s\"" % Content.Solo.DESKS.values()[0]["lines"][mood], BroadcastTheme.MUTED.lightened(0.3), "\n\n".join(desks)])
 	for index in range(notes.size()):
 		if index + 1 < vitals.size():
-			vitals[index + 1].show_note(str(notes[index][0]), str(notes[index][1]), notes[index][2])
+			vitals[index + 1].show_note(str(notes[index][0]), str(notes[index][1]), notes[index][2], str(notes[index][3]))
 
 
 func _refresh_desk() -> void:

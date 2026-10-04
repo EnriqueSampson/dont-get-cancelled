@@ -106,7 +106,11 @@ func coach(on: bool) -> void:
 
 func show_season(season: Season) -> void:
 	_episode.text = "EPISODE %d / %d%s%s" % [season.episode_index + 1, season.episode_count(), "  ·  FINALE" if season.is_finale() else "", "  ·  SWEEPS %d" % season.sweeps if season.sweeps > 0 else ""]
+	# Who's left and where the desk stands are a hover away.
 	_cast.text = "%d contestants left  ·  desk %d of %d" % [season.remaining(), season.my_rank(), season.desks_running()]
+	_cast.visible = false
+	_episode.mouse_filter = Control.MOUSE_FILTER_STOP
+	_episode.tooltip_text = _cast.text
 	_season = season
 	# What is bending tonight's rules: an order or the finale's, and a theme.
 	var lines := PackedStringArray()
@@ -159,6 +163,9 @@ func _set_shown(value: float) -> void:
 		chase = "%s AT %s" % [next["name"], LiveBadge.short_count(roundi(_goal * float(next["at"])))] if not next.is_empty() else ""
 		if not tier.is_empty():
 			chase = "%s!%s" % [tier["name"], "  %s" % chase if not chase.is_empty() else ""]
-	_budget.text = "PAYS $%d TO THE SHOP%s%s" % [_season.budget_from(roundi(value)) if _season != null else Content.budget_for(roundi(value)), "\n" if _stacked else "  ·  ", chase]
+	# One line under the count: how far to the next name. What it pays the
+	# shop is on its tooltip.
+	_budget.text = chase
+	_budget.tooltip_text = "Pays $%d to the shop. Viewers are money for the shop between episodes, and the first ones are worth the most: four times the viewers is twice the money. Half as much again is A HIT and double is A SMASH." % (_season.budget_from(roundi(value)) if _season != null else Content.budget_for(roundi(value)))
 	_budget.add_theme_color_override("font_color", BroadcastTheme.SAFE.darkened(0.1) if reached else BroadcastTheme.GOLD.darkened(0.15))
 	_fill.bg_color = BroadcastTheme.SAFE if reached else BroadcastTheme.GOLD

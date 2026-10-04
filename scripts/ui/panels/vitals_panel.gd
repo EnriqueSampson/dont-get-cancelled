@@ -1,8 +1,10 @@
 class_name VitalsPanel
 extends PanelContainer
 
-## One contestant's monitor: health, what they'd pay if the episode ended
-## now, and what the card in hand would do to them.
+## One contestant's monitor: one number (their health) and one line (the
+## most urgent thing coming for them), and what the card in hand would do
+## to them. Everything else (what they'd pay now, the next multiplier, their
+## perk, every status) is on the monitor's tooltip.
 
 signal picked
 
@@ -274,18 +276,24 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	var status := PackedStringArray()
 	# What the room will do to them as the group leaves it, first.
 	var coming := episode.threat_damage(contestant)
+	var when := "AS YOU WRAP" if episode.is_last_room() else "AS YOU LEAVE"
 	if coming > 0:
-		status.append("⚠ %s%s: -%d %s" % [episode.threat["name"], " KILLS" if coming >= contestant.hp and not contestant.refuses_death() else "", coming, "AS YOU WRAP" if episode.is_last_room() else "AS YOU LEAVE"])
+		status.append("⚠ %s%s: -%d %s" % [episode.threat["name"], " KILLS" if coming >= contestant.hp and not contestant.refuses_death() else "", coming, when])
+	elif episode.threat_fright(contestant) > 0:
+		status.append("⚠ %s: -%d NERVE %s" % [episode.threat["name"], episode.threat_fright(contestant), when])
 	if episode.cut_in_could_kill(contestant):
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
+	# A grudge about to be acted on, next: it's coming for you.
+	if restless and not contestant.plan.is_empty() and episode.act_chance(contestant) > 0.0:
+		status.append("%s: %s NEXT ROOM" % [str(Content.defiance_tier(contestant.defiance).get("name", "DEFIANT")), str(Content.ACT_WORDS.get(contestant.plan, "")).to_upper()])
+	if contestant.running:
+		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
 	if contestant.protected:
 		status.append("MUST SURVIVE")
 	if contestant.is_star():
 		status.append("★ STAR")
 	if contestant.legend > 0:
 		status.append("LEGEND +%d%%" % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0))
-	if contestant.running:
-		status.append("RUNNING: HIT THEM OR THEY ESCAPE")
 	if contestant.on_segment:
 		status.append("AD BREAK")
 	if contestant.fainted:
@@ -302,7 +310,17 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("CHILLED +%d" % contestant.chill)
 	if not is_equal_approx(episode.spectacle_weight(contestant), 1.0):
 		status.append("HITS COUNT x%s" % number(snappedf(episode.spectacle_weight(contestant), 0.01)))
-	_status.text = "  ·  ".join(status) if contestant.is_alive() else ""
+	# The wall shows one line: the first, the most urgent. The rest, and what
+	# they'd pay, are on the tooltip.
+	_status.text = status[0] if contestant.is_alive() and not status.is_empty() else ""
+	var more := PackedStringArray(["%s  ·  %s NOW" % [_outlook.text, _pays.text], _next.text])
+	if status.size() > 1 and contestant.is_alive():
+		more.append("  ·  ".join(status))
+	_about_text = "%s\n\n%s" % [about(contestant, episode), "\n".join(more)]
+	tooltip_text = "" if aiming else _about_text
+	for detail: Control in [_outlook, _pays, _next, _perk]:
+		detail.visible = false
+	_quirk.visible = false
 	modulate = Color(1, 1, 1, 1) if contestant.is_alive() else Color(0.55, 0.5, 0.6, 0.85)
 	_show_solo(contestant, episode)
 
@@ -315,10 +333,10 @@ func show_file_note(text: String, fresh: bool) -> void:
 	_file.add_theme_color_override("font_color", BroadcastTheme.GOLD if fresh else BroadcastTheme.MUTED)
 
 
-## Shows a note instead of a contestant: a heading in `colour` and a few
-## lines under it. The One-Man Show puts what's around him on the monitors
-## nobody else needs.
-func show_note(title: String, body: String, colour: Color = BroadcastTheme.GOLD) -> void:
+## Shows a note instead of a contestant: a heading in `colour` and a line
+## under it, and `more` on its tooltip. The One-Man Show puts what's around
+## him on the monitors nobody else needs.
+func show_note(title: String, body: String, colour: Color = BroadcastTheme.GOLD, more := "") -> void:
 	_contestant = null
 	visible = true
 	empty = false
@@ -329,7 +347,7 @@ func show_note(title: String, body: String, colour: Color = BroadcastTheme.GOLD)
 	_note_title.text = title
 	_note_title.add_theme_color_override("font_color", colour)
 	_note_body.text = body
-	tooltip_text = ""
+	tooltip_text = more
 	modulate = Color(1, 1, 1, 1)
 	add_theme_stylebox_override("panel", _rim(false))
 
@@ -345,6 +363,8 @@ func _show_solo(contestant: Contestant, episode: Episode) -> void:
 		return
 	_quirk.text = "TRUST %s%d  ·  %s" % ["+" if episode.his_trust > 0 else "", episode.his_trust, trust_word(episode.his_trust)]
 	_quirk.add_theme_color_override("font_color", BroadcastTheme.SAFE if episode.his_trust > 0 else (BroadcastTheme.DANGER.lightened(0.2) if episode.his_trust < 0 else BroadcastTheme.MUTED))
+	# His trust is what his will turns on: it stays on his monitor.
+	_quirk.visible = true
 	_perk.visible = false
 	_nerve_bar.max_value = maxi(1, contestant.max_nerve)
 	_nerve_bar.value = contestant.nerve
