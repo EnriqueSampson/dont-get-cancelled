@@ -496,21 +496,21 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	if data.has("brink"):
 		takes = "%d%%: LEFT AT 1 HP" % roundi(float(data["brink"]) * 100.0)
 	var risk := episode.kill_chance(card_id, _contestant)
-	# The second line is the answer to "why this card, on them?": what the
-	# hit would add to (or take from) tonight's viewers.
-	var worth := worth_text(episode.hit_worth(card_id, _contestant))
+	# What would happen, never what it's worth: valuing it is the player's job
+	# (docs/research/DEPTH_REVIEW.md).
+	var lowest := maxi(1, _contestant.hp - damage.y)
+	var highest := _contestant.hp - damage.x
+	var left := ("LEFT AT %d" % highest) if lowest >= highest else "LEFT AT %d-%d" % [lowest, highest]
 	if _contestant.shielded:
 		_set_preview("SHIELDED  ·  THIS HIT IS BLOCKED", BroadcastTheme.CYAN)
 	elif risk >= 0.999:
-		_set_preview("%s  ·  WILL DIE\n%s" % [takes, worth], BroadcastTheme.DANGER)
+		_set_preview("%s  ·  WILL DIE" % takes, BroadcastTheme.DANGER)
 	elif risk > 0.0:
-		var gasp := "GASP +%d%%" % roundi(episode.gasp_chance(card_id, _contestant) * episode.gasp_rate() * 100.0) if episode.gasp_rate() > 0.0 else "NO GASPS"
-		_set_preview("%s  ·  %d%% KILL CHANCE\n%s  ·  %s" % [takes, roundi(risk * 100.0), worth, gasp], BroadcastTheme.DANGER.lightened(0.2))
+		_set_preview("%s  ·  %d%% KILL CHANCE\nIF THEY LIVE: %s" % [takes, roundi(risk * 100.0), left], BroadcastTheme.DANGER.lightened(0.2))
 	elif damage.y >= _contestant.hp:
-		_set_preview("%s  ·  INSURED, LEFT AT 1 OR MORE\n%s" % [takes, worth], BroadcastTheme.GOLD)
+		_set_preview("%s  ·  NEVER THE LAST POINT\n%s" % [takes, left], BroadcastTheme.GOLD)
 	else:
-		var left := "LEFT AT %d-%d" % [_contestant.hp - damage.y, _contestant.hp - damage.x] if damage.x != damage.y else "LEFT AT %d" % (_contestant.hp - damage.x)
-		_set_preview("%s  ·  %s\n%s" % [takes, left, worth], BroadcastTheme.SAFE)
+		_set_preview("%s  ·  %s" % [takes, left], BroadcastTheme.SAFE)
 
 
 ## What one of the One-Man Show's cards would do to him, in two short
@@ -546,17 +546,6 @@ static func solo_preview(episode: Episode, card_id: String, man: Contestant) -> 
 		second.append("GETS WET")
 	return "  ·  ".join(first) + ("\n" + "  ·  ".join(second) if not second.is_empty() else "")
 
-
-## What a hit is worth in viewers, for the preview: "WORTH +12K", or a range
-## when the roll decides ("WORTH -4K TO +70K").
-static func worth_text(worth: Vector2i) -> String:
-	if worth.x == worth.y:
-		return "WORTH %s VIEWERS" % _signed(worth.x)
-	return "WORTH %s TO %s" % [_signed(worth.x), _signed(worth.y)]
-
-
-static func _signed(viewers: int) -> String:
-	return ("+" if viewers >= 0 else "-") + LiveBadge.short_count(absi(viewers))
 
 
 ## The monitor's frame: cyan while a card is waiting for a target, gold

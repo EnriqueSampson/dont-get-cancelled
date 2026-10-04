@@ -121,7 +121,7 @@ static func pages() -> Array[Dictionary]:
 				"        exactly 1 HP, after a scare   x10   HANGING BY A THREAD\n        exactly 1 HP, walked there safely   x%s\n        15%% of their health or less   x5\n        30%% or less   x3\n        50%% or less   x1.5\n        healthier than that   x1" % VitalsPanel.number(10.0 * Content.SAFE_JACKPOT_SHARE),
 				"The jackpot needs a held breath.  1 HP pays the full x10 only if they have survived a roll tonight that could have killed them (a gasp). Walked down to 1 HP without one, they pay x%s." % VitalsPanel.number(10.0 * Content.SAFE_JACKPOT_SHARE),
 				"A contestant's multiplier is on everything they have taken, so a big hit early and a close finish late pay together: 8 damage is eight times the spectacle of 1. The gold number on a monitor is what that contestant would bring in if the episode ended now, and under it is how far down their next multiplier is.",
-				"Point at a card and each monitor says what the hit is WORTH: how much it would add to (or take from) that gold number, as a range when the roll decides.",
+				"Point at a card and each monitor says what it would do: the damage it could deal, what it would leave them at, and the chance it kills them. What that's worth is for you to judge.",
 			]},
 			{"heading": "THE AUDIENCE TIRES OF ONE FACE", "lines": [
 				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next. A card that hits everyone is a crowd shot: it neither counts toward this nor is cut by it." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
@@ -154,7 +154,7 @@ static func pages() -> Array[Dictionary]:
 				"An episode is %d rooms. Each room gives you %d airtime, and cards cost airtime. You open with %d cards and draw %d in each new room, up to %d in hand." % [Content.ROOMS_PER_EPISODE, Content.AIRTIME_PER_ROOM, Content.OPENING_HAND, Content.DRAW_PER_ROOM, Content.MAX_HAND],
 				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
 				"Airtime is what you spend in a room: the dots beside AIRTIME. A card costs the dots in its corner, so a room is usually three cards, or fewer dear ones. It comes back in full in the next room.",
-				"Hover a card to see what it would do to each contestant: the damage it could deal, the chance it kills them, and what it is worth in viewers.",
+				"Hover a card to see what it would do to each contestant: the damage it could deal, what it would leave them at, and the chance it kills them.",
 				"Tools.  A grey card with ⚙ is a production tool: it costs nothing to play and is used once. Tools aren't in your deck; they're in your kit (%d at most), and every tool in it is dealt into the first hand of every episode until you use it. The shop sells one a visit, and A SMASH gives you one. The Stunt Double saves someone from the next hit that would kill them; a Commercial Break ends the room and carries its airtime over; the Rewrite trades your hand for a fresh one; the Applause Sign adds to the buzz." % Content.KIT_SIZE,
 				"A new showrunner's first day goes straight to the desk: three contestants are waiting, and Dot, your producer, talks you through the episode. Once it is over (or you send her away) she doesn't come back.",
 			]},
