@@ -39,6 +39,16 @@ Three of the loop review's "what to do next" (`research/LOOP_REVIEW.md`), for bo
 - **Flame Jet is played 13% of the time it's in hand,** up from 4%. Hits on everyone are back to being an option, if a modest one.
 - **What the sims can't say:** whether a defiant contestant's plan reads at a glance, whether players use tools or hoard them, and whether the warmer buzz after an early smash is noticed.
 
+**Tried and left out: weaker heals.** The review found heals the strongest cards, so Bandage Drone (a starter) was tried smaller and dearer, with the planner, 40 seasons each:
+
+| Bandage Drone | Never risks a kill | Up to 35% risk |
+|---|---|---|
+| As it is (heal 3-6, 1 airtime) | 22 | 29 |
+| Heal 2-4 | 30 | 21 |
+| 2 airtime | 24 | 25 |
+
+Both took the risk-taker's lead away. A heal is the cushion that makes a gamble survivable, so weaker heals punish the gambler most. Bandage Drone stays as it is; if heals need reining in, it should be in a way that leaves the cushion (a heal that can't take someone above half, say).
+
 ## The One-Man Show: his will, his look, and his story (October 4, 2026, on `one-man-show`)
 
 Step 4 of `ONE_MAN_SHOW.md`'s order, overnight.

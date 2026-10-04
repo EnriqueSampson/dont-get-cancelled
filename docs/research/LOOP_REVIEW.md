@@ -2,6 +2,26 @@
 
 What the sims say about how an episode and a season play, what that means against the principles in `PRINCIPLES.md`, and what to try. Written to start the next phase of work; the roadmap's "The core loop pass" turns it into a plan. The pass is now built; the first section is where it left the game, and the rest is the review as it was before the pass.
 
+## Both games, October 4, 2026
+
+Overnight, the review's open items were worked through for both games: the group's and the One-Man Show (a prototype format beside it; `ONE_MAN_SHOW.md`). The roadmap has each step and its numbers.
+
+| Principle | Where it stands now |
+|---|---|
+| 1. The fun part is the correct strategy | **Yes, in both, by sims.** The group's planner renews 29 of 40 taking risks against 22 never risking a kill (widest gap yet); his show 25 against 22, after near misses were made to pay x1.5 there. |
+| 2. Interesting decisions | Unchanged in the group. His show has fewer contested decisions (about 55% against the group's 81%); his nerve, trust and will are meant to make up the rest, and the bot can't see them. |
+| 3. Input before output | **Better.** Production tools (a kit of one-use cards: Stunt Double, Commercial Break, Rewrite, Applause Sign) give the player something to manage the roll with, and his show shows the rooms ahead. |
+| 4. Every card has its place | Better: hits on everyone are crowd shots now, and Flame Jet is played 13% of the time (from 4%). Heals are still the strongest family; making them weaker hurt the gambler most. |
+| 5. Good runs break the game | Yes: the group's risk-taker's finale draws 2.3x its target; a hit or smash now warms next week's buzz. |
+| 6. Small rule changes | Yes, and his show is a large one: one man, two meters. |
+| 7. Make it personal | **Much better in his show:** a named man who remembers, quirks he earns, clothes he's given, a story that ends and a successor. Nothing new for the group. |
+| 8. Afraid of boring | The sweeps ladder for the group; his story for his show. |
+| 11. Telegraph threats | **Yes, now:** a defiant contestant's planned act is on their monitor a room ahead, and can be talked down. His intents are shown, except at low trust (a hunch), by design. |
+| 12. Soft failure | Yes in both; his deaths are the story moving on. |
+| 13. Playtest | Still overdue, and more so: the group game has changed again, and his show has never been played by anyone. |
+
+**What to do next:** the playtest of both, with the question from `ROADMAP.md`'s One-Man Show entry (is one man as fun as a group?). The season logs (`slot_N_history/`) record both.
+
 ## After the pass (October 3, 2026, evening)
 
 All five steps are built (`ROADMAP.md` has an entry for each, with its numbers). This is the same review run again on the result, against each principle, and an answer to the question underneath it: is it fun?
