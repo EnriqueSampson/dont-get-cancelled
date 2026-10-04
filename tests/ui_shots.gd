@@ -326,7 +326,9 @@ func _run() -> void:
 		episode.contestants[1].spectacle = 9.0
 		episode.contestants[2].hp = 0
 		episode.contestants[3].on_segment = true
-		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "bandage", "bigredbutton"])
+		episode.hand.assign(["blade", "laser", "frost", "guilt", "finisher", "ovation", "stunt", "bigredbutton"])
+		# The grudge-holder has something planned for the next room.
+		episode.contestants[0].plan = "sabotage"
 		# A night the audience is already buzzing about, and a sponsor that grows.
 		episode.buzz = 1.35
 		flow.season.sponsors = ["splat", "tally", "riot"]

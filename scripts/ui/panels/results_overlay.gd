@@ -541,7 +541,7 @@ func _build_shop() -> void:
 	var tool_id := str(_offers.get("tool", ""))
 	if not tool_id.is_empty():
 		var full := _season.kit.size() >= Content.KIT_SIZE
-		var tool := _tile(row, "TOOL: %s  $%d\n%s\nYour kit: %d of %d." % [str(Content.CARDS[tool_id]["name"]).to_upper(), _season.card_price(tool_id), str(Content.CARDS[tool_id]["text"]).trim_prefix("Tool, one use: "), _season.kit.size(), Content.KIT_SIZE], Vector2(176, DeskPanel.CARD_SIZE.y * 1.15))
+		var tool := _tile(row, "TOOL: %s  $%d\n%s\nYour kit: %d of %d." % [str(Content.CARDS[tool_id]["name"]).to_upper(), _season.card_price(tool_id), _sentence(str(Content.CARDS[tool_id]["text"]).trim_prefix("Tool, one use: ")), _season.kit.size(), Content.KIT_SIZE], Vector2(176, DeskPanel.CARD_SIZE.y * 1.15))
 		tool.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tool.tooltip_text = "A tool is used once. It isn't shuffled into the deck: it's dealt into the first hand of every episode until you use it."
 		tool.disabled = full or _season.budget < _season.card_price(tool_id) or _tool_bought
@@ -577,6 +577,11 @@ func _build_shop() -> void:
 	if not _gear_pick.is_empty():
 		_build_gear_picker()
 	_build_deck()
+
+
+## `text` with a capital letter to start it.
+static func _sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1) if not text.is_empty() else text
 
 
 ## The shop tools under a card on offer (Your Desk's): spike it, and put it
