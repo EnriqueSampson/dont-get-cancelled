@@ -145,6 +145,8 @@ static func pages() -> Array[Dictionary]:
 			]},
 			{"heading": "GETTING CANCELLED", "lines": [
 				"Miss an episode's target and the network gives you a warning, once a season: you stay on air, and the next episode's target is %d%% higher. Miss again, or miss the finale, and the show is cancelled. After every episode the desk with the fewest viewers this season is cancelled too, and that can be yours." % percent.call(Content.WARNING_TARGET_RISE),
+				"Sweeps.  Once you have been renewed, the Network screen offers sweeps: a season with hardships on, each level adding one to the ones below it (%s), and each paying %d%% more royalties. Renew at a level and the next one opens." % [", ".join(Content.SWEEPS.map(func(level: Dictionary) -> String: return str(level["name"]).to_lower())), percent.call(Content.SWEEPS_ROYALTIES)],
+				"Season history.  Every season you finish is written down: its deck, its departments, each episode against its target, every card bought, cut and pitched. SEASON HISTORY on the Network screen lists them, and each season's full log is saved as a file beside your save.",
 			]},
 		]},
 		{"title": "THE DESK", "sections": [

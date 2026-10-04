@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2671,3 +2671,43 @@ func _check(condition: bool, description: String) -> void:
 	if not condition:
 		_failures += 1
 		printerr("FAILED: " + description)
+
+
+func _test_sweeps_and_history() -> void:
+	var profile := Profile.new()
+	_check(profile.sweeps_open() == 0, "no sweeps before the first renewal")
+	profile.renewals = 1
+	_check(profile.sweeps_open() == 1, "a renewal opens the first level")
+	profile.sweeps_cleared = Content.SWEEPS.size()
+	_check(profile.sweeps_open() == Content.SWEEPS.size(), "and the ladder stops at the top")
+	var plain := Season.new(83, profile)
+	var hard := Season.new(83, profile)
+	hard.apply_sweeps(Content.SWEEPS.size())
+	_check(hard.target() > plain.target() * 1.2 and hard.warnings == 0, "sweeps raise the targets and take the warning away")
+	_check(hard.card_price("half") > plain.card_price("half") and hard.opening_hand == plain.opening_hand - 1, "cards cost more and the hand is a card short")
+	_check(hard.cast[0].max_hp == maxi(Content.SWEEPS_MIN_HP, plain.cast[0].max_hp - 2) and hard.cast[0].defiance == plain.cast[0].defiance + 1, "contestants arrive thinner and holding a grudge")
+	hard.begin_episode()
+	for contestant in hard.group:
+		contestant.spectacle = 30.0
+	hard.end_episode()
+	hard.budget = 500
+	hard.buy_card("half")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(hard.to_dict()))
+	var resumed := Season.from_dict(saved, profile)
+	_check(resumed.sweeps == hard.sweeps and is_equal_approx(resumed.target_scale, hard.target_scale) and resumed.warnings == hard.warnings and resumed.price_markup == hard.price_markup, "a season saved at sweeps comes back at the same level")
+	_check(resumed.log.size() == hard.log.size() and str(hard.log[0]["kind"]) == "episode" and str(hard.log[-1]["kind"]) == "bought", "and with its log: the episode, then the card bought")
+	var climber := Profile.new()
+	climber.renewals = 1
+	var easy := Season.new(84, climber)
+	easy.state = Season.State.RENEWED
+	easy.total_viewers = 500000
+	var steep := Season.new(84, climber)
+	steep.apply_sweeps(1)
+	steep.state = Season.State.RENEWED
+	steep.total_viewers = 500000
+	var paid_easy := int(climber.add_season(easy)["royalties"])
+	var paid_steep := int(climber.add_season(steep)["royalties"])
+	_check(paid_steep == roundi(paid_easy * (1.0 + Content.SWEEPS_ROYALTIES)), "a level of sweeps pays %d%% more royalties" % roundi(Content.SWEEPS_ROYALTIES * 100.0))
+	_check(climber.sweeps_cleared == 1 and climber.sweeps_open() == 2, "renewing at a level opens the next")
+	_check(climber.history.size() == 2 and int(climber.history[0]["sweeps"]) == 1 and bool(climber.history[0]["renewed"]), "both seasons are in the history, newest first")
+	_finished = true

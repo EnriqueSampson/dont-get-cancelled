@@ -6,7 +6,7 @@ extends ColorRect
 ## and the way into the next season. Once the story has handed over the
 ## resistance's root, a second tab shows that tree and the trust it costs.
 
-signal start_season(format_id: String, deck_id: String)
+signal start_season(format_id: String, deck_id: String, sweeps: int)
 ## The player wants today's broadcast: the season everyone gets today.
 signal start_daily
 ## The player wants the season they left between episodes back, or wants
@@ -20,6 +20,8 @@ signal bought(node_id: String)
 ## The player wants Channel 13 (only offered where there is no set in a
 ## corner to tune: the flat screen sets offer_channel).
 signal channel_requested
+## The player wants the history of the seasons they've aired.
+signal history_requested
 
 var offer_channel := false
 
@@ -53,6 +55,10 @@ var _profile: Profile
 var _format := "standard"
 ## The deck the next season starts with: a key of Content.DECKS.
 var _deck := "house"
+## The sweeps level the next season is played at (Content.SWEEPS).
+var _sweeps := 0
+var _sweeps_row: HFlowContainer
+var _history: Button
 ## Which tree is on show: a key of Network.TREES.
 var _tab := "network"
 var _tabs: HBoxContainer
@@ -148,6 +154,13 @@ func _init() -> void:
 	_channel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_channel.pressed.connect(func() -> void: channel_requested.emit())
 	left.add_child(_channel)
+	_history = Button.new()
+	_history.text = "SEASON HISTORY ▶"
+	_history.add_theme_font_size_override("font_size", 14)
+	_history.focus_mode = Control.FOCUS_NONE
+	_history.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_history.pressed.connect(func() -> void: history_requested.emit())
+	left.add_child(_history)
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 600
 	right.alignment = BoxContainer.ALIGNMENT_END
@@ -160,6 +173,10 @@ func _init() -> void:
 	_decks.add_theme_constant_override("h_separation", 6)
 	_decks.add_theme_constant_override("v_separation", 4)
 	right.add_child(_decks)
+	_sweeps_row = HFlowContainer.new()
+	_sweeps_row.add_theme_constant_override("h_separation", 4)
+	_sweeps_row.add_theme_constant_override("v_separation", 4)
+	right.add_child(_sweeps_row)
 	_abandon = Button.new()
 	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
 	_abandon.add_theme_font_size_override("font_size", 12)
@@ -178,7 +195,7 @@ func _init() -> void:
 	_start.focus_mode = Control.FOCUS_NONE
 	_start.pressed.connect(func() -> void:
 		if _profile.season_in_progress.is_empty():
-			start_season.emit(_format, _deck)
+			start_season.emit(_format, _deck, _sweeps)
 		else:
 			resume_season.emit())
 	_start_about = _way(ways, _start)
@@ -219,6 +236,7 @@ func show_network(profile: Profile, report: Dictionary) -> void:
 		_format = "standard"
 	if not profile.decks().has(_deck):
 		_deck = "house"
+	_sweeps = clampi(_sweeps, 0, profile.sweeps_open())
 	if _tab == "resistance" and not profile.owns(Network.RESISTANCE_ROOT):
 		_tab = "network"
 	var news := PackedStringArray()
@@ -270,6 +288,8 @@ func _refresh() -> void:
 	_rebuild_tree()
 	_rebuild_formats()
 	_rebuild_decks()
+	_rebuild_sweeps()
+	_history.visible = not _profile.history.is_empty()
 	_show_format()
 	var lines := PackedStringArray(["BACK CATALOGUE  ·  %d of %d shelves  ·  %s royalties an hour, for up to %d hours away" % [_profile.catalogue.size(), _profile.rerun_slots(), VitalsPanel.number(snappedf(_profile.rerun_rate(), 0.1)), roundi(_profile.idle_hours())]])
 	# The best few; a long shelf is summed up rather than pushing the
@@ -289,6 +309,7 @@ func _refresh() -> void:
 	_daily_about.text = "A ONE-OFF.  The same season for everyone today: everything unlocked, none of your perks.  %s" % ("Your best today: %s viewers. Play it again to beat it." % LiveBadge.format_count(_profile.daily_best) if _profile.daily_done(date) else "+%d royalties the first time you finish it today." % _profile.daily_bonus(date))
 	_formats.visible = _formats.visible and not under_way
 	_decks.visible = _decks.visible and not under_way
+	_sweeps_row.visible = _sweeps_row.visible and not under_way
 	if under_way:
 		var daily := not str(_profile.season_in_progress.get("daily", "")).is_empty()
 		var which := "TODAY'S BROADCAST" if daily else "SEASON %d" % (_profile.seasons_played + 1)
@@ -439,6 +460,37 @@ func _rebuild_decks() -> void:
 		_decks.add_child(button)
 
 
+## The sweeps ladder, once there is one: a button for each level open, the
+## off switch first.
+func _rebuild_sweeps() -> void:
+	for child in _sweeps_row.get_children():
+		_sweeps_row.remove_child(child)
+		child.queue_free()
+	var open := _profile.sweeps_open()
+	_sweeps_row.visible = open > 0
+	if open == 0:
+		return
+	var label := Label.new()
+	label.text = "SWEEPS"
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	_sweeps_row.add_child(label)
+	for level in range(open + 1):
+		var button := Button.new()
+		button.text = "OFF" if level == 0 else str(level)
+		button.toggle_mode = true
+		button.button_pressed = level == _sweeps
+		button.custom_minimum_size.x = 34
+		button.add_theme_font_size_override("font_size", 13)
+		button.focus_mode = Control.FOCUS_NONE
+		button.tooltip_text = "No hardships." if level == 0 else "%s  %s" % [Content.SWEEPS[level - 1]["name"], Content.SWEEPS[level - 1]["text"]]
+		button.pressed.connect(func() -> void:
+			_sweeps = level
+			_rebuild_sweeps()
+			_show_format())
+		_sweeps_row.add_child(button)
+
+
 ## A deck's cards in a few words: "3 Joy Buzzer, 2 Bucket of Water, ...".
 static func deck_contents(cards: Array) -> String:
 	var counts := {}
@@ -490,6 +542,12 @@ func _show_format() -> void:
 		_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 		return
 	_info.text = "NEXT: %s   %s" % [format["name"], format["text"]]
+	if _sweeps > 0:
+		# The names only: each level's button says what its hardship does.
+		var hard := PackedStringArray()
+		for index in range(_sweeps):
+			hard.append(str(Content.SWEEPS[index]["name"]).to_lower())
+		_info.text += "\nSWEEPS %d  (+%d%% royalties):  %s." % [_sweeps, roundi(Content.SWEEPS_ROYALTIES * _sweeps * 100.0), ", ".join(hard)]
 	if _profile.decks().size() > 1:
 		var kit: Dictionary = Content.DECKS[_deck]
 		_info.text += "\nDECK: %s   %s   %d cards." % [kit["name"], kit["text"], _profile.starting_deck(_deck).size()]

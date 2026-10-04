@@ -105,7 +105,7 @@ func coach(on: bool) -> void:
 
 
 func show_season(season: Season) -> void:
-	_episode.text = "EPISODE %d / %d%s" % [season.episode_index + 1, season.episode_count(), "  ·  FINALE" if season.is_finale() else ""]
+	_episode.text = "EPISODE %d / %d%s%s" % [season.episode_index + 1, season.episode_count(), "  ·  FINALE" if season.is_finale() else "", "  ·  SWEEPS %d" % season.sweeps if season.sweeps > 0 else ""]
 	_cast.text = "%d contestants left  ·  desk %d of %d" % [season.remaining(), season.my_rank(), season.desks_running()]
 	_season = season
 	# What is bending tonight's rules: an order or the finale's, and a theme.

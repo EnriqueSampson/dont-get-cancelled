@@ -92,6 +92,19 @@ func _run() -> void:
 		if tab == "desk":
 			network.call("_describe", "yourdesk")
 		await _save(viewport, "%s/network_%s.png" % [folder, tab])
+	# A veteran's Network: the whole sweeps ladder open, the top level picked.
+	profile.renewals = 9
+	profile.sweeps_cleared = Content.SWEEPS.size()
+	profile.history.append({"season": 9, "renewed": true})
+	var laddered := NetworkOverlay.new()
+	var laddered_viewport := _viewport(SIZE, laddered)
+	laddered.set("_tab", "network")
+	laddered.set("_sweeps", Content.SWEEPS.size())
+	laddered.show_network(profile, {})
+	await _save(laddered_viewport, "%s/network_sweeps.png" % folder)
+	profile.renewals = 0
+	profile.sweeps_cleared = 0
+	profile.history.clear()
 	# Every card in the game, as the shop shows it, sorted by kind.
 	var card_sheet := ColorRect.new()
 	card_sheet.color = BroadcastTheme.STUDIO
@@ -404,6 +417,14 @@ func _run() -> void:
 			await _shoot("%s/controlroom_channel13.png" % folder)
 			flow.story.visible = false
 			await _shoot("%s/controlroom_corner_13.png" % folder)
+			# The season history, a few seasons in.
+			var kept := flow.profile.history.duplicate()
+			for number in range(6, 0, -1):
+				flow.profile.history.append({"season": number, "renewed": number % 3 != 0, "deck": ["house", "wired", "slowburn"][number % 3], "departments": ["surgery", "casino"] if number % 2 == 0 else ["blood", "bigtop"], "sweeps": maxi(0, number - 3), "viewers": 700000 + number * 90000, "deaths": number % 4, "royalties": 90 + number * 12, "episodes": [[260000, 115000], [210000, 170000], [300000, 230000], [280000, 300000] if number % 3 == 0 else [410000, 300000], [520000, 370000]]})
+			flow.story.show_history(flow.profile)
+			await _shoot("%s/controlroom_history.png" % folder)
+			flow.story.put_away()
+			flow.profile.history.assign(kept)
 			# Getting up from the desk: the rebel walk at the open door, and the
 			# loyal walk looking back at someone new in your chair.
 			flow.story.visible = false

@@ -2,6 +2,53 @@
 
 **Updated:** October 3, 2026
 
+## The core loop pass, step 5: the long game (October 3, 2026)
+
+The last step of the pass, for two of the review's missing fundamentals: a difficulty ladder for a showrunner who has won (principle 8: after step 4 a veteran renewed three seasons in four), and a run history, so a playtest can be read afterwards.
+
+**What changed:**
+
+- **The sweeps ladder.** After the first renewal, the Network screen offers SWEEPS beside the format and the deck: OFF, then a level for each hardship cleared so far plus one. Each level adds one hardship to the ones below it and pays 10% more royalties (`Content.SWEEPS`, `SWEEPS_ROYALTIES`). Renew at a level and the next one opens (`Profile.sweeps_cleared`). Each button's tooltip names its hardship, the line under the format lists every hardship in force, and the ratings monitor says SWEEPS N all season.
+
+  | Level | Hardship |
+  |---|---|
+  | 1 | Tighter targets: every target 10% higher |
+  | 2 | No warnings: the first miss cancels |
+  | 3 | Overheads: cards, sponsors and props cost 20% more |
+  | 4 | Thinner contestants: 2 less health (never below 6) |
+  | 5 | Early cut-ins: the other desks cut in from episode 2, and each cut-in is a step crueller |
+  | 6 | Short-staffed: a card fewer in the opening hand |
+  | 7 | Hungry rivals: the other desks draw 15% more |
+  | 8 | Old grudges: everyone arrives with 1 defiance |
+  | 9 | Slow healing: survivors heal 20% between episodes, not 30% |
+  | 10 | Sweeps week: targets another 10% higher, the finale's 15% on top |
+
+  It's data: a hardship is a dictionary of keys that `Season.apply_sweeps()` adds up, so a new one is a line in `content.gd`. The level is saved with a season in progress.
+- **The season log.** A season writes down what happens as it goes (`Season.log`): every episode (viewers against target, warning, deaths, buzz, rooms), every pitch answer, card bought, sponsor signed, card cut or stitched. When it ends, the profile keeps a summary of the last 30 (`Profile.history`) and writes the whole log, with the final deck and sponsors, to `season_NNN.json` in a folder beside the save (`slot_N_history/`). **SEASON HISTORY** on the Network screen lists the seasons: renewed or cancelled, deck, departments, sweeps, each episode against its target, deaths and royalties.
+- The handbook has both. `balance_sim.gd` and `loop_report.gd` take `sweeps=N`.
+
+**The checklist:** the feeling is a world that grows, with the held breath kept: the hardships are all ones that make caution costlier (less health to walk down, no second chance, earlier cut-ins). The decision is which level to play, and it's made before the season, with every hardship listed: no new randomness. It's invisible to a new showrunner (no row before a renewal) and costs one row on the Network screen and three words on the ratings monitor.
+
+**Measured** (everything unlocked, the veteran's case; old bots = `balance_sim.gd`, 120 seasons; planner = `loop_report.gd`, 30 seasons):
+
+| Sweeps | 0 | 3 | 5 | 8 | 10 |
+|---|---|---|---|---|---|
+| Old cautious bot (of 120) | 67 | 41 | 33 | 18 | **5** |
+| Old gambler (of 120) | 59 | 39 | 37 | 24 | **20** |
+
+
+| Sweeps (planner, of 30) | 0 | 5 | 10 |
+|---|---|---|---|
+| Never risks a kill | 21 | 12 | **3** |
+| Up to 35% risk | 23 | 16 | **9** |
+| Risk-taker's finale against its target | 4.9x | 2.9x | 1.6x |
+
+- **A real ladder:** renewals fall steadily level by level, with no cliff, and the top is hard without being closed.
+- **The higher the level, the more risk pays.** At sweeps 0 the cautious bot renews more than the gambler (67 to 59); from level 5 the gambler leads, and at 10 by four to one. Thinner contestants and no warning take away the careful line's margin, which is the direction principle 1 wants for a veteran.
+- **The planner agrees,** and more sharply: risk leads at every level, by 2 seasons at sweeps 0, 4 at sweeps 5, and three to one at sweeps 10. At sweeps 0 a veteran renews three seasons in four; at 10, under a third even taking risks, and the careful player one in ten. A season at the top still explodes when it works (the median fourth episode at sweeps 10 drew 1.2 million viewers, 3.4x its target).
+- The planner is slow with five contestants (30-35 s a season on four cores at once), so these are 30 seasons each, not 40.
+- **What the sims can't say:** whether a player feels the ladder as a goal or a chore (the +10% royalties a level is the only carrot beyond the number), and whether the history page gets read. The logs are for us as much as for them: the next playtest can be read from the files.
+
 ## The core loop pass, step 4: departments (October 3, 2026)
 
 The review's third problem, part two: seasons look alike. The shop leaned toward the kinds of card already in the deck, so the same starting deck ended as the same deck (principle 6: small rule changes are the cheapest variety). Monster Train's clans and Inscryption's totems, in our clothes.

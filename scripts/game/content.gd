@@ -115,6 +115,32 @@ const BUZZ_CARRY := 0.5
 ## higher.
 const WARNINGS := 1
 const WARNING_TARGET_RISE := 0.1
+## The sweeps ladder: once a showrunner has been renewed, a season can be
+## played at a sweeps level, up to one above the highest they have renewed
+## at. Each level adds its hardship to every one below it, and the season
+## pays SWEEPS_ROYALTIES more royalties for each level. A hardship is
+## made of: "target" (every target higher by that share), "no_warning",
+## "prices" (the shop's cards, sponsors and props dearer by that share),
+## "newcomer_hp" (added to every contestant's health, never below
+## SWEEPS_MIN_HP), "early_cut_in" (episodes earlier the other desks start
+## cutting in), "hand" (cards in every opening hand), "rivals" (the other
+## desks draw that share more), "defiance" (everyone arrives with it),
+## "heal" (added to the share survivors heal between episodes) and
+## "finale_target" (the finale's target higher again by that share).
+const SWEEPS: Array[Dictionary] = [
+	{"name": "TIGHTER TARGETS", "text": "Every target is 10% higher.", "target": 0.1},
+	{"name": "NO WARNINGS", "text": "The first missed target cancels the show, like any other.", "no_warning": true},
+	{"name": "OVERHEADS", "text": "Cards, sponsors and props cost 20% more.", "prices": 0.2},
+	{"name": "THINNER CONTESTANTS", "text": "Contestants arrive with 2 less health.", "newcomer_hp": -2},
+	{"name": "EARLY CUT-INS", "text": "The other desks cut in from the second episode, not the third.", "early_cut_in": 1},
+	{"name": "SHORT-STAFFED", "text": "Every episode opens with 1 fewer card in hand.", "hand": -1},
+	{"name": "HUNGRY RIVALS", "text": "The other desks draw 15% more viewers.", "rivals": 0.15},
+	{"name": "OLD GRUDGES", "text": "Everyone arrives with 1 defiance.", "defiance": 1},
+	{"name": "SLOW HEALING", "text": "Survivors heal 20% of their health between episodes, not 30%.", "heal": -0.1},
+	{"name": "SWEEPS WEEK", "text": "Every target another 10% higher, and the finale's 15% on top.", "target": 0.1, "finale_target": 0.15},
+]
+const SWEEPS_ROYALTIES := 0.1
+const SWEEPS_MIN_HP := 6
 ## Share of hits a Lucky contestant dodges, and the share of the dodged
 ## hit's damage that still counts as spectacle: the crowd loves a near miss.
 const LUCKY_DODGE_CHANCE := 0.25

@@ -39,6 +39,13 @@ var plugs_pulled := 0
 ## up to SPARED_KEPT of them.
 var watched: Array[String] = []
 var spared: Array[String] = []
+## The highest sweeps level a season has been renewed at (Content.SWEEPS).
+var sweeps_cleared := 0
+## The last HISTORY_KEPT seasons, newest first, as summaries for the
+## Network's history page; each is also written in full to a file of its
+## own beside the save (history_folder()).
+var history: Array[Dictionary] = []
+const HISTORY_KEPT := 30
 ## People who got out of a season alive, newest first, up to
 ## Content.ALUMNI_KEPT: Contestant.to_dict each, with "seasons" the number
 ## they have got out of. With Where Are They Now they come back.
@@ -120,6 +127,8 @@ static func load_from(save_path: String) -> Profile:
 	profile.endings.assign(data.get("endings", []))
 	profile.seasons_played = int(data.get("seasons_played", 0))
 	profile.renewals = int(data.get("renewals", 0))
+	profile.sweeps_cleared = int(data.get("sweeps_cleared", 0))
+	profile.history.assign(data.get("history", []))
 	profile.plugs_pulled = int(data.get("plugs_pulled", 0))
 	profile.watched.assign(data.get("watched", []))
 	profile.spared.assign(data.get("spared", []))
@@ -150,7 +159,7 @@ func save() -> void:
 	if file == null:
 		push_warning("Could not save the profile to %s" % path)
 		return
-	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "alumni": alumni, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
+	file.store_string(JSON.stringify({"royalties": royalties, "trust": trust, "trust_total": trust_total, "seen": seen, "endings": endings, "bought": bought, "ranks": ranks, "catalogue": catalogue, "seasons_played": seasons_played, "renewals": renewals, "sweeps_cleared": sweeps_cleared, "history": history, "plugs_pulled": plugs_pulled, "watched": watched, "spared": spared, "alumni": alumni, "last_seen": last_seen, "carry": _carry, "season": season_in_progress, "daily_date": daily_date, "daily_best": daily_best, "daily_streak": daily_streak}, "\t"))
 
 
 # --- The tree ----------------------------------------------------------------------
@@ -282,6 +291,52 @@ func decks() -> Array[String]:
 	return ids
 
 
+## The highest sweeps level the next season can be played at: none before
+## the first renewal, then one above the highest renewed at.
+func sweeps_open() -> int:
+	return 0 if renewals == 0 else mini(Content.SWEEPS.size(), sweeps_cleared + 1)
+
+
+## Where each season's full log is written: a folder beside the save file,
+## or "" for a profile that isn't saved (the tests).
+func history_folder() -> String:
+	return "" if path.is_empty() else "%s_history" % path.get_basename()
+
+
+## Keeps a finished season in the history: a summary here, newest first,
+## and its full log in a file of its own, for reading a playtest afterwards.
+func _log_season(season: Season, earned: int) -> void:
+	var episodes: Array = season.log.filter(func(entry: Dictionary) -> bool: return str(entry["kind"]) == "episode")
+	var summary := {
+		"season": seasons_played,
+		"date": Time.get_datetime_string_from_system(),
+		"daily": season.daily,
+		"format": season.format,
+		"deck": season.deck_kit,
+		"departments": season.departments.duplicate(),
+		"sweeps": season.sweeps,
+		"renewed": season.state == Season.State.RENEWED,
+		"viewers": season.total_viewers,
+		"deaths": season.deaths,
+		"royalties": earned,
+		"episodes": episodes.map(func(entry: Dictionary) -> Array: return [int(entry["viewers"]), int(entry["target"])]),
+	}
+	history.push_front(summary)
+	if history.size() > HISTORY_KEPT:
+		history.resize(HISTORY_KEPT)
+	var folder := history_folder()
+	if folder.is_empty():
+		return
+	DirAccess.make_dir_recursive_absolute(folder)
+	var full := summary.duplicate()
+	full["final_deck"] = season.deck.map(func(card_id: String) -> String: return str(Content.card(card_id).get("name", card_id)))
+	full["sponsors"] = season.sponsors.duplicate()
+	full["log"] = season.log.duplicate(true)
+	var file := FileAccess.open("%s/season_%03d.json" % [folder, seasons_played], FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(full, "\t"))
+
+
 ## The season formats on offer: the standard one, then any that were bought.
 func formats() -> Array[String]:
 	var ids: Array[String] = ["standard"]
@@ -356,7 +411,7 @@ func add_season(season: Season) -> Dictionary:
 	if season.state == Season.State.RENEWED:
 		renewals += 1
 	var format: Dictionary = Network.FORMATS[season.format]
-	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus"))
+	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus")) * (1.0 + Content.SWEEPS_ROYALTIES * season.sweeps)
 	var lump := roundi((season.total_viewers / 10000.0 * Network.ROYALTIES_PER_10K + (Network.RENEWAL_BONUS if season.state == Season.State.RENEWED else 0)) * scale)
 	var aired := season.episode_index + (1 if season.state != Season.State.PLAYING else 0)
 	var bonus := 0
@@ -369,7 +424,7 @@ func add_season(season: Season) -> Dictionary:
 		daily_best = maxi(daily_best, season.total_viewers)
 		lump += bonus
 	var entry := {
-		"title": "The Daily, %s" % season.daily if not season.daily.is_empty() else "Season %d" % seasons_played,
+		"title": "The Daily, %s" % season.daily if not season.daily.is_empty() else ("Season %d" % seasons_played if season.sweeps == 0 else "Season %d, sweeps %d" % [seasons_played, season.sweeps]),
 		"format": season.format,
 		"viewers": season.total_viewers,
 		"episodes": mini(aired, season.episode_count()),
@@ -397,6 +452,10 @@ func add_season(season: Season) -> Dictionary:
 			alumni.resize(Content.ALUMNI_KEPT)
 	if season.state == Season.State.RENEWED and format.has("no_deaths") and not endings.has("rebel"):
 		endings.append("rebel")
+	# The sweeps ladder: a renewal opens the level above.
+	if season.state == Season.State.RENEWED and season.daily.is_empty():
+		sweeps_cleared = maxi(sweeps_cleared, season.sweeps)
+	_log_season(season, lump)
 	catalogue.append(entry)
 	catalogue.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return float(first["rate"]) > float(second["rate"]))
 	if catalogue.size() > rerun_slots():

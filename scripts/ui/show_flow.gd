@@ -133,6 +133,9 @@ func start() -> void:
 	story.closed.connect(_on_beat_closed)
 	story.transmission_closed.connect(_on_channel_closed)
 	network.channel_requested.connect(open_channel)
+	network.history_requested.connect(func() -> void:
+		if profile != null and not story.visible:
+			story.show_history(profile))
 	network.menu_requested.connect(_pause)
 	# What a node puts in the room turns up as soon as it is bought.
 	network.bought.connect(func(_node_id: String) -> void: profile_changed.emit())
@@ -307,9 +310,10 @@ func _on_channel_closed() -> void:
 
 ## A season opens on its first casting call; the episode starts once the
 ## player has picked their group.
-func _new_season(format_id: String, deck_id := "house") -> void:
+func _new_season(format_id: String, deck_id := "house", sweeps := 0) -> void:
 	network.visible = false
 	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id, deck_id)
+	season.apply_sweeps(mini(sweeps, profile.sweeps_open()) if profile != null else 0)
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	if season.departments.is_empty():

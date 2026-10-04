@@ -156,6 +156,18 @@ var rival_drag := 0.0
 var stays_left := 0
 ## Missed targets the network will still let go this season (Content.WARNINGS).
 var warnings := Content.WARNINGS
+## The sweeps level the season is played at (Content.SWEEPS), and what its
+## hardships add up to: prices on top, how much earlier the cut-ins start,
+## how much more the other desks draw, and the finale's extra target.
+var sweeps := 0
+var price_markup := 0.0
+var cut_in_shift := 0
+var rival_boost := 0.0
+var finale_bonus := 0.0
+## What happened in the season, for its log (Profile.add_season): every
+## pitch answered, card bought or cut, and every episode's result, as
+## {"episode", "kind", ...}.
+var log: Array[Dictionary] = []
 ## Contestants left at exactly 1 HP at the end of an episode, all season:
 ## the moments a rerun is remembered for.
 var moments := 0
@@ -315,6 +327,34 @@ func deck_rule() -> Dictionary:
 	return Content.DECKS[deck_kit].get("rule", {})
 
 
+## Puts the season on sweeps level `level` (Content.SWEEPS): every hardship
+## up to it. Call it once, before the first casting call.
+func apply_sweeps(level: int) -> void:
+	sweeps = clampi(level, 0, Content.SWEEPS.size())
+	for index in range(sweeps):
+		var hardship: Dictionary = Content.SWEEPS[index]
+		target_scale *= 1.0 + float(hardship.get("target", 0.0))
+		if hardship.has("no_warning"):
+			warnings = 0
+		price_markup += float(hardship.get("prices", 0.0))
+		cut_in_shift += int(hardship.get("early_cut_in", 0))
+		opening_hand += int(hardship.get("hand", 0))
+		rival_boost += float(hardship.get("rivals", 0.0))
+		heal_bonus += float(hardship.get("heal", 0.0))
+		finale_bonus += float(hardship.get("finale_target", 0.0))
+		for contestant in cast:
+			contestant.max_hp = maxi(Content.SWEEPS_MIN_HP, contestant.max_hp + int(hardship.get("newcomer_hp", 0)))
+			contestant.hp = contestant.max_hp
+			contestant.defiance += int(hardship.get("defiance", 0))
+
+
+## Writes one thing that happened into the season's log.
+func _note(kind: String, details: Dictionary = {}) -> void:
+	var entry := {"episode": episode_index + 1, "kind": kind}
+	entry.merge(details)
+	log.append(entry)
+
+
 ## The broadcast for `date` ("2026-10-01"): a standard season that is the
 ## same for everyone that day. The whole pool is in play and nobody's
 ## Network perks are, and the cast, rooms and shop come from the date.
@@ -357,7 +397,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "warnings": warnings, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
+		"stays_left": stays_left, "warnings": warnings, "sweeps": sweeps, "log": log, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
 		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -400,7 +440,10 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 		season.backstage_event = ""
 	season.shop_pending = bool(data.get("shop_pending", false))
 	season.stays_left = int(data.get("stays_left", season.stays_left))
+	# The hardships are worked out again; the cast was saved with theirs.
+	season.apply_sweeps(int(data.get("sweeps", 0)))
 	season.warnings = int(data.get("warnings", season.warnings))
+	season.log.assign(data.get("log", []))
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.buzz = float(data.get("buzz", 1.0))
@@ -481,7 +524,8 @@ func target() -> int:
 	if first_day and episode_index == 0:
 		return roundi(Content.FIRST_DAY_TARGET * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)))
 	var relief := soft_launch if episode_index == 0 else 0.0
-	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)) * (1.0 + target_bonus + order_target - relief))
+	var finale_extra := finale_bonus if is_finale() else 0.0
+	return roundi(Content.EPISODE_TARGETS[mini(episode_index, episode_count() - 1)] * target_scale * float(Content.GROUP_TARGET_SCALE.get(group_size, 1.0)) * (1.0 + target_bonus + order_target + finale_extra - relief))
 
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
@@ -761,6 +805,7 @@ func end_episode() -> Dictionary:
 	_spikes_used = 0
 	# Some formats end the season the moment anyone dies.
 	results["broken"] = dead > 0 and Network.FORMATS[format].has("no_deaths")
+	_note("episode", {"viewers": viewers, "target": int(results["target"]), "passed": bool(results["passed"]), "warning": bool(results["warning"]), "tier": str((results["tier"] as Dictionary).get("id", "")), "deaths": dead, "buzz": snappedf(episode.buzz, 0.01), "rooms": episode.rooms.duplicate()})
 	if not results["passed"] or results["outranked"] or results["broken"]:
 		state = State.CANCELLED
 	elif is_finale():
@@ -810,7 +855,7 @@ func _advance_rivals(results: Dictionary) -> void:
 	for rival in rivals:
 		if not rival["alive"]:
 			continue
-		rival["total"] = int(rival["total"]) + roundi(target() * float(rival["skill"]) * rng.randf_range(0.8, 1.25) * (1.0 - rival_drag))
+		rival["total"] = int(rival["total"]) + roundi(target() * float(rival["skill"]) * rng.randf_range(0.8, 1.25) * (1.0 - rival_drag) * (1.0 + rival_boost))
 		for taken in range(rng.randi_range(1, 2)):
 			if not cast.is_empty():
 				cast.pop_back()
@@ -828,7 +873,7 @@ func _advance_rivals(results: Dictionary) -> void:
 ## From the third episode, one of the desks still running cuts in on a room
 ## after the first: {desk, room, card}, or {} if nobody does.
 func _roll_cut_in() -> Dictionary:
-	var card_id := Content.CUT_IN_CARDS[mini(episode_index, Content.CUT_IN_CARDS.size() - 1)]
+	var card_id := Content.CUT_IN_CARDS[mini(episode_index + cut_in_shift, Content.CUT_IN_CARDS.size() - 1)]
 	var desks: Array[int] = []
 	for rival in rivals:
 		if rival["alive"]:
@@ -1079,6 +1124,7 @@ func take_pitch(index: int) -> bool:
 	if index < 0 or index >= pitch.size():
 		return false
 	deck.append(pitch[index])
+	_note("pitch", {"did": "took", "card": str(Content.card(pitch[index])["name"])})
 	pitch.clear()
 	return true
 
@@ -1091,6 +1137,7 @@ func punch_up(index: int) -> bool:
 	var made := Content.punch(deck[index])
 	if made.is_empty():
 		return false
+	_note("pitch", {"did": "punched up", "card": str(Content.card(deck[index])["name"])})
 	deck[index] = made
 	pitch.clear()
 	return true
@@ -1102,6 +1149,7 @@ func pitch_cut(card_id: String) -> bool:
 	if pitch.is_empty() or deck.size() <= Content.MIN_DECK or not deck.has(card_id):
 		return false
 	deck.erase(card_id)
+	_note("pitch", {"did": "cut", "card": str(Content.card(card_id)["name"])})
 	pitch.clear()
 	return true
 
@@ -1110,6 +1158,7 @@ func pitch_cut(card_id: String) -> bool:
 func pass_pitch() -> bool:
 	if pitch.is_empty():
 		return false
+	_note("pitch", {"did": "passed"})
 	pitch.clear()
 	budget += Content.PITCH_PASS
 	return true
@@ -1169,11 +1218,11 @@ func tier_data() -> Dictionary:
 ## any trade discount.
 func card_price(card_id: String) -> int:
 	var bulk := first_card_discount if _cards_bought == 0 else 0.0
-	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount) * (1.0 - bulk))
+	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount) * (1.0 - bulk) * (1.0 + price_markup))
 
 
 func sponsor_price(sponsor_id: String) -> int:
-	return roundi(int(Content.SPONSORS[sponsor_id]["price"]) * (1.0 - shop_discount) * (1.0 - sponsor_discount))
+	return roundi(int(Content.SPONSORS[sponsor_id]["price"]) * (1.0 - shop_discount) * (1.0 - sponsor_discount) * (1.0 + price_markup))
 
 
 ## What the shop charges to cut a card, and to stitch two.
@@ -1192,7 +1241,7 @@ func stitch_price() -> int:
 
 
 func gear_price(gear_id: String) -> int:
-	return roundi(int(Content.GEAR[gear_id]["price"]) * (1.0 - shop_discount))
+	return roundi(int(Content.GEAR[gear_id]["price"]) * (1.0 - shop_discount) * (1.0 + price_markup))
 
 
 ## Why `contestant` can't be given a prop, or "" if they can: it goes to a
@@ -1228,6 +1277,7 @@ func buy_card(card_id: String) -> bool:
 	budget -= price
 	_cards_bought += 1
 	deck.append(card_id)
+	_note("bought", {"card": str(Content.card(card_id)["name"]), "price": price})
 	held.erase(card_id)
 	return true
 
@@ -1238,6 +1288,7 @@ func buy_sponsor(sponsor_id: String) -> bool:
 		return false
 	budget -= price
 	sponsors.append(sponsor_id)
+	_note("signed", {"sponsor": str(Content.SPONSORS[sponsor_id]["name"]), "price": price})
 	return true
 
 
@@ -1266,6 +1317,7 @@ func stitch(host_index: int, donor_index: int) -> bool:
 	if made.is_empty():
 		return false
 	budget -= stitch_price()
+	_note("stitched", {"card": str(Content.card(deck[host_index])["name"]), "into_it": str(Content.card(deck[donor_index])["name"])})
 	deck[host_index] = made
 	deck.remove_at(donor_index)
 	return true
@@ -1280,4 +1332,5 @@ func cut_card(card_id: String) -> bool:
 	else:
 		budget -= cut_price()
 	deck.erase(card_id)
+	_note("cut", {"card": str(Content.card(card_id)["name"])})
 	return true

@@ -25,7 +25,7 @@ extends SceneTree
 ## It buys like a player who learns: cards it has found worth more than
 ## what the deck holds, and cuts its worst. It is slow (a few seconds a
 ## season), so the default is 30 seasons.
-##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N]
+##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N] [sweeps=N]
 ## "k" is how many copies each play is tried on (default 6). "risk" is the
 ## most chance of killing someone the bot will take on a play (0 to 1,
 ## default 1: it weighs every risk by what it pays and costs).
@@ -77,6 +77,10 @@ var _final_decks: Array[Dictionary] = []
 var _death_causes := {"its own plays": 0, "corridor": 0, "walking in": 0}
 
 
+## The sweeps level every season is played at ("sweeps=N").
+var _sweeps := 0
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := 30
@@ -87,6 +91,8 @@ func _initialize() -> void:
 			_tries = maxi(1, int(arg.substr(2)))
 		elif arg.begins_with("risk="):
 			_risk = clampf(float(arg.substr(5)), 0.0, 1.0)
+		elif arg.begins_with("sweeps="):
+			_sweeps = int(arg.substr(7))
 		elif Content.DECKS.has(arg):
 			_deck = arg
 	_fresh = args.has("fresh")
@@ -112,6 +118,7 @@ func _run(seasons: int) -> void:
 	var started := Time.get_ticks_msec()
 	for seed_value in range(1, seasons + 1):
 		var season := Season.new(seed_value, Profile.new() if _fresh else null, "standard", _deck)
+		season.apply_sweeps(_sweeps)
 		if not _pitch:
 			season.pitch_size = 0
 		var starting := season.deck.duplicate()

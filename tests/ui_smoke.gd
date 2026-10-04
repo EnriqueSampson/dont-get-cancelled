@@ -86,6 +86,23 @@ func _run_menu(path: String) -> void:
 	_flow.network.refresh()
 	var decks: HFlowContainer = _flow.network.get("_decks")
 	_check(decks.visible and _has_button(decks, "WET & WIRED") and (_flow.network.get("_info") as Label).text.contains("DECK: THE HOUSE DECK"), "the Network offers the decks bought, beside the format")
+	var sweeps_row: HFlowContainer = _flow.network.get("_sweeps_row")
+	_check(not sweeps_row.visible and not (_flow.network.get("_history") as Button).visible, "before a renewal there are no sweeps, and no history")
+	_flow.profile.renewals = 1
+	_flow.profile.history.append({"season": 1, "renewed": true, "deck": "house", "departments": ["surgery"], "sweeps": 0, "viewers": 900000, "deaths": 2, "royalties": 140, "episodes": [[150000, 115000], [90000, 170000]]})
+	_flow.network.refresh()
+	_check(sweeps_row.visible and _has_button(sweeps_row, "OFF") and _has_button(sweeps_row, "1") and not _has_button(sweeps_row, "2"), "after a renewal the Network offers the first level of sweeps")
+	_find_button(sweeps_row, "1").pressed.emit()
+	_check(int(_flow.network.get("_sweeps")) == 1 and (_flow.network.get("_info") as Label).text.contains("SWEEPS 1"), "and picking it says what it costs and pays")
+	_find_button(sweeps_row, "OFF").pressed.emit()
+	(_flow.network.get("_history") as Button).pressed.emit()
+	var page_text := "%s %s" % [(_flow.story.get("_title") as Label).text, (_flow.story.get("_text") as Label).text]
+	_check(_flow.story.visible and page_text.contains("SEASON HISTORY") and page_text.contains("RENEWED") and page_text.contains("Surgery"), "the history lists the seasons aired, with their decks and departments")
+	_flow.story.put_away()
+	_check(not _flow.story.visible and _flow.network.visible, "and puts away back to the Network")
+	_flow.profile.renewals = 0
+	_flow.profile.history.clear()
+	_flow.network.refresh()
 	_find_button(decks, "WET & WIRED").pressed.emit()
 	await process_frame
 	_find_button(_flow.network, "START SEASON 1 ▶").pressed.emit()

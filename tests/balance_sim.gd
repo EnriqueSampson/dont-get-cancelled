@@ -19,7 +19,8 @@ extends SceneTree
 ## and the butcher never. Name a deck (an id in Content.DECKS: "wired",
 ## "slowburn", ...) to start every season with it. The writers' pitch comes
 ## after every episode (the bots take the first card in it that hurts, or
-## pass); "nopitch" turns it off.
+## pass); "nopitch" turns it off. "sweeps=N" plays every season at that
+## level of the sweeps ladder (Content.SWEEPS).
 
 const BOTS: Array[String] = ["cautious", "gambler", "butcher"]
 ## Roughly what a living contestant brings in per later episode, in viewers.
@@ -38,6 +39,7 @@ var _route := 0
 ## The deck every season starts with, and whether the writers pitch.
 var _deck := "house"
 var _pitch := false
+var _sweeps := 0
 
 
 func _initialize() -> void:
@@ -50,6 +52,8 @@ func _initialize() -> void:
 	for arg in args:
 		if Content.DECKS.has(arg):
 			_deck = arg
+		elif arg.begins_with("sweeps="):
+			_sweeps = int(arg.substr(7))
 	if args.has("chairs4") or args.has("chairs5"):
 		_chairs.append_array(["agency", "chair4"])
 	if args.has("chairs5"):
@@ -86,6 +90,7 @@ func _run(bot: String, seasons: int) -> void:
 			profile = Profile.new()
 			profile.bought.append_array(_chairs)
 		var season := Season.new(seed_value, profile, "standard", _deck)
+		season.apply_sweeps(_sweeps)
 		season.plugs = 1 if _plug else 0
 		if not _pitch:
 			season.pitch_size = 0

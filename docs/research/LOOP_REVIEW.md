@@ -1,6 +1,58 @@
 # The core loop, reviewed (October 3, 2026)
 
-What the sims say about how an episode and a season play, what that means against the principles in `PRINCIPLES.md`, and what to try. Written to start the next phase of work; the roadmap's "The core loop pass" turns it into a plan.
+What the sims say about how an episode and a season play, what that means against the principles in `PRINCIPLES.md`, and what to try. Written to start the next phase of work; the roadmap's "The core loop pass" turns it into a plan. The pass is now built; the first section is where it left the game, and the rest is the review as it was before the pass.
+
+## After the pass (October 3, 2026, evening)
+
+All five steps are built (`ROADMAP.md` has an entry for each, with its numbers). This is the same review run again on the result, against each principle, and an answer to the question underneath it: is it fun?
+
+**The numbers now** (new showrunner, house deck, planner at 35% risk, 40 seasons, unless it says otherwise; the before column is this file's original review):
+
+| | Before the pass | Now |
+|---|---|---|
+| Renewed, never risks a kill | 19 of 40 | 18 (step 4) |
+| Renewed, up to 35% risk | 17 | **23** |
+| A season's shape (median episode against its target) | 3.5x, 2.6x, 2.9x, 2.5x, **1.3x** | 4.1x, 2.9x, 2.1x, 1.7x, **2.4x** |
+| Viewers from the jackpot / gasps / the buzz | 48% / 20% / none | 18% / 18% / **34%** |
+| Contested decisions that are obvious (best beats next by >35%) | 39% | 40% |
+| Two seasons' final decks share | 80% | **55%** (the cards they add: 20%) |
+| Plays that could kill | 6% | 8% |
+| A veteran (everything unlocked), up to 35% risk | 16 of 40 | sweeps 0: 23 of 30, sweeps 5: 16, sweeps 10: 9 |
+| The same, never risks a kill | | sweeps 0: 21 of 30, sweeps 5: 12, sweeps 10: 3 |
+
+### Against the principles
+
+1. **The fun part is the correct strategy: yes, now.** For a new showrunner the risk-taker renews 23 seasons to the careful player's 18, and at the top of the sweeps ladder the gap widens (the old gambler 20 to the old cautious bot's 5). This was the review's biggest problem and it is answered, by the sims. For a veteran it holds at every level of the ladder and widens as it climbs: 23 to 21 at sweeps 0, 16 to 12 at sweeps 5, 9 to 3 at sweeps 10.
+2. **Interesting decisions: no better.** Four decisions in five still have two plays worth making, but 40% of those are obvious, as before. The pass added decisions between episodes (departments, the pitch's punch-up and cut, the sweeps level), not inside one.
+3. **Input before output: mixed, and one step went backwards.** The roll is still the only output randomness, and the warning means one bad roll no longer ends a season. But since "rooms you find on the night" the player sees less before choosing (the next room is "? ? ?"), and the review's usual answer to output randomness, one-shot tools (a second take, a stunt double), was never built: step 3 became the engine instead.
+4. **Every card has its place: not yet.** Still dead in a new showrunner's hands: Medic Intern (played 3% of the times it's in hand), Flame Jet (4%), Sprinkler Test (7%), Rigged Coin (8%). Heals are still the strongest cards by what they lead to (Bandage Drone, Adrenaline Shot and Medic Intern add 115,000-150,000 viewers a play over carrying on without them), and a new showrunner's final deck averages 6.7 plain hits, 4.3 heals and no shock or bleeding cards at all. Part of that is the bot (it buys only what it has seen pay), but none of the pass's steps aimed at the families.
+5. **Good runs break the game: yes.** The buzz is a third of all viewers, the finale draws 2.4x its target (from 1.3x), and a veteran's best seasons pass a million viewers in an episode. This is the pass's biggest change in feel, if it reads on screen.
+6. **Small rule changes: yes.** Departments and their banners, decks, finales, formats, and now ten hardships: seasons share 55% of their cards, from 80%.
+7. **Make it personal: unchanged.** Legends are the one new thing that's yours for a season. The bigger ideas (dead stars as cards, contestants who remember) are still parked.
+8. **Afraid of boring: yes, now.** The sweeps ladder gives a veteran ten steps: the planner taking risks renews 77% of seasons at sweeps 0, about half at 5 and under a third at 10, and the careful one 10% at the top.
+9. **Fun is learning: better.** Set-ups that pay into the buzz, department banners and the ladder are all new patterns to find. Whether a player finds them or just sees more words is the next playtest's question.
+10. **Feeling first: the held breath is served best.** The scare jackpot, legends and the buzz all reward the near miss. The slow turn and the world that grows weren't touched by the pass.
+11. **Telegraph threats: half.** Cut-ins are shown, defiance shows its chance to act (DEFIANT, 60% TO ACT) but not what the act will be.
+12. **Soft failure: yes.** One warning a season, taken away again at sweeps 2.
+13. **Find problems with people: overdue.** Five steps of rule changes in one day, every one measured by bots and none played by a person. Nothing in this table can say whether it's fun.
+14. **Measure with care:** the planner takes the first two departments on offer, rarely punches up, and buys only cards it has seen pay, so it undersells the choices the pass added.
+
+### Is it fun?
+
+The honest answer is that a sim can't say, and nobody has played the game since the pass began. What can be said:
+
+- **The structure is now the genre's.** The risky line wins, a season compounds and can explode, no two seasons build the same, a bad night isn't the end, and a winner has a ladder to climb. Before the pass the game had the thrill (the playtest said so) inside a loop that punished chasing it. That contradiction is gone, which is the most important thing the pass could do for fun.
+- **The biggest risk to fun now is load, not balance.** Twenty-odd systems meet on one wall: the scare jackpot, legends, the buzz and its carry, banners, departments, overexposure, the close-up, defiance and its tiers, cut-ins, hazards, encounters, orders, finales, themes, growing sponsors, the pitch, spike and hold, stitching. A contestant's monitor can carry eight lines (SAFELY AT 1 HP, x10 if they survive a scare first, LEGEND, STAR, TERRIFIED, HITS COUNT x1.6, TAKES 4 OR 8, WORTH). Each was justified alone; together they may bury the one decision that was proven fun: this card, this person, this roll.
+- **The first two episodes are free.** A new showrunner's median first episode draws 4.1x its target and 35 of 40 pass it. The buzz makes those nights a build-up rather than nothing, and raising the targets was tried and hurt the risk-taker, but forty percent of a season with nothing at stake but the buzz is a long time to wait for the held breath.
+- **The decisions inside an episode didn't get deeper.** The pass made the right play pay better; it didn't make the right play harder to find.
+
+**What to do next, in order:**
+
+1. **A playtest of the pass,** with the season logs read afterwards (they're in the folder beside the save now). The questions: is BUZZ x1.40 felt as it builds? Does "x10 if they survive a scare first" make you take the scare, or read as a penalty? Do you read the banner on a card? Which words on the monitors did you never look at?
+2. **A readability pass** from what that playtest says: fewer, bigger words on a contestant's monitor, and the rest on hover.
+3. **Something at stake early:** episodes 1 and 2 could pay more for a hit and a smash (into the buzz or the shop), so the easy targets aren't the only thing on the line.
+4. **One-shot tools and defiance intents** (C11 and D16 below), the two fundamentals still missing, both answers to principle 3.
+5. **The families:** heals that cost more, a reason to bleed and shock in a new showrunner's deck.
 
 ## How it was tested
 
