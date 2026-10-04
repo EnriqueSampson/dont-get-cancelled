@@ -182,8 +182,8 @@ const RETIRED: Array[String] = ["cameratwo", "press", "tabloid", "agent", "swimw
 ## The kit of production tools a season can hold (Season.kit).
 const KIT_SIZE := 3
 const RATINGS_TIERS: Array[Dictionary] = [
-	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "buzz": 0.05, "text": "one free reroll in the shop, and next week's buzz starts 5% higher"},
-	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "tool": true, "buzz": 0.1, "text": "one free reroll, one more card on offer, a tool for your kit, and next week's buzz starts 10% higher"},
+	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "buzz": 0.05, "text": "next week's buzz starts 5% higher, and the shop's first reroll is free if it's open"},
+	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "tool": true, "buzz": 0.1, "shop": true, "text": "the shop opens tonight, shop night or not, with one more card on offer and a free reroll; a tool for your kit; and next week's buzz starts 10% higher"},
 ]
 ## A new showrunner's first day (Season.first_day): the hand their first
 ## room is dealt, the three contestants waiting for them (one Lucky, to

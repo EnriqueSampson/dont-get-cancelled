@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes, _test_shop_nights]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -3005,3 +3005,45 @@ func _solo_man() -> Contestant:
 	man.max_nerve = Content.Solo.MAX_NERVE
 	man.nerve = man.max_nerve
 	return man
+
+
+func _test_shop_nights() -> void:
+	# One idea a night is a shop night, the same each time it's asked.
+	var season := Season.new(61, Profile.new())
+	var nights := season.routes()
+	var marked := nights.filter(func(night: Dictionary) -> bool: return night.get("shop", false))
+	_check(marked.size() == 1 and season.routes() == nights, "one of the three ideas on the storyboard is a shop night")
+	var shop_at := nights.find(marked[0])
+	var other := (shop_at + 1) % nights.size()
+	# Not that one: no shop after it.
+	season.choose_route(other)
+	var episode := season.begin_episode()
+	for contestant in episode.contestants:
+		contestant.spectacle = 0.0
+	var results := season.end_episode()
+	_check(season.state != Season.State.PLAYING or (results["tier"] as Dictionary).has("shop") or not season.shop_open, "after a night that wasn't a shop night the shop is shut")
+	# That one: the shop opens after it, and stays open through a save.
+	var shopper := Season.new(61, Profile.new())
+	shopper.choose_route(shop_at)
+	shopper.begin_episode()
+	shopper.end_episode()
+	_check(shopper.state != Season.State.PLAYING or shopper.shop_open, "after a shop night the shop is open")
+	shopper.shop_open = true
+	var saved := Season.from_dict(JSON.parse_string(JSON.stringify(shopper.to_dict())), Profile.new())
+	_check(saved.shop_open, "and a season saved in it comes back to it")
+	saved.begin_episode()
+	_check(not saved.shop_open, "and it shuts when the next episode starts")
+	# A save from before shop nights had a shop after every episode.
+	var old := shopper.to_dict()
+	old.erase("shop_open")
+	old["shop_pending"] = true
+	_check(Season.from_dict(JSON.parse_string(JSON.stringify(old)), Profile.new()).shop_open, "an older save left in the shop still has its shop")
+	# A smash opens it whatever the night; the finale has no shop night.
+	_check(bool(Content.RATINGS_TIERS[1].get("shop", false)) and not Content.RATINGS_TIERS[0].has("shop"), "a smash opens the shop, a hit doesn't")
+	var last := Season.new(62, Profile.new())
+	last.episode_index = last.episode_count() - 1
+	_check(not last.routes()[0].has("shop"), "the finale is never a shop night")
+	var first := Season.first_day_season(Profile.new())
+	_check(first.routes().size() == 1 and first.routes()[0].get("shop", false), "a new showrunner's first day is a shop night, so the shop is seen early")
+	_finished = true
+

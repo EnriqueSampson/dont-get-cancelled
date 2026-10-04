@@ -186,6 +186,11 @@ var backstage_seen: Array[String] = []
 ## An episode has just ended and the player hasn't left its shop yet. Saved
 ## with the season, so a game closed in the shop comes back to the shop.
 var shop_pending := false
+## The studio shop is open between these two episodes: the one just played
+## was a shop night (a route marked "shop" in routes()). Saved with the
+## season. `shop_night` is whether tonight's episode is one.
+var shop_open := false
+var shop_night := false
 ## What a backstage choice arranged for the next episode: viewers already
 ## watching when it opens, and a share added to (or taken off) its target.
 var head_start := 0
@@ -664,7 +669,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
-		"stays_left": stays_left, "warnings": warnings, "sweeps": sweeps, "log": log, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
+		"stays_left": stays_left, "warnings": warnings, "sweeps": sweeps, "log": log, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "shop_open": shop_open, "shop_night": shop_night, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
 		"deck_kit": deck_kit, "kit": kit, "pitch": pitch, "spiked": spiked, "held": held, "solo_record": solo_record,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
@@ -706,6 +711,9 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	if not Content.BACKSTAGE.has(season.backstage_event):
 		season.backstage_event = ""
 	season.shop_pending = bool(data.get("shop_pending", false))
+	# A season saved before shop nights had a shop after every episode.
+	season.shop_open = bool(data.get("shop_open", season.shop_pending))
+	season.shop_night = bool(data.get("shop_night", false))
 	season.stays_left = int(data.get("stays_left", season.stays_left))
 	# The hardships are worked out again; the cast was saved with theirs.
 	season.apply_sweeps(int(data.get("sweeps", 0)))
@@ -783,6 +791,11 @@ func routes() -> Array[Dictionary]:
 		out.append({"name": Content.ROUTE_NAMES[danger], "rooms": rooms, "themes": themes, "danger": danger, "head_start": early})
 	if first_day and episode_index == 0:
 		out[0]["rooms"] = Content.FIRST_DAY_ROOMS.duplicate()
+	# One idea a night is a shop night: the studio shop opens after it. There
+	# is nothing to shop for after the finale. The first day's one idea is a
+	# shop night, so a new showrunner sees the shop once early.
+	if not is_finale():
+		out[0 if out.size() == 1 else dice.randi_range(0, out.size() - 1)]["shop"] = true
 	return out
 
 
@@ -989,6 +1002,8 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
+	shop_night = bool(night.get("shop", false))
+	shop_open = false
 	head_start += int(night["head_start"])
 	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards + kit, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": false, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": false, "deck_rule": deck_rule(), "departments": departments}
 	first_hand.clear()
@@ -1141,6 +1156,8 @@ func end_episode() -> Dictionary:
 	order_target = 0.0
 	backstage_event = _roll_backstage() if state == State.PLAYING else ""
 	shop_pending = state == State.PLAYING
+	# After a shop night, or a smash.
+	shop_open = state == State.PLAYING and (shop_night or bool(reached.get("shop", false)))
 	pitch.clear()
 	if state == State.PLAYING:
 		pitch = _roll_pitch()

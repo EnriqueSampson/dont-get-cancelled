@@ -25,7 +25,7 @@ extends SceneTree
 ## It buys like a player who learns: cards it has found worth more than
 ## what the deck holds, and cuts its worst. It is slow (a few seconds a
 ## season), so the default is 30 seasons.
-##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N] [sweeps=N] [oneman] [carry]
+##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [shops] [deck id] [k=N] [sweeps=N] [oneman] [carry]
 ## "k" is how many copies each play is tried on (default 6). "risk" is the
 ## most chance of killing someone the bot will take on a play (0 to 1,
 ## default 1: it weighs every risk by what it pays and costs).
@@ -46,6 +46,9 @@ var _pitch := false
 ## What the bot did with the writers' pitches: {take, cut, punch, pass}.
 var _pitches := {}
 var _route := 0
+## Takes the shop night whenever there is one ("shops"), instead of the
+## route `_route` names.
+var _shopper := false
 var _deck := "house"
 var _tries := 6
 var _risk := 1.0
@@ -109,6 +112,7 @@ func _initialize() -> void:
 		_carried = Profile.new()
 	_pitch = not args.has("nopitch")
 	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
+	_shopper = args.has("shops")
 	_rng.seed = 12345
 	_run(seasons)
 	quit()
@@ -139,6 +143,11 @@ func _run(seasons: int) -> void:
 			var index := season.episode_index
 			episodes += 1
 			season.choose_route(_route)
+			if _shopper:
+				var nights := season.routes()
+				for night_index in range(nights.size()):
+					if nights[night_index].get("shop", false):
+						season.choose_route(night_index)
 			var episode := season.begin_episode()
 			_episodes_left = season.episode_count() - 1 - season.episode_index
 			_play_episode(episode)
@@ -453,6 +462,9 @@ func _shop(season: Season) -> void:
 			else:
 				season.pass_pitch()
 				_note_pitch("pass")
+	# The shop (and its cutting room) is open only after a shop night.
+	if not season.shop_open:
+		return
 	var offers := season.shop_offers()
 	if not str(offers["sponsor"]).is_empty():
 		season.buy_sponsor(str(offers["sponsor"]))
@@ -548,7 +560,7 @@ func _kinds(deck: Array[String]) -> Dictionary:
 
 
 func _report(seasons: int, renewed: int, deaths: int, episodes: int, viewers: Array[Array], targets: Array[int], passed: Array[int], took: int) -> void:
-	print("== loop report: %d seasons, %s, deck %s%s%s, %d tries a play, takes up to %d%% kill chance (%.1f s a season) ==" % [seasons, "new showrunner" if _fresh else "everything unlocked", _deck, ", pitch" if _pitch else "", [", regular route", ", risky route", ", dangerous route"][_route], _tries, roundi(_risk * 100.0), took / 1000.0 / maxi(1, seasons)])
+	print("== loop report: %d seasons, %s, deck %s%s%s, %d tries a play, takes up to %d%% kill chance (%.1f s a season) ==" % [seasons, "new showrunner" if _fresh else "everything unlocked", _deck, ", pitch" if _pitch else "", [", regular route", ", risky route", ", dangerous route"][_route] + (", shop nights" if _shopper else ""), _tries, roundi(_risk * 100.0), took / 1000.0 / maxi(1, seasons)])
 	print("renewed %d of %d  ·  %.2f deaths an episode (%s)" % [renewed, seasons, deaths / float(maxi(1, episodes)), ", ".join(_death_causes.keys().map(func(key: String) -> String: return "%s %d" % [key, int(_death_causes[key])]))])
 	for index in range(viewers.size()):
 		var list: Array = viewers[index]

@@ -132,6 +132,8 @@ func _run_menu(path: String) -> void:
 		_flow.episode.next_room()
 	_flow.call("_wrap_episode")
 	_flow.season.budget = 123
+	# Tonight was a shop night.
+	_flow.season.shop_open = true
 	_flow.call("_unhandled_input", escape)
 	_check(_flow.menu.visible and str(_flow.menu.get("_pause_warning")).is_empty(), "in the shop there is nothing to lose by leaving")
 	_flow.menu.title_requested.emit()
@@ -583,8 +585,9 @@ func _run(path: String) -> void:
 			_flow.call("_open_network", {})
 			_check(_flow.story.visible and (_flow.story.get("_title") as Label).text == "THE LAST BROADCAST", "on the flat screen an ending's note comes straight up")
 	if _flow.season.state == Season.State.PLAYING:
-		_check(_has_button(_flow.overlay, "TO THE SHOP  ·  $%d ▶" % _flow.season.budget) and _flow.overlay.get("_shop") == null, "the ratings lead on to the shop, a page of its own")
-		_flow.overlay.call("_show_shop")
+		_check(_flow.overlay.get("_start") != null and (_flow.overlay.get("_shop") != null) == _flow.season.shop_open and _has_button(_flow.overlay, "PASS  +$%d" % Content.PITCH_PASS), "the ratings, the pitch, the casting call and the storyboard are one page, with the shop on it only after a shop night")
+		_flow.season.shop_open = true
+		_flow.overlay.show_between(_flow.season)
 		_flow.season.budget = 200
 		_flow.season.deck.assign(["blade", "razor", "pit", "pit", "pit", "laser", "laser", "flame", "bandage", "frost"])
 		var offers: Dictionary = _flow.overlay.get("_offers").duplicate(true)
@@ -693,7 +696,7 @@ func _run_one_man(path: String) -> void:
 	_check(_flow.profile.formats().has(Content.Solo.FORMAT), "the One-Man Show is on the Network")
 	_flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
 	await process_frame
-	_check(_flow.season.is_solo() and _flow.overlay.visible and _has_button(_flow.overlay, "◀  THE CASTING CALL") and not _find_button(_flow.overlay, "◀  THE CASTING CALL").visible, "a season of his opens on tonight's storyboard, not a casting call")
+	_check(_flow.season.is_solo() and _flow.overlay.visible and _has_button(_flow.overlay, "START THE EPISODE ▶") and not (_flow.overlay.get("_start") as Button).disabled, "a season of his opens on tonight's storyboard, with nobody to cast")
 	_flow.call("_start_episode")
 	var man := _flow.episode.him()
 	_flow.episode.hand.assign(["jumpscare", "dangle"])

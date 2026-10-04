@@ -272,6 +272,9 @@ func _shop(season: Season) -> void:
 				break
 		if not taken:
 			season.pass_pitch()
+	# The shop is open only after a shop night.
+	if not season.shop_open:
+		return
 	var offers := season.shop_offers()
 	if not str(offers["sponsor"]).is_empty():
 		season.buy_sponsor(str(offers["sponsor"]))

@@ -1,10 +1,11 @@
 class_name ResultsOverlay
 extends ColorRect
 
-## What comes up between episodes, a page at a time: the ratings and the
-## shop, whatever has come up backstage, then the casting call for the next
-## episode. A season opens on the casting call alone and ends on the ratings
-## alone.
+## What comes up between episodes, all on one page: the ratings, the
+## writers' pitch, the studio shop (after a shop night only), whatever has
+## come up backstage, the casting call and the storyboard for the next
+## episode, with one START at the foot. A season opens on the casting call
+## and the storyboard, and ends on the ratings alone.
 
 ## The player has cast the next episode: `picks` are the newcomers chosen.
 signal next_episode(picks: Array[Contestant])
@@ -74,6 +75,16 @@ var _gear_bought := false
 ## The shop's tool has been bought on this visit.
 var _tool_bought := false
 var _gear_pick := ""
+## The ratings this page opens on ({} when it opens without them: a new
+## season, or a season picked up again), and what came of a backstage
+## choice made on it ({name, label, after}, or {}).
+var _results := {}
+var _backstage_result := {}
+## The way on from the page, at its foot: disabled until the casting call's
+## chairs are filled.
+var _start: Button
+## Where the page was scrolled to when the deck wall opened over it.
+var _deck_scroll := 0
 
 
 func _init() -> void:
@@ -123,7 +134,39 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 	_season = season
 	_stitch_host = -1
 	_stitch_donor = -1
+	if season.state == Season.State.PLAYING:
+		_results = results
+		_receipt = note
+		_begin_visit()
+		_compose()
+		visible = true
+		return
+	_results = {}
 	_clear()
+	_add_ratings(results)
+	var stars := PackedStringArray()
+	for contestant in season.group:
+		if contestant.is_alive() and contestant.is_star():
+			stars.append(contestant.display_name)
+	var summary := "%d episodes aired  ·  %s viewers in total  ·  %d contestants lost" % [season.episode_index + (1 if season.state == Season.State.RENEWED else 0), LiveBadge.format_count(season.total_viewers), season.deaths]
+	if not stars.is_empty():
+		summary += "\nStill standing: %s. They keep asking who owns the network." % ", ".join(stars)
+	_note(summary, BroadcastTheme.MUTED)
+	if not report.is_empty():
+		var entry: Dictionary = report["entry"]
+		_note("The Network pays %d royalties for it%s." % [int(report["royalties"]), ", and will rerun it for %s an hour" % VitalsPanel.number(snappedf(float(entry["rate"]), 0.1)) if report["kept"] else ""], BroadcastTheme.SAFE)
+		if int(report.get("daily_bonus", 0)) > 0:
+			_note("That was today's broadcast: %d of those royalties are for showing up." % int(report["daily_bonus"]), BroadcastTheme.SAFE)
+		if report.get("show_trust", false) and int(report["trust"]) > 0:
+			_note("The contestants remember how you ran it: +%d trust." % int(report["trust"]), BroadcastTheme.MAGENTA.lightened(0.3))
+	_button("BACK TO THE NETWORK ▶", func() -> void: season_over.emit())
+	visible = true
+
+
+## The top of the page: how the episode `results` added up, against its
+## target, and what it means for the season.
+func _add_ratings(results: Dictionary) -> void:
+	var season := _season
 	match season.state:
 		Season.State.CANCELLED:
 			_heading("CANCELLED", 54, BroadcastTheme.DANGER)
@@ -204,40 +247,24 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 			_note("+$%d budget  ·  he heals %d%% and sleeps off half his nerves  ·  his trust: %d" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0), int(season.solo_record.get("trust", 0))], BroadcastTheme.MUTED)
 		else:
 			_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
-		_receipt = note
-		_button("TO THE SHOP  ·  $%d ▶" % season.budget, _show_shop)
-	else:
-		var stars := PackedStringArray()
-		for contestant in season.group:
-			if contestant.is_alive() and contestant.is_star():
-				stars.append(contestant.display_name)
-		var summary := "%d episodes aired  ·  %s viewers in total  ·  %d contestants lost" % [season.episode_index + (1 if season.state == Season.State.RENEWED else 0), LiveBadge.format_count(season.total_viewers), season.deaths]
-		if not stars.is_empty():
-			summary += "\nStill standing: %s. They keep asking who owns the network." % ", ".join(stars)
-		_note(summary, BroadcastTheme.MUTED)
-		if not report.is_empty():
-			var entry: Dictionary = report["entry"]
-			_note("The Network pays %d royalties for it%s." % [int(report["royalties"]), ", and will rerun it for %s an hour" % VitalsPanel.number(snappedf(float(entry["rate"]), 0.1)) if report["kept"] else ""], BroadcastTheme.SAFE)
-			if int(report.get("daily_bonus", 0)) > 0:
-				_note("That was today's broadcast: %d of those royalties are for showing up." % int(report["daily_bonus"]), BroadcastTheme.SAFE)
-			if report.get("show_trust", false) and int(report["trust"]) > 0:
-				_note("The contestants remember how you ran it: +%d trust." % int(report["trust"]), BroadcastTheme.MAGENTA.lightened(0.3))
-		_button("BACK TO THE NETWORK ▶", func() -> void: season_over.emit())
-	visible = true
 
 
-## Opens on the casting call alone, for a season's first episode.
+## Opens on the casting call and the storyboard, for a season's first
+## episode.
 func show_casting(season: Season) -> void:
 	_season = season
 	# A new season is nobody's first day.
 	if not season.first_day:
 		producer_notes = {}
-	_show_casting()
+	_results = {}
+	_receipt = ""
+	_begin_visit()
+	_compose()
 	visible = true
 
 
 ## A new season's first page: pick two of the three departments on offer,
-## then on to the casting call.
+## then on to the casting call and the storyboard.
 func show_departments(season: Season) -> void:
 	_season = season
 	producer_notes = {}
@@ -322,57 +349,120 @@ func _show_departments() -> void:
 	go.disabled = picks.size() != Content.SEASON_DEPARTMENTS
 	go.pressed.connect(func() -> void:
 		if _season.choose_departments(picks):
-			_show_casting())
+			_results = {}
+			_receipt = ""
+			_begin_visit()
+			_compose())
 	_footer.add_child(go)
 
 
-## Opens wherever a season picked up between episodes had got to: the shop
-## if it hadn't been left yet, then whatever has come up backstage, then
-## the casting call. `note` is anything written on the shop's receipt.
+## Opens the page between episodes for a season picked up between them.
+## `note` is anything written on the shop's receipt.
 func show_between(season: Season, note := "") -> void:
 	_season = season
 	_stitch_host = -1
 	_stitch_donor = -1
-	if season.shop_pending:
-		_receipt = note
-		_show_shop()
-	elif not season.backstage_event.is_empty():
-		_show_backstage()
-	else:
-		_show_casting()
+	_results = {}
+	_receipt = note
+	_begin_visit()
+	_compose()
 	visible = true
 
 
-## The page after the ratings: the writers' pitch, if there is one, the
-## shop, and the way on.
-func _show_shop() -> void:
-	_stitch_host = -1
-	_stitch_donor = -1
-	_clear()
-	_note("Episode %d is in the can. Episode %d is next: %s viewers to beat." % [_season.episode_index, _season.episode_index + 1, LiveBadge.format_count(_season.target())], BroadcastTheme.MUTED)
-	_add_shop(_receipt)
-
-
-## The shop and the way on from it, at the foot of the page.
-func _add_shop(note: String) -> void:
-	_pitch_box = null
+## A new visit to the page: nothing answered on it yet, and the shop's
+## offers drawn once, if it is open.
+func _begin_visit() -> void:
 	_pitch_result = ""
-	if not _season.pitch.is_empty():
+	_backstage_result = {}
+	if _season.shop_open:
+		_roll_offers()
+	else:
+		_offers = {}
+
+
+## Builds the whole page. `keep_scroll` keeps it where it was scrolled to,
+## for a page rebuilt by something done on it.
+func _compose(keep_scroll := false) -> void:
+	_clear(keep_scroll)
+	# A page for reading and choosing: the music steps back.
+	SoundBoard.hush_music(true)
+	if not _results.is_empty():
+		_add_ratings(_results)
+	elif _season.episode_index > 0:
+		_note("Episode %d is in the can. Episode %d is next: %s viewers to beat." % [_season.episode_index, _season.episode_index + 1, LiveBadge.format_count(_season.target())], BroadcastTheme.MUTED)
+	if not _receipt.is_empty():
+		_note(_receipt, BroadcastTheme.MAGENTA.lightened(0.3))
+	_pitch_box = null
+	if not _season.pitch.is_empty() or not _pitch_result.is_empty():
+		_rule()
 		_pitch_box = VBoxContainer.new()
 		_pitch_box.add_theme_constant_override("separation", 6)
 		_box.add_child(_pitch_box)
 		_build_pitch()
-	_shop = VBoxContainer.new()
-	_shop.add_theme_constant_override("separation", 6)
-	_box.add_child(_shop)
-	_roll_offers()
-	_build_shop()
-	if not note.is_empty():
-		_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
-	if _season.backstage_event.is_empty():
-		_button(_onward(), _show_casting)
+	_shop = null
+	if _season.shop_open and not _offers.is_empty():
+		_rule()
+		_shop = VBoxContainer.new()
+		_shop.add_theme_constant_override("separation", 6)
+		_box.add_child(_shop)
+		_build_shop()
+	if not _season.backstage_event.is_empty() or not _backstage_result.is_empty():
+		_rule()
+		_add_backstage()
+	_start = Button.new()
+	_start.custom_minimum_size = Vector2(0, 54)
+	_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start.add_theme_font_size_override("font_size", 24)
+	_start.pressed.connect(func() -> void:
+		var picks := _picks.duplicate()
+		_picks.clear()
+		next_episode.emit(picks))
+	if not _season.is_solo():
+		_rule()
+		_add_casting()
+	_rule()
+	_add_routes()
+	_footer.add_child(_start)
+	_update_start()
+
+
+## Says on START what it waits for: newcomers still to pick, or nothing.
+func _update_start() -> void:
+	if _start == null or not is_instance_valid(_start):
+		return
+	var missing := 0 if _season.is_solo() else mini(_season.open_slots(), _season.casting_call().size()) - _picks.size()
+	_start.disabled = missing > 0
+	if missing > 0:
+		_start.text = "PICK %d MORE NEWCOMER%s" % [missing, "" if missing == 1 else "S"]
 	else:
-		_button("BACKSTAGE ▶", _show_backstage)
+		_start.text = "START THE FINALE ▶" if _season.is_finale() else "START THE EPISODE ▶"
+
+
+## The names the page's parts had when they were pages of their own. Each
+## builds the one page now.
+func _show_shop() -> void:
+	_compose()
+
+
+func _show_casting() -> void:
+	_compose()
+
+
+func _show_routes() -> void:
+	_compose()
+
+
+func _show_backstage() -> void:
+	_compose()
+
+
+## A line between two parts of the page.
+func _rule() -> void:
+	if _box.get_child_count() == 0:
+		return
+	var line := HSeparator.new()
+	line.add_theme_constant_override("separation", 14)
+	_box.add_child(line)
 
 
 # --- The shop ----------------------------------------------------------------------
@@ -439,12 +529,10 @@ func _open_pitch_wall(mode: String) -> void:
 
 
 ## The pitch has been answered from the deck wall: say so, and go back to
-## the shop.
+## the page.
 func _pitch_answered(result: String) -> void:
 	_pitch_result = result
 	_close_deck()
-	if _pitch_box != null and is_instance_valid(_pitch_box):
-		_build_pitch()
 
 
 func _roll_offers() -> void:
@@ -460,6 +548,8 @@ func _roll_offers() -> void:
 
 
 func _build_shop() -> void:
+	if _shop == null or not is_instance_valid(_shop):
+		return
 	for child in _shop.get_children():
 		_shop.remove_child(child)
 		child.queue_free()
@@ -748,6 +838,7 @@ func _build_deck() -> void:
 func _show_deck() -> void:
 	if _deck != null:
 		return
+	_deck_scroll = _scroll.scroll_vertical
 	for child in _box.get_children():
 		if child is Control and (child as Control).visible:
 			_parked.append(child)
@@ -763,22 +854,16 @@ func _show_deck() -> void:
 	_build_deck_wall()
 
 
-## Shuts the deck wall and puts the shop back.
+## Shuts the deck wall and puts the page back.
 func _close_deck() -> void:
 	if _deck == null:
 		return
-	_box.remove_child(_deck)
-	_deck.queue_free()
-	_deck = null
-	for child in _parked:
-		if is_instance_valid(child):
-			child.visible = true
-	_parked.clear()
-	_footer.visible = true
 	_deck_mode = "look"
 	_stitch_host = -1
 	_stitch_donor = -1
-	_build_shop()
+	# The page is built again under it: the deck and the budget have changed.
+	_compose()
+	_scroll.set_deferred("scroll_vertical", _deck_scroll)
 
 
 ## Rebuilds whichever of the deck wall and the shop is showing.
@@ -1023,14 +1108,17 @@ func _cut_inspected() -> void:
 
 # --- Backstage ---------------------------------------------------------------------
 
-## The page between the shop and the casting call, when something has come
-## up backstage: what it is, and the choices.
-func _show_backstage() -> void:
-	_season.shop_pending = false
-	_clear()
+## Whatever has come up backstage: what it is, and the choices; or, once
+## one is made, what came of it.
+func _add_backstage() -> void:
+	if not _backstage_result.is_empty():
+		_note("BACKSTAGE  ·  %s" % _backstage_result["name"], BroadcastTheme.MUTED)
+		_heading(str(_backstage_result["label"]), 26, BroadcastTheme.GOLD)
+		_note(str(_backstage_result["after"]), BroadcastTheme.TEXT)
+		return
 	var story := _season.backstage_story()
 	_note("BACKSTAGE  ·  BEFORE EPISODE %d  ·  BUDGET $%d" % [_season.episode_index + 1, _season.budget], BroadcastTheme.MUTED)
-	_heading(str(story["name"]), 36, BroadcastTheme.GOLD)
+	_heading(str(story["name"]), 26, BroadcastTheme.GOLD)
 	_note(str(story["text"]), BroadcastTheme.TEXT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -1046,39 +1134,22 @@ func _show_backstage() -> void:
 		tile.pressed.connect(_on_backstage.bind(index))
 
 
-## The player has picked a backstage option: say what came of it.
+## The player has picked a backstage option: the page says what came of it.
 func _on_backstage(option: int) -> void:
 	var label := str(_season.backstage_options()[option]["label"])
 	var story := _season.backstage_story()
 	var after := _season.resolve_backstage(option)
 	if after.is_empty():
 		return
-	_clear()
-	_note("BACKSTAGE  ·  %s" % story["name"], BroadcastTheme.MUTED)
-	_heading(label, 36, BroadcastTheme.GOLD)
-	_note(after, BroadcastTheme.TEXT)
-	_button(_onward(), _show_casting)
+	_backstage_result = {"name": story["name"], "label": label, "after": after}
+	_compose(true)
 
 
 # --- The casting call --------------------------------------------------------------
 
-## The second page: who comes back, and who joins.
-## The way on from the shop and backstage: the casting call, or in the
-## One-Man Show, which casts nobody, tonight's episode.
-func _onward() -> String:
-	return "TONIGHT'S EPISODE ▶" if _season.is_solo() else "TO THE CASTING CALL ▶"
-
-
-func _show_casting() -> void:
-	# The One-Man Show has nobody to cast: on to tonight's episode.
-	if _season.is_solo():
-		_show_routes()
-		return
-	_season.shop_pending = false
-	# A page for reading and choosing: the music steps back.
-	SoundBoard.hush_music(true)
-	_clear()
-	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 32, BroadcastTheme.CYAN)
+## Who comes back, and who joins: the green room and the stage door.
+func _add_casting() -> void:
+	_heading("CASTING CALL  ·  EPISODE %d" % (_season.episode_index + 1), 26, BroadcastTheme.CYAN)
 	if producer_notes.has("casting"):
 		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["casting"])))
 	var returning := _season.group.filter(func(contestant: Contestant) -> bool: return contestant.is_alive())
@@ -1127,9 +1198,6 @@ func _show_casting() -> void:
 	detail.add_theme_font_size_override("font_size", 13)
 	detail.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 	_box.add_child(detail)
-	var go := Button.new()
-	go.custom_minimum_size = Vector2(0, 54)
-	go.add_theme_font_size_override("font_size", 24)
 	# Who is in each chair: the survivors, then whoever has been picked, then
 	# nobody yet.
 	var seat := func(title: String, about: String, ink: Color) -> VBoxContainer:
@@ -1152,8 +1220,7 @@ func _show_casting() -> void:
 		return column
 	var update := func() -> void:
 		door.text = "AT THE STAGE DOOR  ·  PICK %d NEWCOMER%s  ·  %d CHOSEN" % [open, "" if open == 1 else "S", _picks.size()] if open > 0 else "AT THE STAGE DOOR  ·  NO EMPTY CHAIRS: WRITE SOMEONE OUT TO MAKE ROOM"
-		go.text = ("THE SEASON FINALE ▶" if _season.is_finale() else "TONIGHT'S EPISODE ▶") if _picks.size() == open else "PICK %d MORE" % (open - _picks.size())
-		go.disabled = _picks.size() != open
+		_update_start()
 		for child in chairs.get_children():
 			chairs.remove_child(child)
 			child.queue_free()
@@ -1187,12 +1254,12 @@ func _show_casting() -> void:
 				bribe.disabled = _season.budget < price
 				bribe.pressed.connect(func() -> void:
 					if _season.bribe(contestant):
-						_show_casting())
+						_compose(true))
 			var out := _chip(row, "WRITE OUT")
 			out.tooltip_text = "They go home alive, and a newcomer takes their place.%s" % (" The agency pays $%d for the contract." % _season.write_out_pay if _season.write_out_pay > 0 else "")
 			out.pressed.connect(func() -> void:
 				if _season.write_out(contestant):
-					_show_casting())
+					_compose(true))
 		for pick: Contestant in _picks:
 			sitting.append({"contestant": pick, "new": true})
 			seat.call(pick.display_name.to_upper(), "NEW  ·  HP %d  ·  %s" % [pick.max_hp, pick.perk_name() if pick.perk != "plain" else "no perk"], BroadcastTheme.GOLD)
@@ -1272,32 +1339,26 @@ func _show_casting() -> void:
 		again.pressed.connect(func() -> void:
 			if _season.recast():
 				_picks.clear()
-				_show_casting())
-		again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_footer.add_child(again)
-	# The casting call leads to the choice of tonight's episode, and that to
-	# the episode. The picks are kept until then, in case of a change of mind.
-	go.pressed.connect(_show_routes)
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer.add_child(go)
+				_compose(true))
+		again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_box.add_child(again)
 	update.call()
 
 
-## The page after the casting call: the storyboard. Three ideas for tonight's
+## The foot of the page: the storyboard. Three ideas for tonight's
 ## episode are pinned to a board, each a sheet of paper with the night's
 ## themes written on it and a sticky
 ## note saying how many viewers are already watching. One is picked. On the
 ## finale there is one sheet and no choice: the finale's rule, in full.
 ## Before that, the finale to come is named, so it can be planned for.
-func _show_routes() -> void:
-	_clear()
+func _add_routes() -> void:
 	var finale := _season.finale_data()
 	var last := _season.is_finale()
-	_heading("THE SEASON FINALE" if last else "THE STORYBOARD  ·  EPISODE %d" % (_season.episode_index + 1), 40, BroadcastTheme.DANGER.lightened(0.2) if last else BroadcastTheme.CYAN)
+	_heading("THE SEASON FINALE" if last else "THE STORYBOARD  ·  EPISODE %d" % (_season.episode_index + 1), 30, BroadcastTheme.DANGER.lightened(0.2) if last else BroadcastTheme.CYAN)
 	if producer_notes.has("routes"):
 		_box.add_child(ShowFlow.CoachOverlay.note(str(producer_notes["routes"])))
 	if not last:
-		_note("Three ideas for tonight are pinned up. Pick the one we shoot. A harder night starts with viewers already watching, and they count like any others.", BroadcastTheme.MUTED)
+		_note("Three ideas for tonight are pinned up. Pick the one we shoot. A harder night starts with viewers already watching, and they count like any others. One is a shop night: the studio shop opens after it.", BroadcastTheme.MUTED)
 	var board := PanelContainer.new()
 	var cork := StyleBoxFlat.new()
 	cork.bg_color = Color("4a3728")
@@ -1382,6 +1443,26 @@ func _show_routes() -> void:
 			early.add_theme_color_override("font_color", DeskPanel.RED_INK)
 			sticky.add_child(early)
 			column.add_child(sticky)
+		if night.get("shop", false):
+			var tag := PanelContainer.new()
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var tag_paper := StyleBoxFlat.new()
+			tag_paper.bg_color = Color("9fe3c0")
+			tag_paper.set_content_margin_all(4)
+			tag_paper.content_margin_left = 10
+			tag_paper.content_margin_right = 10
+			tag_paper.shadow_color = Color(0, 0, 0, 0.25)
+			tag_paper.shadow_size = 2
+			tag.add_theme_stylebox_override("panel", tag_paper)
+			var open := Label.new()
+			open.text = "SHOP NIGHT: the shop opens after it"
+			open.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			open.add_theme_font_override("font", DeskPanel.MARKER_FONT)
+			open.add_theme_font_size_override("font_size", 13)
+			open.add_theme_color_override("font_color", DeskPanel.INK)
+			tag.add_child(open)
+			column.add_child(tag)
 		var gap := Control.new()
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1406,24 +1487,6 @@ func _show_routes() -> void:
 			_pick_route(index))
 	if not last:
 		_note("The season finale will be %s.  %s" % [finale["name"], finale["text"]], BroadcastTheme.MAGENTA.lightened(0.3))
-	var foot := _footer
-	var back := Button.new()
-	back.text = "◀  THE CASTING CALL"
-	back.custom_minimum_size = Vector2(260, 54)
-	back.add_theme_font_size_override("font_size", 18)
-	back.pressed.connect(_show_casting)
-	back.visible = not _season.is_solo()
-	foot.add_child(back)
-	var go := Button.new()
-	go.text = "START THE FINALE ▶" if last else "START THE EPISODE ▶"
-	go.custom_minimum_size = Vector2(0, 54)
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go.add_theme_font_size_override("font_size", 24)
-	go.pressed.connect(func() -> void:
-		var picks := _picks.duplicate()
-		_picks.clear()
-		next_episode.emit(picks))
-	foot.add_child(go)
 
 
 ## Picks tonight's episode from the season's routes.
@@ -1512,7 +1575,9 @@ class FigurePicture:
 
 # --- Pieces ----------------------------------------------------------------------
 
-func _clear() -> void:
+## Empties the page. `keep_scroll` leaves it scrolled where it was, for a
+## page about to be built again much as it was.
+func _clear(keep_scroll := false) -> void:
 	_deck = null
 	_shop = null
 	_parked.clear()
@@ -1523,7 +1588,8 @@ func _clear() -> void:
 		_footer.remove_child(child)
 		child.queue_free()
 	_footer.visible = true
-	_scroll.scroll_vertical = 0
+	if not keep_scroll:
+		_scroll.scroll_vertical = 0
 
 
 func _heading(text: String, font_size: int, color: Color) -> void:

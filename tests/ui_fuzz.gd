@@ -181,10 +181,13 @@ func _between_episodes() -> void:
 		_note("season over")
 		_flow.overlay.season_over.emit()
 		return
-	# On to the shop, from the ratings, most of the time.
-	if _rng.randf() < 0.8 and _find_button(_flow.overlay, "TO THE SHOP  ·  $%d ▶" % season.budget) != null:
-		_note("shop page")
-		_flow.overlay.call("_show_shop")
+	# The page between episodes, built again now and then as if something
+	# on it had been clicked.
+	if _rng.randf() < 0.3:
+		_note("page again")
+		_flow.overlay.call("_compose", true)
+	if season.shop_open:
+		_note("shop night")
 	# The writers' pitch: take one, pass, or leave it.
 	if not season.pitch.is_empty():
 		var answer := _rng.randf()
@@ -198,15 +201,15 @@ func _between_episodes() -> void:
 		if button != null and not button.disabled and _rng.randf() < 0.4:
 			_note("shop tool %s" % tool)
 			button.pressed.emit()
-	# The shop's services, some of the time.
-	if _rng.randf() < 0.5:
+	# The shop's services, some of the time, after a shop night.
+	if season.shop_open and _rng.randf() < 0.5:
 		var offers := season.shop_offers()
 		for card_id: String in offers["cards"]:
 			if _rng.randf() < 0.5:
 				season.buy_card(card_id)
 		if not str(offers["sponsor"]).is_empty():
 			season.buy_sponsor(str(offers["sponsor"]))
-	if _rng.randf() < 0.3 and season.reroll():
+	if season.shop_open and _rng.randf() < 0.3 and season.reroll():
 		_note("reroll")
 	# The deck wall, some of the time: look at a card, then cut it, or sew
 	# another into it.

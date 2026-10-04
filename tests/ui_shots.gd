@@ -294,9 +294,11 @@ func _run() -> void:
 			contestant.spectacle = 30.0
 		flow.call("_on_next_pressed")
 		await _shoot("%s/%s_first_day_ratings.png" % [folder, tag])
-		flow.overlay.call("_show_casting")
+		# One page: the ratings, then the casting call and the storyboard
+		# further down it.
+		await _scroll_page(flow, 0.6)
 		await _shoot("%s/%s_first_day_casting.png" % [folder, tag])
-		flow.overlay.call("_show_routes")
+		await _scroll_page(flow, 1.0)
 		await _shoot("%s/%s_first_day_routes.png" % [folder, tag])
 		ShowFlow.force_orientation = false
 		for node_id: String in Network.NODES:
@@ -311,8 +313,9 @@ func _run() -> void:
 		flow.overlay.call("_show_casting")
 		await _shoot("%s/%s_casting.png" % [folder, tag])
 		# Tonight's episode: the dangerous route, so the night has a theme.
-		flow.overlay.call("_show_routes")
 		flow.overlay.call("_pick_route", 2)
+		flow.overlay.call("_show_routes")
+		await _scroll_page(flow, 1.0)
 		await _shoot("%s/%s_routes.png" % [folder, tag])
 		flow.call("_start_episode")
 		var episode := flow.episode
@@ -381,7 +384,9 @@ func _run() -> void:
 		flow.season.can_cut = true
 		flow.season.can_stitch = true
 		await _shoot("%s/%s_ratings.png" % [folder, tag])
-		flow.overlay.call("_show_shop")
+		# The same page after a shop night.
+		flow.season.shop_open = true
+		flow.overlay.show_between(flow.season)
 		await _shoot("%s/%s_shop.png" % [folder, tag])
 		# The same shop under the writers' pitch, with the spike and the hold.
 		flow.season.pitch.assign(["toaster", "laser", "leeches"])
@@ -404,11 +409,13 @@ func _run() -> void:
 		flow.overlay.call("_close_deck")
 		if not flow.season.backstage_event.is_empty():
 			flow.overlay.call("_show_backstage")
+			await _scroll_page(flow, 0.45)
 			await _shoot("%s/%s_backstage.png" % [folder, tag])
 		# The finale's page.
 		var episode_now := flow.season.episode_index
 		flow.season.episode_index = flow.season.episode_count() - 1
 		flow.overlay.call("_show_routes")
+		await _scroll_page(flow, 1.0)
 		await _shoot("%s/%s_finale.png" % [folder, tag])
 		flow.season.episode_index = episode_now
 		flow.overlay.call("_show_casting")
@@ -687,12 +694,21 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	flow.set("_memories_before", ["vat"])
 	flow.call("_wrap_episode")
 	await _shoot("%s_oneman_results.png" % prefix)
-	flow.overlay.call("_show_shop")
+	flow.season.shop_open = true
+	flow.overlay.show_between(flow.season)
 	await _shoot("%s_oneman_shop.png" % prefix)
 	flow.overlay.visible = false
 	# Back to the group's wall for whatever is shot next.
 	flow.season = Season.new(3, flow.profile)
 	flow.season_changed.emit()
+
+
+## Scrolls the page between episodes to `where`: 0 its top, 1 its foot.
+func _scroll_page(flow: ShowFlow, where: float) -> void:
+	await process_frame
+	await process_frame
+	var scroll: ScrollContainer = flow.overlay.get("_scroll")
+	scroll.scroll_vertical = roundi(where * (scroll.get_v_scroll_bar().max_value - scroll.size.y))
 
 
 func _skip_roll(flow: ShowFlow) -> void:
