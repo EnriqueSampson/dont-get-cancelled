@@ -30,6 +30,9 @@ const PANIC_NERVE := 4
 const NERVE_BETWEEN := 0.5
 ## What his payout is multiplied by with this little nerve left (and alive).
 const NERVE_EDGE := {1: 2.5, 2: 1.6, 3: 1.25}
+## What a near miss pays in his show against a group's: the whole audience
+## is watching one man, and a death costs the whole episode.
+const GASP_SCALE := 1.5
 ## Spectacle per point of nerve a fright takes (a point of damage earns 1).
 const FRIGHT_SPECTACLE := 0.8
 ## A panic's breakdown earns this much spectacle.

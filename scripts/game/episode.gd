@@ -181,6 +181,10 @@ var hunch: Array[String] = []
 ## A card set his mind this room (it won't change by itself), and a deal
 ## he offered has been struck.
 var _will_by_card := false
+## The hit landing now is one card's hit on everyone: the audience sees a
+## crowd, not one face, so it neither counts toward nor is cut by
+## overexposure.
+var _crowd_hit := false
 var _bargain_struck := false
 ## What this room has seen, for his intent: whether he was hurt, whether
 ## something that could kill him was played, whether he was settled.
@@ -666,7 +670,7 @@ func exposure(target: Contestant) -> float:
 ## in there too, and can make the least a loss.
 func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 	var now := payout(target)
-	var weight := spectacle_weight(target)
+	var weight := spectacle_weight(target) / (exposure(target) if str(_card(card_id)["target"]) == "all" else 1.0)
 	var least := 0
 	var most := 0
 	var first := true
@@ -715,7 +719,7 @@ func spectacle_weight(target: Contestant) -> float:
 func gasp_rate() -> float:
 	if twist_has("no_gasp"):
 		return 0.0
-	return Content.GASP_PER_KILL_CHANCE * (1.5 if sponsors.has("casino") else 1.0) * (1.0 + gasp_bonus) * (1.0 + _gasp_pay)
+	return Content.GASP_PER_KILL_CHANCE * (1.5 if sponsors.has("casino") else 1.0) * (1.0 + gasp_bonus) * (1.0 + _gasp_pay) * (Content.Solo.GASP_SCALE if solo else 1.0)
 
 
 ## Whether hits on `target` roll only the lowest or highest number.
@@ -1307,7 +1311,9 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	# Hi-Lo Bookmakers pay out on a card's top roll, if it has more than one.
 	var rolls := _rolls(data, target)
 	var top_roll := sponsors.has("bookies") and rolls.size() > 1 and rolled == int(rolls.max())
+	_crowd_hit = str(data["target"]) == "all"
 	var events := _wound(target, damage, "hit", 2.0 if top_roll else 1.0)
+	_crowd_hit = false
 	# The crowd cheers a set-up paid off, not a body.
 	if not payoff.is_empty() and target.is_alive():
 		target.primed.erase(payoff)
@@ -1374,13 +1380,14 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		return events
 	# What this hit changes, in case the plug is pulled on it.
 	var undo := {"target": target, "damage": damage, "last_hit": target.last_hit, "hurt": _hurt.has(target), "biggest": _biggest_hit, "witnesses": [], "events": []}
-	var earned := damage * spectacle_weight(target) * weight
+	var earned := damage * spectacle_weight(target) * weight / (exposure(target) if _crowd_hit else 1.0)
 	undo["earned"] = earned
 	undo["hits_here"] = target.hits_here
 	target.spectacle += earned
 	if kind == "hit":
 		target.last_hit = earned
-		target.hits_here += 1
+		if not _crowd_hit:
+			target.hits_here += 1
 	target.hp -= damage
 	_hurt[target] = true
 	_hurt_here = true

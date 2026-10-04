@@ -124,7 +124,7 @@ static func pages() -> Array[Dictionary]:
 				"Point at a card and each monitor says what the hit is WORTH: how much it would add to (or take from) that gold number, as a range when the roll decides.",
 			]},
 			{"heading": "THE AUDIENCE TIRES OF ONE FACE", "lines": [
-				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
+				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next. A card that hits everyone is a crowd shot: it neither counts toward this nor is cut by it." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
 				"The close-up.  In every room the cameras settle on one contestant, a different one each time: a frame round them on the stage, and CLOSE-UP on their monitor. Their hits count %d%% more in that room." % percent.call(Content.CLOSEUP_BONUS),
 			]},
 			{"heading": "VIEWERS ARE MONEY", "lines": [

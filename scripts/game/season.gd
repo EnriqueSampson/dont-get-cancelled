@@ -1133,6 +1133,9 @@ func end_episode() -> Dictionary:
 		episode_index += 1
 	# The audience is still talking about some of tonight next week.
 	buzz = 1.0 + Content.BUZZ_CARRY * maxf(0.0, episode.buzz - 1.0)
+	# A hit or a smash has people talking: the next episode starts warmer,
+	# so beating an easy early target by a lot is worth doing.
+	buzz += float(reached.get("buzz", 0.0))
 	# After a warning the network wants more next time.
 	target_bonus = Content.WARNING_TARGET_RISE if results["warning"] else 0.0
 	order_target = 0.0

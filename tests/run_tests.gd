@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes, _test_crowd_shots]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -1016,7 +1016,7 @@ func _test_backstage() -> void:
 	var resumed := Season.from_dict(saved, Profile.new())
 	_check(resumed.head_start == leaked and is_equal_approx(resumed.target_bonus, 0.15) and resumed.backstage_seen == season.backstage_seen, "what was arranged backstage is saved with the season")
 	var episode := season.begin_episode()
-	_check(int(episode.results()["total"]) == leaked and int(episode.results()["head_start"]) == leaked and season.head_start == 0, "the head start is on the board when the episode opens")
+	_check(int(episode.results()["total"]) == roundi(leaked * episode.buzz) and int(episode.results()["head_start"]) == leaked and season.head_start == 0, "the head start is on the board when the episode opens (times the buzz it starts with)")
 	for contestant in season.group:
 		contestant.spectacle = 500.0
 		contestant.hp = 1
@@ -2989,6 +2989,34 @@ func _test_his_story() -> void:
 	_check(finale.him().escaped and finale.is_last_room(), "left unhurt, he cuts it, and he's gone")
 	free.end_episode()
 	_check(str(free.solo_record.get("ending", "")) == "free", "and that is the end of his story")
+	_finished = true
+
+
+func _test_crowd_shots() -> void:
+	var first := _contestant("plain", 30)
+	var second := _contestant("plain", 30)
+	var crowd := _episode([first, second], ["flame"], [], [], 4)
+	crowd.hand.assign(["flame", "laser"])
+	crowd.play(0, -1)
+	_check(first.hits_here == 0 and second.hits_here == 0 and is_equal_approx(crowd.exposure(first), 1.0), "a hit on everyone is a crowd shot: nobody is overexposed by it")
+	first.hits_here = 2
+	var before := first.spectacle
+	crowd.hand.assign(["flame"])
+	crowd.airtime = 5
+	var hp := first.hp
+	crowd.play(0, -1)
+	_check(is_equal_approx(first.spectacle - before, (hp - first.hp) * 1.0), "and it isn't cut by overexposure either")
+	_finished = true
+
+
+func _test_early_stakes() -> void:
+	var season := Season.new(13)
+	season.begin_episode()
+	for contestant in season.episode.contestants:
+		contestant.spectacle = 60.0
+	var results := season.end_episode()
+	var tier: Dictionary = results["tier"]
+	_check(not tier.is_empty() and is_equal_approx(season.buzz, 1.0 + Content.BUZZ_CARRY * maxf(0.0, season.episode.buzz - 1.0) + float(tier["buzz"])), "a hit or a smash starts next week's buzz higher")
 	_finished = true
 
 

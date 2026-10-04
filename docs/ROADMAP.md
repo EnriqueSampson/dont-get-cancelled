@@ -2,6 +2,43 @@
 
 **Updated:** October 4, 2026
 
+## Both games: production tools, defiance you can see coming, early episodes that matter, and crowd shots (October 4, 2026, on `one-man-show`)
+
+Three of the loop review's "what to do next" (`research/LOOP_REVIEW.md`), for both games.
+
+- **Production tools** (the review's C11, the fundamental the pass never built; principle 3: tools to manage the roll).
+  - A season holds a **kit** of up to three one-use cards (`Season.kit`, `Content.KIT_SIZE`). They aren't in the deck: every tool in the kit is dealt into the first hand of every episode until it's played, and played, it's gone.
+  - Four for both games:
+    - **The Stunt Double:** the next hit that would kill them leaves them at 1 HP.
+    - **Commercial Break:** ends the room and carries its unspent airtime into the next.
+    - **The Rewrite:** a fresh hand.
+    - **The Applause Sign:** buzz +15%.
+  - One each: **A Quiet Word** for the group (defiance -3) and **Smelling Salts** for him (+4 nerve).
+  - The shop sells one a visit (a TOOL tile, saying how full the kit is), and **A SMASH puts one in the kit**.
+  - The cards are grey with ⚙, and the handbook explains them.
+- **Defiance you can see coming** (the review's D16; principle 11: a threat you can see is a puzzle).
+  - A defiant contestant now decides as each room opens whether they'll act on the way into the next one, and what. Their monitor says it: NEXT ROOM: SABOTAGE A CARD, or QUIET FOR NOW, and the tooltip explains.
+  - Bring their defiance below the threshold before you leave the room (a heal, Pep Talk, Group Hug, A Quiet Word) and they think better of it.
+  - The odds of acting are as before; only when you learn the act has moved.
+- **Early episodes that matter** (the review's "something at stake early"): A HIT now also starts next week's buzz 5% higher, and A SMASH 10%. The first two episodes are easy to beat; now beating them by a lot feeds the engine.
+- **Hits on everyone are crowd shots** (the review's D14; the family that didn't work). A card that hits everyone no longer counts toward overexposure and isn't cut by it: the audience sees a crowd, not one face. Flame Jet costs 1 airtime, not 2.
+- **Near misses pay half as much again in the One-Man Show** (`Solo.GASP_SCALE`, 1.5). With tools and the rest in, the planner found caution winning in his show: a death ends his episode, and his nerve gives a jackpot that can't kill him. x2 was too much: the bot chased the bigger gasps into more deaths.
+
+**Measured** (planner = `loop_report.gd`, 40 seasons, a new profile; "before" is the core loop pass's step 4 for the group, and his show as it stood after his story):
+
+| | Never risks a kill | Up to 35% risk |
+|---|---|---|
+| The group, before | 18 | 23 |
+| The group, with tools and early stakes | 23 | 27 |
+| **The group, with crowd shots too** | **22** | **29** |
+| The One-Man Show, with tools and early stakes | 22 | 16 |
+| His show with gasps x2 | 22 | 17 |
+| **His show with gasps x1.5** | **22** | **25** |
+
+- **Risk is the right call in both games again,** and by more in the group than ever (29 to 22). The group's risk-taker's finale draws 2.3x its target.
+- **Flame Jet is played 13% of the time it's in hand,** up from 4%. Hits on everyone are back to being an option, if a modest one.
+- **What the sims can't say:** whether a defiant contestant's plan reads at a glance, whether players use tools or hoard them, and whether the warmer buzz after an early smash is noticed.
+
 ## The One-Man Show: his will, his look, and his story (October 4, 2026, on `one-man-show`)
 
 Step 4 of `ONE_MAN_SHOW.md`'s order, overnight.

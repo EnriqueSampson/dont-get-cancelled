@@ -187,8 +187,8 @@ const CLOSEUP_BONUS := 0.5
 ## The kit of production tools a season can hold (Season.kit).
 const KIT_SIZE := 3
 const RATINGS_TIERS: Array[Dictionary] = [
-	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "text": "one free reroll in the shop"},
-	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "tool": true, "text": "one free reroll, one more card on offer, and a tool for your kit"},
+	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "buzz": 0.05, "text": "one free reroll in the shop, and next week's buzz starts 5% higher"},
+	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "tool": true, "buzz": 0.1, "text": "one free reroll, one more card on offer, a tool for your kit, and next week's buzz starts 10% higher"},
 ]
 ## A new showrunner's first day (Season.first_day): the hand their first
 ## room is dealt, the three contestants waiting for them (one Lucky, to
@@ -287,7 +287,7 @@ const CARDS := {
 	"frost": {"name": "Frost Vent", "cost": 1, "min": 1, "max": 3, "chill": 3, "target": "one", "text": "1-3 damage. Their next hit deals +3.", "rarity": 1, "price": 30, "tier": 0},
 	"coin": {"name": "Rigged Coin", "cost": 1, "coin": 10, "target": "one", "text": "50%: 10 damage. 50%: nothing. Fun!", "rarity": 0, "price": 25, "tier": 0},
 	"papercuts": {"name": "Paper Cut Storm", "cost": 1, "min": 1, "max": 2, "target": "all", "text": "1-2 damage to everyone.", "rarity": 0, "price": 25, "tier": 0},
-	"flame": {"name": "Flame Jet", "cost": 2, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "rarity": 0, "price": 35, "tier": 0},
+	"flame": {"name": "Flame Jet", "cost": 1, "min": 1, "max": 4, "target": "all", "text": "1-4 damage to everyone.", "rarity": 0, "price": 35, "tier": 0},
 	"ceiling": {"name": "Collapsing Ceiling", "cost": 3, "min": 3, "max": 6, "target": "all", "text": "3-6 damage to everyone.", "rarity": 1, "price": 45, "tier": 0},
 	"bandage": {"name": "Bandage Drone", "cost": 1, "heal_min": 3, "heal_max": 6, "target": "one", "text": "Heal 3-6. Stops bleeding.", "rarity": 0, "price": 20, "tier": 0},
 	"medic": {"name": "Medic Intern", "cost": 2, "heal_min": 1, "heal_max": 3, "target": "all", "text": "Heal everyone 1-3. He's trying his best.", "rarity": 0, "price": 30, "tier": 0},
