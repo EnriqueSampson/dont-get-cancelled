@@ -26,3 +26,9 @@ CC0 needs no credit; those makers are credited anyway. The music is under an att
 > Music by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/
 
 Any other asset under an attribution licence must be added here and to that page before it goes in. If a track is dropped, drop its title from both.
+
+## Notes and tools (not in the game)
+
+| What | By | Licence | Used for |
+|---|---|---|---|
+| The Godot engine reference in [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (`docs/engine-reference/godot/`) | Donchitos | MIT (© 2026 Donchitos) | Trimmed and checked into `docs/research/GODOT_NOTES.md`; its playtest-report skill was the starting point for `.claude/skills/playtest-report/` |
