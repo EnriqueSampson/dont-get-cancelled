@@ -350,7 +350,7 @@ func _show_solo(contestant: Contestant, episode: Episode) -> void:
 	_nerve.text = "NERVE %d / %d%s" % [contestant.nerve, contestant.max_nerve, "  ·  x%s ON THE EDGE" % number(edge) if edge > 1.0 else ""]
 	if contestant.is_alive() and edge > 1.0:
 		_outlook.text += "  ·  NERVE x%s" % number(edge)
-	var will := episode.intent_data()
+	var will := episode.intent_view()
 	_will.text = "▶ %s: %s" % [will["name"], will["text"]] if not will.is_empty() else ""
 	_will.add_theme_color_override("font_color", BroadcastTheme.CYAN if int(will.get("trust_at_most", 0)) >= 0 else BroadcastTheme.MAGENTA.lightened(0.3))
 	# The others' marks that mean nothing with one man.

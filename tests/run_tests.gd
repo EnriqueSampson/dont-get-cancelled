@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2738,6 +2738,8 @@ func _test_one_man_show() -> void:
 	var rose := events.any(func(event: Dictionary) -> bool: return event["kind"] == "rise")
 	_check((broke or rose) and not (broke and rose) and him.nerve >= Content.Solo.PANIC_NERVE and alone.panics == 1, "and it is his breaking point: he breaks or rises, and comes back to some nerve")
 	var spot := him.spotlight
+	alone.hand.assign(["dangle", "pie"])
+	alone.airtime = 10
 	alone.play(alone.hand.find("dangle"), 0)
 	_check(alone.intent == "showoff" and is_equal_approx(him.spotlight, spot + 0.5 if not alone.intent_data().is_empty() else spot), "a card can change his mind: now he plays to the camera")
 	var before := alone.his_trust
@@ -2858,6 +2860,55 @@ func _test_quirks_and_breaking_point() -> void:
 	profile.solo["quirks"] = [{"id": "mute", "how": ""}, {"id": "flinch", "how": ""}]
 	var first := profile.quirk_removal_price()
 	_check(profile.remove_quirk("mute") and profile.royalties == 200 - first and profile.quirk_removal_price() > first and not profile.remove_quirk("mute"), "a quirk can be taken away for royalties, and the next costs more")
+	_finished = true
+
+
+func _test_his_will() -> void:
+	# Rooms he has his own ideas about.
+	var chapel := _episode([_solo_man()], ["blade"], [], ["chapel", "chapel", "chapel", "chapel", "chapel"], 3, {"solo": true})
+	var prays := 0
+	for trial in range(30):
+		chapel.call("_set_intent")
+		if chapel.intent == "pray":
+			prays += 1
+	_check(prays > 10, "in the Chapel he's likely to pray")
+	chapel.call("_will", "pray")
+	chapel.him().nerve = 4
+	chapel.call("_resolve_will")
+	_check(chapel.him().nerve == 7, "and left unhurt, his prayers are answered: +3 nerve")
+	# Hiding blocks the next hit, and ends with the room.
+	var hiding := _episode([_solo_man()], ["blade"], [], [], 3, {"solo": true})
+	hiding.call("_will", "hide")
+	hiding.hand.assign(["blade"])
+	hiding.play(0, 0)
+	_check(hiding.him().hp == hiding.him().max_hp and not hiding.him().shielded, "hiding, the next hit on him is blocked")
+	# A deal: kindness makes him play along.
+	var deal := _episode([_solo_man()], ["blade"], [], [], 3, {"solo": true})
+	deal.call("_will", "bargain")
+	var before := deal.him().spotlight
+	deal.hand.assign(["peptalk"])
+	deal.play(0, 0)
+	_check(deal.intent == "steel" or is_equal_approx(deal.him().spotlight, before + 1.0), "be kind when he wants a deal and he plays along")
+	deal.call("_will", "bargain")
+	deal.set("_bargain_struck", false)
+	before = deal.him().spotlight
+	deal.call("_move_trust", 1)
+	_check(is_equal_approx(deal.him().spotlight, before + 1.0), "everything he earns counts double after the deal")
+	# You can't read a man who doesn't trust you.
+	var wary := _episode([_solo_man()], ["blade"], [], [], 3, {"solo": true, "his_trust": -2})
+	wary.call("_set_intent")
+	_check(wary.hunch.size() == 2 and wary.hunch.has(wary.intent) and str(wary.intent_view()["name"]).begins_with("HE MIGHT BE"), "at low trust you see a hunch: two intents, one of them true")
+	wary.call("_move_trust", 3)
+	_check(wary.hunch.is_empty(), "and winning him back clears it")
+	# A fright can change his mind.
+	var changes := 0
+	for seed_value in range(1, 60):
+		var jumpy := _episode([_solo_man()], ["blade"], [], [], seed_value, {"solo": true})
+		var was := jumpy.intent
+		jumpy._fright(jumpy.him(), 1)
+		if jumpy.intent != was:
+			changes += 1
+	_check(changes > 3 and changes < 30, "a fright now and then changes his mind")
 	_finished = true
 
 

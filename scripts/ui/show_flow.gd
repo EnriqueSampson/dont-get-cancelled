@@ -434,7 +434,8 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 ## In the One-Man Show, he says what he means to do as a room opens.
 func _say_intent() -> void:
 	if episode != null and episode.solo and episode.him() != null and episode.him().is_alive() and not episode.has_quirk("mute"):
-		programme.stage.say(0, str(Content.Solo.INTENT_LINES.get(episode.intent, "")))
+		# You can't read him: he mutters.
+		programme.stage.say(0, "Mm." if not episode.hunch.is_empty() else str(Content.Solo.INTENT_LINES.get(episode.intent, "")))
 
 
 func _on_card_pressed(hand_index: int) -> void:
@@ -1096,9 +1097,10 @@ func _refresh() -> void:
 ## side of yours.
 func _show_solo_notes() -> void:
 	var notes: Array[Array] = []
-	var will := episode.intent_data()
+	var will := episode.intent_view()
 	if not will.is_empty() and episode.him().is_alive():
-		notes.append(["HE MEANS TO: %s" % will["name"], "%s\n\n\"%s\"" % [will["text"], Content.Solo.INTENT_LINES.get(episode.intent, "")], BroadcastTheme.CYAN])
+		var line := "" if not episode.hunch.is_empty() else "\n\n\"%s\"" % Content.Solo.INTENT_LINES.get(episode.intent, "")
+		notes.append(["HE MEANS TO: %s" % will["name"], "%s%s" % [will["text"], line], BroadcastTheme.CYAN])
 	else:
 		notes.append(["HE MEANS TO", "Nothing, now.", BroadcastTheme.MUTED])
 	if episode.is_last_room():

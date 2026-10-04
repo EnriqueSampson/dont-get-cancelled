@@ -170,6 +170,13 @@ var quirks: Array[String] = []
 var quirks_gained: Array[String] = []
 var tally := {}
 var _thick_used := false
+## When you can't read him (Solo.HUNCH_TRUST): his intent and one he might
+## have had instead, in no particular order; [] when his intent is plain.
+var hunch: Array[String] = []
+## A card set his mind this room (it won't change by itself), and a deal
+## he offered has been struck.
+var _will_by_card := false
+var _bargain_struck := false
 ## What this room has seen, for his intent: whether he was hurt, whether
 ## something that could kill him was played, whether he was settled.
 var _hurt_here := false
@@ -1115,7 +1122,7 @@ func _enter_room() -> Array[Dictionary]:
 		_settled_here = false
 		_thick_used = false
 		intent = ""
-		_will(_choose_intent())
+		_set_intent()
 		events.append_array(_banana())
 	for promised: Contestant in _next_spotlight:
 		if promised.is_alive():
@@ -1714,7 +1721,7 @@ func him() -> Contestant:
 ## health and trust allow (Solo.INTENTS). In a finale, once he knows about
 ## the loading bay (and until he has been outside), he runs on the way to
 ## the last room.
-func _choose_intent() -> String:
+func _choose_intent(avoid := "") -> String:
 	var man := him()
 	if man == null or not man.is_alive():
 		return "none"
@@ -1736,6 +1743,10 @@ func _choose_intent() -> String:
 			continue
 		# Running out of the last room would be running into the car park.
 		if id == "run" and is_last_room():
+			continue
+		if data.has("room") and str(data["room"]) != rooms[room]:
+			continue
+		if id == avoid:
 			continue
 		ids.append(id)
 		weights.append(float(data["weight"]))
@@ -1759,16 +1770,24 @@ func _will(intent_id: String) -> void:
 			man.spotlight -= 0.5
 		"sulk":
 			man.spotlight += 0.5
+		"wave":
+			man.spotlight -= 0.25
 		"run":
 			man.running = false
+		"hide":
+			man.shielded = false
 	intent = intent_id
 	match intent:
 		"showoff":
 			man.spotlight += 0.5
 		"sulk":
 			man.spotlight -= 0.5
+		"wave":
+			man.spotlight += 0.25
 		"run":
 			man.running = true
+		"hide":
+			man.shielded = true
 
 
 ## How he is, for the other desks to say something about (Solo.DESKS):
@@ -1791,9 +1810,32 @@ func desk_mood(clone := 1) -> String:
 	return "back" if clone > 1 else "calm"
 
 
-## The intent's name and what it does, for his monitor: {} for none.
+## The intent's name and what it does: {} for none.
 func intent_data() -> Dictionary:
 	return Content.Solo.INTENTS.get(intent, {})
+
+
+## What his monitor shows of his intent: the intent itself, or when you
+## can't read him, a hunch ({name, text}). {} for none.
+func intent_view() -> Dictionary:
+	if hunch.size() < 2:
+		return intent_data()
+	return {"name": "HE MIGHT BE %s, OR %s" % [Content.Solo.INTENTS[hunch[0]]["name"], Content.Solo.INTENTS[hunch[1]]["name"]], "text": "You can't read him: he doesn't trust you. One of them is true.", "trust_at_most": -1}
+
+
+## Picks what he means to do on entering a room, and the hunch you get when
+## you can't read him.
+func _set_intent() -> void:
+	_will(_choose_intent())
+	hunch.clear()
+	_will_by_card = false
+	_bargain_struck = false
+	if his_trust <= Content.Solo.HUNCH_TRUST:
+		var decoy := _choose_intent(intent)
+		if decoy != intent:
+			hunch.assign([intent, decoy])
+			if _rng.randf() < 0.5:
+				hunch.reverse()
 
 
 ## What one card does to him besides the hit: his will, his nerve, his
@@ -1802,6 +1844,8 @@ func _sway(target: Contestant, data: Dictionary) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if data.has("will"):
 		_will(str(data["will"]))
+		hunch.clear()
+		_will_by_card = true
 		events.append({"kind": "will", "who": target, "amount": 0, "text": "%s: %s" % [target.display_name, intent_data().get("name", "")]})
 	if data.has("settle"):
 		var settled := mini(int(data["settle"]), target.max_nerve - target.nerve)
@@ -1835,7 +1879,15 @@ func _move_trust(amount: int) -> Array[Dictionary]:
 		return []
 	if amount > 0 and intent == "sulk":
 		_will("none")
-	return [{"kind": "will", "who": him(), "amount": his_trust - before, "text": "TRUST %s%d" % ["+" if his_trust > before else "", his_trust - before]}]
+	var events: Array[Dictionary] = [{"kind": "will", "who": him(), "amount": his_trust - before, "text": "TRUST %s%d" % ["+" if his_trust > before else "", his_trust - before]}]
+	# Kindness strikes the deal he offered.
+	if amount > 0 and intent == "bargain" and not _bargain_struck and him() != null:
+		_bargain_struck = true
+		him().spotlight += 1.0
+		events.append({"kind": "will", "who": him(), "amount": 0, "text": "DEAL: he plays along"})
+	if his_trust > Content.Solo.HUNCH_TRUST:
+		hunch.clear()
+	return events
 
 
 ## A fright lands: it takes `amount` of his nerve, and what it took is
@@ -1854,6 +1906,13 @@ func _fright(target: Contestant, amount: int) -> Array[Dictionary]:
 	elif target.nerve == 1 and not target.edge_buzzed:
 		target.edge_buzzed = true
 		events.append(_add_buzz("jackpot", target, "%s on his last nerve" % target.display_name))
+	# A fright can change his mind, unless a card has made it up for him.
+	if target.is_alive() and target.nerve > 0 and not _will_by_card and _rng.randf() < Content.Solo.MIND_CHANGE:
+		var changed := _choose_intent(intent)
+		if changed != intent:
+			_will(changed)
+			hunch.clear()
+			events.append({"kind": "will", "who": target, "amount": 0, "text": "He changed his mind: %s" % intent_data()["name"]})
 	return events
 
 
@@ -2003,6 +2062,17 @@ func _resolve_will() -> Array[Dictionary]:
 			if not _hurt_here:
 				events.append_array(_heal(man, 4))
 				events.append({"kind": "will", "who": man, "amount": 0, "text": "He patched himself up"})
+		"hide":
+			man.shielded = false
+		"pray":
+			if not _hurt_here:
+				var found := mini(3, man.max_nerve - man.nerve)
+				man.nerve += found
+				events.append({"kind": "nerve", "who": man, "amount": found, "text": "His prayers are answered: +%d NERVE" % found})
+		"snack":
+			if not _hurt_here:
+				events.append_array(_heal(man, 3))
+				events.append({"kind": "will", "who": man, "amount": 0, "text": "He ate something from the fridge"})
 		"talk":
 			events.append_array(_move_trust(-1 if _hurt_here else 1))
 		"dare":

@@ -80,6 +80,12 @@ const INTENTS := {
 	"sulk": {"name": "WON'T LOOK AT THE CAMERA", "text": "Everything he earns this room counts half, until something wins him back (a card that raises his trust).", "weight": 2, "trust_at_most": -1},
 	"pocket": {"name": "POCKETING YOUR PROPS", "text": "He takes a card from your hand when he leaves this room.", "weight": 2, "trust_at_most": -2},
 	"run": {"name": "MAKING A RUN FOR IT", "text": "Unless something hurts him this room, he gets out of the episode.", "weight": 3, "trust_at_most": -3},
+	"hide": {"name": "HIDING", "text": "The next hit on him this room is blocked.", "weight": 2, "nerve_at_most": 3},
+	"bargain": {"name": "WANTS A DEAL", "text": "Be kind to him this room (a card that earns trust) and he'll play along: everything he earns here counts double after it.", "weight": 2, "trust_at_least": -1, "trust_at_most": 2},
+	# Rooms he has his own ideas about ("room": only there, and likely).
+	"pray": {"name": "PRAYING", "text": "Leave him unhurt this room and he finds +3 nerve.", "weight": 4, "room": "chapel"},
+	"snack": {"name": "RAIDING THE FRIDGE", "text": "Leave him unhurt this room and he eats: +3 HP.", "weight": 4, "room": "kitchen"},
+	"wave": {"name": "WAVING TO THE GALLERY", "text": "The audience is right there: everything he earns this room counts +25%.", "weight": 4, "room": "gallery", "trust_at_least": 0},
 }
 
 ## What he says as a room opens, for each intent.
@@ -94,6 +100,11 @@ const INTENT_LINES := {
 	"sulk": "I'm not doing this for you any more.",
 	"pocket": "What's this? Mine now.",
 	"run": "That door. That door's open.",
+	"hide": "If I stay very still...",
+	"bargain": "I'll play along. If you make it worth my while.",
+	"pray": "I don't even believe in anything. Just in case.",
+	"snack": "Is that a fridge? Is anyone using that fridge?",
+	"wave": "Hi! Hello! Hi, everyone!",
 }
 
 ## The rooms' rules as they read with one man in them (Episode.room_data):
@@ -138,6 +149,12 @@ const DESKS := {
 		"back": "Same face as last week. Cheaper than casting.",
 	}},
 }
+
+## At this trust or lower you can't read him: his monitor shows a hunch (his
+## intent and one he might have had instead) rather than the intent.
+const HUNCH_TRUST := -1
+## The chance a fright that doesn't break him changes his mind.
+const MIND_CHANGE := 0.2
 
 ## His breaking point: when a fright takes the last of his nerve he rises to
 ## it with this chance, plus RISE_PER_TRUST for each point of trust above 0
