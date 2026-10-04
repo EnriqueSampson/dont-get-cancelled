@@ -42,7 +42,7 @@ What it keeps: the hook (push him to the brink, ideally 1 HP), the cards, the ro
 - **The two desks beside yours:** Wendell (Desk 02), on the contestants' side, and Dana (Desk 05), all business.
 - Later, if it works: branching paths in the gauntlet that he learns across runs (Zelda, Hades), and rooms shared with another desk's contestant on one meter (a duel).
 
-It is built as a prototype format beside the standard season, so the two can be played against each other. The question: **is one man as fun as a group, more, or less?** `ROADMAP.md` has what was built and what to look for.
+It is built as a prototype format beside the standard season, so the two can be played against each other. The question: **is one man as fun as a group, more, or less?** `ROADMAP.md` has what was built and what to look for; `ONE_MAN_SHOW.md` has what comes next (quirks, his breaking point) and the decisions made since.
 
 ## The frame (decided September 30, 2026)
 
