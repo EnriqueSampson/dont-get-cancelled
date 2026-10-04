@@ -7,6 +7,9 @@ extends Node
 ## hands them over and calls start(). The rules live in scripts/game/.
 
 signal episode_started
+## A season has been started or picked up: the screen may lay itself out
+## for its format (the One-Man Show's wall).
+signal season_changed
 signal episode_ended
 ## The group has walked into the next room.
 signal room_entered
@@ -28,6 +31,7 @@ const MenuOverlay := preload("res://scripts/ui/panels/menu_overlay.gd")
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
 const Tutor := preload("res://scripts/ui/orientation.gd")
 const CoachOverlay := preload("res://scripts/ui/panels/coach_overlay.gd")
+const FileOverlay := preload("res://scripts/ui/panels/file_overlay.gd")
 ## What a profile's `seen` holds once its first day is over, or was skipped.
 const ORIENTATION_SEEN := "orientation"
 
@@ -87,6 +91,10 @@ var play_ending := Callable()
 ## What the One-Man Show's man remembered when the episode started, so its
 ## results can say what's new.
 var _memories_before: Array = []
+## His file (FileOverlay), on screens that have one, and the control room's
+## screen for the room next door (it has show_episode()), if it has one.
+var file: Control
+var next_door: Control
 
 var _selected_card := -1
 var _hovered_card := -1
@@ -317,6 +325,7 @@ func _new_season(format_id: String, deck_id := "house", sweeps := 0) -> void:
 	network.visible = false
 	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id, deck_id)
 	season.apply_sweeps(mini(sweeps, profile.sweeps_open()) if profile != null else 0)
+	season_changed.emit()
 	var greeting := Story.system_line(profile, _rng)
 	system.say(greeting if not greeting.is_empty() else SystemVoice.line("season_start", [], _rng))
 	if season.departments.is_empty():
@@ -329,6 +338,7 @@ func _new_season(format_id: String, deck_id := "house", sweeps := 0) -> void:
 func _new_daily() -> void:
 	network.visible = false
 	season = Season.daily_season(today())
+	season_changed.emit()
 	system.say("Today's broadcast. Same contestants for every showrunner in the building. Try to be the one they talk about.")
 	overlay.show_casting(season)
 
@@ -342,6 +352,7 @@ static func today() -> String:
 func _resume_season() -> void:
 	network.visible = false
 	season = Season.from_dict(profile.season_in_progress, profile)
+	season_changed.emit()
 	system.say("Where were we. Episode %d. The contestants were hoping you'd forgotten." % (season.episode_index + 1))
 	overlay.show_between(season, Story.shop_note(profile, season, _rng) if season.shop_pending else "")
 	sound.music("music_shop")
@@ -431,10 +442,23 @@ func _on_card_hovered(hand_index: int) -> void:
 
 
 func _on_contestant_picked(slot: int) -> void:
+	# One man: a card needs no aiming, so clicking him opens his file.
+	if episode != null and episode.solo and not _busy:
+		open_file()
+		return
 	if _coach_holds() and not _orientation.slots(episode).has(slot):
 		return
 	if not _busy and episode != null and _selected_card >= 0 and episode.can_play(_selected_card, slot):
 		_play(_selected_card, slot)
+
+
+## Opens his file, in the One-Man Show. Returns whether it opened.
+func open_file() -> bool:
+	if file == null or season == null or not season.is_solo():
+		return false
+	file.call("open", season, episode)
+	sound.play("click")
+	return true
 
 
 ## The button that moves the show on: out of the last room it wraps the
@@ -631,6 +655,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	var escape := key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE
+	if escape and file != null and file.visible:
+		file.call("close")
+		get_viewport().set_input_as_handled()
+		return
 	var cancel: bool = escape or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
 	# Esc backs out of one thing at a time: the pause menu, a page of the
 	# title screen, a card in hand, and with nothing to back out of it
@@ -1027,6 +1055,10 @@ func _refresh() -> void:
 		vitals[slot].show_contestant(episode.contestants[slot] if slot < episode.contestants.size() else null, episode)
 	if episode.solo:
 		_show_solo_notes()
+		if next_door != null:
+			next_door.call("show_episode", episode)
+		var fresh := FileOverlay.unseen(season)
+		vitals[0].show_file_note("▸ CLICK HIM FOR HIS FILE%s" % ("  ·  %d NEW" % fresh if fresh > 0 else ""), fresh > 0)
 	_refresh_desk()
 	_refresh_previews()
 
@@ -1090,6 +1122,7 @@ func _begin_first_day() -> void:
 	network.visible = false
 	overlay.visible = false
 	season = Season.first_day_season(profile)
+	season_changed.emit()
 	_start_episode(false, season.candidates.duplicate())
 
 

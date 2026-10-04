@@ -650,6 +650,16 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	for frame in range(12):
 		await process_frame
 	await _shoot("%s_oneman_monkey.png" % prefix)
+	# His file, with a quirk just in.
+	flow.season.solo_record["quirks"] = [{"id": "monkey", "how": "Broke at 3 HP or less (season 2, episode 4)."}, {"id": "thick_skin", "how": "Rose to his breaking point (season 1, episode 3)."}]
+	flow.season.solo_record["quirks_seen"] = ["thick_skin"]
+	flow.season.solo_record["memories"] = ["vat", "back_office"]
+	flow.season.solo_record["deaths"] = 2
+	flow.call("_refresh")
+	await _shoot("%s_oneman_wall.png" % prefix)
+	flow.open_file()
+	await _shoot("%s_oneman_file.png" % prefix)
+	flow.file.call("close")
 	while not flow.episode.is_last_room():
 		flow.call("_on_next_pressed")
 		await _skip_roll(flow)
@@ -663,6 +673,9 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	flow.call("_wrap_episode")
 	await _shoot("%s_oneman_results.png" % prefix)
 	flow.overlay.visible = false
+	# Back to the group's wall for whatever is shot next.
+	flow.season = Season.new(3, flow.profile)
+	flow.season_changed.emit()
 
 
 func _skip_roll(flow: ShowFlow) -> void:

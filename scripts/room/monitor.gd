@@ -32,6 +32,8 @@ var _pixels := Vector2i.ZERO
 var _caption := ""
 var _label: Label3D
 var _viewport: SubViewport
+## The backing the panel sits on, inside the viewport.
+var _frame: ColorRect
 var _glass: ShaderMaterial
 var _lamp: StandardMaterial3D
 var _casing: StandardMaterial3D
@@ -58,13 +60,14 @@ func _init(content: Control, pixels: Vector2i, caption: String, render_scale: in
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_viewport)
-	var frame := ColorRect.new()
-	frame.color = BroadcastTheme.STUDIO
-	frame.theme = BroadcastTheme.build()
-	frame.size = Vector2(pixels)
-	_viewport.add_child(frame)
-	frame.add_child(content)
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame = ColorRect.new()
+	_frame.color = BroadcastTheme.STUDIO
+	_frame.theme = BroadcastTheme.build()
+	_frame.size = Vector2(pixels)
+	_viewport.add_child(_frame)
+	if content != null:
+		_frame.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_glass = ShaderMaterial.new()
 	_glass.shader = SCREEN_SHADER
@@ -106,6 +109,21 @@ func _init(content: Control, pixels: Vector2i, caption: String, render_scale: in
 	add_child(_label)
 
 
+## Puts `content` on this screen, taking it off whatever screen it was on:
+## the One-Man Show's wall borrows the group wall's panels this way.
+func hold(content: Control) -> void:
+	if content.get_parent() == _frame:
+		return
+	if content.get_parent() != null:
+		content.get_parent().remove_child(content)
+	for child in _frame.get_children():
+		if child != content:
+			_frame.remove_child(child)
+	_frame.add_child(content)
+	panel = content
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 ## Shows the recording clock after the camera label, and blinks the light.
 func set_clock(text: String, lit: bool) -> void:
 	_label.text = "%s  ·  REC %s" % [_caption, text]
@@ -115,7 +133,8 @@ func set_clock(text: String, lit: bool) -> void:
 ## Whether the screen keeps redrawing its panel. Off, it holds its last
 ## picture; the panel carries on underneath.
 func set_live(live: bool) -> void:
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
+	# A set taken off the wall (the other wall's, in the One-Man Show) never draws.
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live and visible else SubViewport.UPDATE_DISABLED
 
 
 ## Makes the scanlines `strength` deep (0 to 1) and `spacing` panel pixels

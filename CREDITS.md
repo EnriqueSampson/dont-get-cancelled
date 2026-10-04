@@ -20,6 +20,7 @@ Third-party assets in the game, with the licence each came under. The files are 
 | [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams | SIL Open Font License | Headline typeface (`assets/fonts/`) |
 | [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) | Font Diner | Apache License 2.0 | The names on the index cards |
 | [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) | Patrick Wagesreiter | SIL Open Font License | The handwriting on the index cards |
+| [Special Elite](https://fonts.google.com/specimen/Special+Elite) | Astigmatic | Apache License 2.0 | The typewriting in his file (the One-Man Show) |
 
 CC0 needs no credit; those makers are credited anyway. The music is under an attribution licence, and its credit is on the last page of the game's handbook (H), worded as the licence asks:
 

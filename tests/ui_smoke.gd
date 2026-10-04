@@ -700,6 +700,17 @@ func _run_one_man(path: String) -> void:
 	_flow.call("_on_card_pressed", 0)
 	await _settle()
 	_check(man.nerve < nerve and _flow.vitals[1].visible and not _flow.vitals[1].empty and (_flow.vitals[1].get("_note_title") as Label).text.begins_with("HE MEANS TO"), "one click frightens him, and the next monitor says what he means to do")
+	if _scene == "ControlRoom":
+		var solo_wall: Array = screen.get("_solo_wall")
+		var group_wall: Array = screen.get("_group_wall")
+		_check(bool(screen.get("_solo")) and (solo_wall[0] as Monitor).visible and not (group_wall[0] as Monitor).visible and _flow.programme.get_parent().get_parent().get_parent() == (solo_wall[1] as Monitor), "his season puts up his wall: three big sets, with the show in the middle")
+	_flow.call("_on_contestant_picked", 0)
+	_check(_flow.file.visible and _has_button(_flow.file, "PUT IT BACK ▶"), "clicking him opens his file")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	_flow.call("_unhandled_input", escape)
+	_check(not _flow.file.visible and not _flow.menu.visible, "and Esc puts it back")
 	_flow.call("_on_card_pressed", _flow.episode.hand.find("dangle"))
 	await _settle()
 	_check(_flow.episode.intent == "showoff" and (_flow.vitals[1].get("_note_title") as Label).text.contains("PLAYING TO THE CAMERA"), "a card that changes his mind shows on that monitor")
@@ -719,6 +730,10 @@ func _run_one_man(path: String) -> void:
 	_flow.call("_on_next_pressed")
 	await process_frame
 	_check(_flow.overlay.visible and _flow.season.solo_record.has("trust"), "his episode wraps like any other")
+	_flow.call("_new_season", "standard")
+	if _scene == "ControlRoom":
+		var group_wall: Array = screen.get("_group_wall")
+		_check(not bool(screen.get("_solo")) and (group_wall[0] as Monitor).visible and _flow.vitals[0].get_parent().get_parent().get_parent() == (screen.get("_vitals_monitors") as Array)[0], "a standard season puts the group's wall back, every panel where it was")
 	screen.free()
 	await process_frame
 

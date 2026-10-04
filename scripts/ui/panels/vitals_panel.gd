@@ -84,6 +84,8 @@ var _nerve_bar: ProgressBar
 var _nerve_fill := StyleBoxFlat.new()
 var _nerve: Label
 var _will: Label
+## In the One-Man Show, a line saying his file is a click away.
+var _file: Label
 ## A note in place of a contestant (show_note): a heading and a few lines.
 var _note_box: VBoxContainer
 var _note_title: Label
@@ -173,6 +175,8 @@ func _init() -> void:
 	_next = _label(box, 12, BroadcastTheme.GOLD.darkened(0.25))
 	_will = _label(box, 15, BroadcastTheme.CYAN, true)
 	_will.visible = false
+	_file = _label(box, 12, BroadcastTheme.MUTED)
+	_file.visible = false
 	_status = _label(box, 12, BroadcastTheme.MAGENTA.lightened(0.3))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -301,6 +305,14 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	_show_solo(contestant, episode)
 
 
+## The line under his monitor about his file: `fresh` when something new is
+## in it (it shows in gold).
+func show_file_note(text: String, fresh: bool) -> void:
+	_file.text = text
+	_file.visible = not text.is_empty()
+	_file.add_theme_color_override("font_color", BroadcastTheme.GOLD if fresh else BroadcastTheme.MUTED)
+
+
 ## Shows a note instead of a contestant: a heading in `colour` and a few
 ## lines under it. The One-Man Show puts what's around him on the monitors
 ## nobody else needs.
@@ -325,6 +337,7 @@ func show_note(title: String, body: String, colour: Color = BroadcastTheme.GOLD)
 func _show_solo(contestant: Contestant, episode: Episode) -> void:
 	_nerve_bar.visible = episode.solo
 	_nerve.visible = episode.solo
+	_file.visible = _file.visible and episode.solo
 	_will.visible = episode.solo and contestant.is_alive()
 	if not episode.solo:
 		return
@@ -338,8 +351,7 @@ func _show_solo(contestant: Contestant, episode: Episode) -> void:
 	if contestant.is_alive() and edge > 1.0:
 		_outlook.text += "  ·  NERVE x%s" % number(edge)
 	var will := episode.intent_data()
-	# The name here; what it does is on the monitor beside him.
-	_will.text = "▶ %s" % will["name"] if not will.is_empty() else ""
+	_will.text = "▶ %s: %s" % [will["name"], will["text"]] if not will.is_empty() else ""
 	_will.add_theme_color_override("font_color", BroadcastTheme.CYAN if int(will.get("trust_at_most", 0)) >= 0 else BroadcastTheme.MAGENTA.lightened(0.3))
 	# The others' marks that mean nothing with one man.
 	_status.text = _status.text.replace("OVEREXPOSED  ·  ", "").replace("  ·  OVEREXPOSED", "").replace("OVEREXPOSED", "")

@@ -51,6 +51,15 @@ const FEED_SHADER: Shader = preload("res://scripts/room/feed.gdshader")
 ## the showrunner sitting at the desk.
 const CHAIR_Z := -0.02
 const GRADE_SHADER: Shader = preload("res://scripts/fx/backstage.gdshader")
+const NextDoorPanel := preload("res://scripts/ui/panels/next_door_panel.gd")
+## The One-Man Show's wall: three big sets (his, the show, next door) at
+## this height, their sizes in panel pixels, and the LED ticker over them.
+const SOLO_ROW := 1.395
+const SOLO_SIDE := Vector2i(280, 520)
+const SOLO_SHOW := Vector2i(720, 520)
+const SOLO_GAP := 0.035
+const TICKER_Y := 1.84
+const TICKER_SECONDS := 0.12
 ## How fast dread rises while a roll hangs and ebbs once it lands, and how
 ## long the cold of a death on air takes to leave the room.
 const DREAD_RISE := 3.0
@@ -110,6 +119,26 @@ var _dana: Label3D
 var _monitors: Array[Monitor] = []
 var _vitals_monitors: Array[Monitor] = []
 var _programme: Monitor
+## The group wall's sets and where its panels live, for when the One-Man
+## Show's wall borrows them: the ratings column (ratings and the System),
+## the programme, sponsors and the first contestant's monitors.
+var _group_wall: Array[Monitor] = []
+var _ratings_column: VBoxContainer
+var _group_programme: Monitor
+var _sponsor_monitor: Monitor
+## The One-Man Show's wall, built the first time a season of his starts:
+## his set (ratings over his monitor), the show, next door (with sponsors
+## and the System under it), the ticker, and whether it's the one up.
+var _solo_wall: Array[Monitor] = []
+var _his_monitor: Monitor
+var _his_column: VBoxContainer
+var _door: VBoxContainer
+var _ticker: Label3D
+var _ticker_backing: MeshInstance3D
+var _ticker_text := ""
+var _ticker_at := 0
+var _ticker_clock := 0.0
+var _solo := false
 var _desk: Desk3D
 var _board: Label3D
 var _hint: Label
@@ -157,6 +186,7 @@ func _ready() -> void:
 	_fit_camera()
 	flow.episode_started.connect(_on_episode_started)
 	flow.room_entered.connect(func() -> void: _programme.glitch(0.35))
+	flow.season_changed.connect(func() -> void: _set_solo(flow.season != null and flow.season.is_solo()))
 	flow.episode_ended.connect(_update_hall)
 	flow.profile_changed.connect(_update_corner)
 	flow.profile_changed.connect(_update_colleagues)
@@ -197,6 +227,8 @@ func _process(delta: float) -> void:
 		if snow != _static[slot]:
 			_static[slot] = snow
 			_vitals_monitors[slot].set_static(snow)
+	if _solo:
+		_scroll_ticker(delta)
 	_clock += delta
 	var second := int(_clock)
 	if second == _shown_second:
@@ -250,7 +282,7 @@ func _can_play() -> bool:
 
 ## Whether anything is up over the room: a page, a question, a note or a menu.
 func _covered() -> bool:
-	return flow.overlay.visible or flow.encounter.visible or flow.network.visible or flow.story.visible or flow.handbook.visible or flow.menu.visible
+	return flow.overlay.visible or flow.encounter.visible or flow.network.visible or flow.story.visible or flow.handbook.visible or flow.menu.visible or flow.file.visible
 
 
 func _point(at: Vector2) -> void:
@@ -329,6 +361,10 @@ func _press(at: Vector2) -> void:
 		return
 	var ray := _ray(at)
 	if _desk.pointer_pressed(ray[0], ray[1]):
+		return
+	# His set: his file.
+	if _solo and _his_monitor.hit(ray[0], ray[1]) >= 0.0:
+		flow.open_file()
 		return
 	for monitor in _vitals_monitors:
 		if monitor.panel.visible and monitor.hit(ray[0], ray[1]) >= 0.0:
@@ -486,7 +522,9 @@ func _after_ending() -> void:
 func _on_death_aired(slot: int) -> void:
 	_cold = 1.0
 	_programme.tear(1.4)
-	if slot >= 0 and slot < _vitals_monitors.size():
+	if _solo:
+		_his_monitor.tear(2.0)
+	elif slot >= 0 and slot < _vitals_monitors.size():
 		_vitals_monitors[slot].tear(2.0)
 
 
@@ -613,13 +651,15 @@ func _build_wall() -> void:
 	ratings.add_theme_constant_override("separation", 0)
 	ratings.add_child(flow.ratings)
 	ratings.add_child(flow.system)
+	_ratings_column = ratings
 	_mount(ratings, Vector2i(270, 280), Vector2(-0.7605, TOP_ROW), "CAM 01  RATINGS", sharp)
 	flow.programme = ProgrammePanel.new(true)
 	_programme = _mount(flow.programme, Vector2i(740, 280), Vector2(0.015, TOP_ROW), "CAM 02  PROGRAMME", sharp)
+	_group_programme = _programme
 	# The picture can take much heavier scanlines than the monitors of small text.
 	_programme.set_scanlines(0.42, 3.0)
 	flow.sponsors = SponsorPanel.new(true)
-	_mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
+	_sponsor_monitor = _mount(flow.sponsors, Vector2i(250, 280), Vector2(0.7755, TOP_ROW), "CAM 03  SPONSORS", sharp)
 	for slot in range(ShowFlow.SLOT_COUNT):
 		var panel := VitalsPanel.new()
 		# An empty chair is a camera with nobody in front of it: static, and
@@ -628,14 +668,128 @@ func _build_wall() -> void:
 		flow.vitals.append(panel)
 		_static.append(0.0)
 		_vitals_monitors.append(_mount(panel, Vector2i(247, 300), Vector2(-0.777 + slot * 0.3885, BOTTOM_ROW), "CAM %02d  CONTESTANT %d" % [slot + 4, slot + 1], sharp))
+	_group_wall.assign(_monitors)
 
 
+## Hangs a set showing `panel` (or nothing yet, for null) on the wall.
 func _mount(panel: Control, pixels: Vector2i, at: Vector2, caption: String, sharp: int) -> Monitor:
 	var monitor := Monitor.new(panel, pixels, caption, sharp)
 	monitor.position = Vector3(at.x, at.y, WALL_Z)
 	add_child(monitor)
 	_monitors.append(monitor)
 	return monitor
+
+
+# --- The One-Man Show's wall --------------------------------------------------------
+
+## Puts up the One-Man Show's wall (three big sets and a ticker) or the
+## group's (eight sets), moving the panels both share onto the wall that's
+## up. The One-Man Show's is built the first time it's wanted.
+func _set_solo(on: bool) -> void:
+	if on == _solo:
+		return
+	if on and _solo_wall.is_empty():
+		_build_solo_wall()
+	_solo = on
+	if on:
+		flow.ratings.size_flags_vertical = Control.SIZE_FILL
+		_adopt(flow.ratings, _his_column, 0)
+		flow.vitals[0].size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_adopt(flow.vitals[0], _his_column, 1)
+		_solo_wall[1].hold(flow.programme)
+		_programme = _solo_wall[1]
+		_adopt(flow.sponsors, _door.holder, 0)
+		_adopt(flow.system, _door.holder, 1)
+		flow.next_door = _door
+	else:
+		flow.ratings.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_adopt(flow.ratings, _ratings_column, 0)
+		_adopt(flow.system, _ratings_column, 1)
+		_vitals_monitors[0].hold(flow.vitals[0])
+		_group_programme.hold(flow.programme)
+		_programme = _group_programme
+		_sponsor_monitor.hold(flow.sponsors)
+		flow.next_door = null
+	for monitor in _group_wall:
+		monitor.visible = not on
+	for monitor in _solo_wall:
+		monitor.visible = on
+	_ticker.visible = on
+	_ticker_backing.visible = on
+	for monitor in _monitors:
+		monitor.set_live(_view == 0 and not _covered())
+
+
+## Moves `control` under `parent`, at `index`.
+func _adopt(control: Control, parent: Control, index: int) -> void:
+	if control.get_parent() != parent:
+		if control.get_parent() != null:
+			control.get_parent().remove_child(control)
+		parent.add_child(control)
+	parent.move_child(control, mini(index, parent.get_child_count() - 1))
+
+
+## Three big sets where the group's eight hang: his (the ratings over his
+## monitor), the show in the middle, and next door (the room ahead, the
+## sponsors and the System); an LED ticker above them with what the other
+## desks are saying.
+func _build_solo_wall() -> void:
+	var sharp := clampi(roundi(DisplayServer.screen_get_scale()), 1, 2)
+	var side := float(SOLO_SIDE.x) * Monitor.METRES_PER_PIXEL
+	var show := float(SOLO_SHOW.x) * Monitor.METRES_PER_PIXEL
+	var reach := (show + side) * 0.5 + SOLO_GAP
+	_his_column = VBoxContainer.new()
+	_his_column.add_theme_constant_override("separation", 0)
+	_his_monitor = _mount(_his_column, SOLO_SIDE, Vector2(-reach, SOLO_ROW), "CAM 04  HIS VITALS  ·  CLICK FOR HIS FILE", sharp)
+	var show_monitor := _mount(null, SOLO_SHOW, Vector2(0.0, SOLO_ROW), "CAM 02  THE SHOW", sharp)
+	show_monitor.set_scanlines(0.42, 3.0)
+	_door = NextDoorPanel.new()
+	var door_monitor := _mount(_door, SOLO_SIDE, Vector2(reach, SOLO_ROW), "CAM 06  NEXT DOOR", sharp)
+	_solo_wall.assign([_his_monitor, show_monitor, door_monitor])
+	_ticker_backing = _box(Vector3(show + side * 2.0 + SOLO_GAP * 2.0, 0.07, 0.03), Vector3(0.0, TICKER_Y, WALL_Z + 0.005), Color("120a06"))
+	_ticker = Label3D.new()
+	_ticker.font = BroadcastTheme.HEADLINE_FONT
+	_ticker.font_size = 64
+	_ticker.pixel_size = 0.0006
+	_ticker.modulate = Color("ffb03d")
+	_ticker.outline_size = 0
+	_ticker.shaded = false
+	_ticker.position = Vector3(0.0, TICKER_Y, WALL_Z + 0.03)
+	add_child(_ticker)
+	if flow.profile != null:
+		var props := flow.profile.props()
+		var condition := "executive" if props.has("office") else ("serviced" if props.has("sets") else "worn")
+		for monitor in _solo_wall:
+			monitor.set_condition(condition, _monitors.find(monitor))
+
+
+## Runs the ticker along: what the other desks are saying about him, and
+## how the night is going, a letter at a time.
+func _scroll_ticker(delta: float) -> void:
+	_ticker_clock += delta
+	if _ticker_clock < TICKER_SECONDS:
+		return
+	_ticker_clock = 0.0
+	var text := _ticker_news()
+	if text != _ticker_text:
+		_ticker_text = text
+		_ticker_at = 0
+	_ticker_at = (_ticker_at + 1) % maxi(1, _ticker_text.length())
+	_ticker.text = (_ticker_text + _ticker_text).substr(_ticker_at, 64)
+
+
+## The ticker's line: the night's numbers, and Wendell and Dana on him.
+func _ticker_news() -> String:
+	var parts := PackedStringArray()
+	if flow.episode != null and flow.season != null and flow.episode.solo:
+		parts.append("EP %d/%d   %s / %s VIEWERS   BUZZ x%s" % [flow.season.episode_index + 1, flow.season.episode_count(), LiveBadge.format_count(int(flow.episode.results()["total"])), LiveBadge.format_count(flow.season.target()), String.num(flow.episode.buzz, 2)])
+		var mood := flow.episode.desk_mood(int(flow.season.solo_record.get("clone", 1)))
+		for desk_id: String in Content.Solo.DESKS:
+			var desk: Dictionary = Content.Solo.DESKS[desk_id]
+			parts.append("%s: \"%s\"" % [str(desk["name"]), str(desk["lines"][mood]).to_upper()])
+	else:
+		parts.append("DESK 03   THE ONE-MAN SHOW   STAY TUNED")
+	return "   +   ".join(parts) + "   +   "
 
 
 ## Your desk, with the rail the cue cards stand on.
@@ -824,6 +978,8 @@ func _build_hud() -> void:
 	root.add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	root.add_child(flow.story)
+	flow.file = ShowFlow.FileOverlay.new()
+	root.add_child(flow.file)
 	flow.menu = ShowFlow.MenuOverlay.new()
 	root.add_child(flow.menu)
 	flow.handbook = HandbookOverlay.new()

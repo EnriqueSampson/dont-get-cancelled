@@ -105,6 +105,8 @@ func _build() -> void:
 	add_child(flow.network)
 	flow.story = StoryOverlay.new()
 	add_child(flow.story)
+	flow.file = ShowFlow.FileOverlay.new()
+	add_child(flow.file)
 	flow.menu = ShowFlow.MenuOverlay.new()
 	add_child(flow.menu)
 	flow.handbook = HandbookOverlay.new()
