@@ -19,6 +19,8 @@ const BAR_BACK := Color("c9bd9f")
 const TYPE_FONT: Font = preload("res://assets/fonts/SpecialElite-Regular.ttf")
 
 signal put_away
+## He has changed clothes: the stage should show it.
+signal dressed
 
 ## His head and shoulders, big, for the file: the portrait on his monitor,
 ## scaled up.
@@ -45,6 +47,10 @@ class Mugshot:
 
 var _left: VBoxContainer
 var _right: VBoxContainer
+var _season: Season
+var _episode: Episode
+## What he said the last time he was asked to change, if he wouldn't.
+var _refused := ""
 
 
 func _init() -> void:
@@ -73,6 +79,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Opens his file on how things stand in `season` (and `episode`, if one is
 ## on: his meters are tonight's).
 func open(season: Season, episode: Episode) -> void:
+	_season = season
+	_episode = episode
+	_refused = ""
 	_fill(season, episode)
 	visible = true
 
@@ -114,9 +123,11 @@ func _fill(season: Season, episode: Episode) -> void:
 	var about := VBoxContainer.new()
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.add_child(about)
+	face.contestant = man
 	about.add_child(_type(Content.Solo.NAME.to_upper(), 30, INK, false, BroadcastTheme.HEADLINE_FONT))
 	about.add_child(_type("Wears: %s" % _wearing(record), 14, INK))
 	about.add_child(_type("%d deaths  ·  %d breaking points  ·  %d escapes  ·  %d seasons" % [int(record.get("deaths", 0)), int(record.get("panics", 0)), int(record.get("escapes", 0)), int(record.get("seasons", 0))], 14, FADED))
+	_add_wardrobe(season)
 	if man != null:
 		_meter("BODY %d / %d" % [maxi(0, man.hp), man.max_hp], _body_word(man), float(maxi(0, man.hp)) / man.max_hp, BODY, "Exactly 1 HP is the jackpot, x10 after a scare. At 0 he goes back in the vat.")
 		_meter("NERVE %d / %d" % [man.nerve, man.max_nerve], "x%s ON THE EDGE" % VitalsPanel.number(Content.Solo.nerve_edge(man.nerve)) if Content.Solo.nerve_edge(man.nerve) > 1.0 else "STEADY", float(man.nerve) / maxi(1, man.max_nerve), NERVE, "Frights take it; at 1 he's worth x%s. At 0 he reaches his breaking point: he rises (%d%% now) or breaks." % [VitalsPanel.number(Content.Solo.NERVE_EDGE[1]), roundi(_rise(episode, trust, season) * 100.0)])
@@ -151,6 +162,36 @@ func _fill(season: Season, episode: Episode) -> void:
 	record["quirks_seen"] = season.quirk_ids()
 
 
+## What he has to wear, as buttons that put a piece on him or take it off.
+func _add_wardrobe(season: Season) -> void:
+	var owned := season.wardrobe()
+	if owned.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	_left.add_child(row)
+	row.add_child(_type("WARDROBE:", 13, INK))
+	var worn: Array = season.solo_record.get("worn", [])
+	for piece_id in owned:
+		var piece := Button.new()
+		piece.text = str(Content.Solo.WARDROBE[piece_id]["name"])
+		piece.toggle_mode = true
+		piece.button_pressed = worn.has(piece_id)
+		piece.focus_mode = Control.FOCUS_NONE
+		piece.add_theme_font_size_override("font_size", 12)
+		piece.tooltip_text = "Take it off." if worn.has(piece_id) else "Put it on him."
+		piece.pressed.connect(func() -> void:
+			if season.dress(piece_id):
+				dressed.emit()
+			else:
+				_refused = "\"Wear it yourself.\" He won't change for you while he doesn't trust you."
+			_fill(_season, _episode))
+		row.add_child(piece)
+	if not _refused.is_empty():
+		_left.add_child(_type(_refused, 13, STAMP))
+
+
 func _rise(episode: Episode, trust: int, season: Season) -> float:
 	if episode != null:
 		return episode.rise_chance()
@@ -171,14 +212,13 @@ func _body_word(man: Contestant) -> String:
 
 ## What he wears, in words: the default until something changes it.
 func _wearing(record: Dictionary) -> String:
-	var worn: Dictionary = record.get("look", {})
+	var worn: Array = record.get("worn", [])
 	if worn.is_empty():
 		return "the default. A plain blue shirt, black hair."
 	var pieces := PackedStringArray()
-	for part: String in worn:
-		if str(worn[part]) != "" and not part.ends_with("_c"):
-			pieces.append(str(worn[part]).replace("_", " "))
-	return ", ".join(pieces) + "."
+	for piece_id: String in worn:
+		pieces.append(str(Content.Solo.WARDROBE[piece_id]["name"]))
+	return "the default, with %s." % ", ".join(pieces)
 
 
 func _meter(title: String, word: String, share: float, colour: Color, explain: String) -> void:

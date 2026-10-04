@@ -206,6 +206,8 @@ var solo_record := {}
 ## The quirks the last episode gave him, and those his death took.
 var quirks_new: Array[String] = []
 var quirks_lost: Array[String] = []
+## Wardrobe pieces the Network gives him (Profile.wardrobe_unlocks).
+var _wardrobe_given: Array[String] = []
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
@@ -317,6 +319,8 @@ func is_solo() -> bool:
 ## seasons before (the profile's record of him, or a fresh one).
 func _start_solo(profile: Profile) -> void:
 	solo_record = Profile.fresh_solo_record() if profile == null else profile.solo.duplicate(true)
+	if profile != null:
+		_wardrobe_given = profile.wardrobe_unlocks()
 	# The vat takes the edge off a grudge: he remembers you, not quite all
 	# of what you did.
 	solo_record["trust"] = ceili(int(solo_record.get("trust", 0)) / 2.0) if int(solo_record.get("trust", 0)) < 0 else int(solo_record.get("trust", 0))
@@ -335,13 +339,89 @@ func _make_him() -> Contestant:
 	var man := Contestant.new()
 	man.display_name = Content.Solo.NAME
 	man.quirk = Content.Solo.QUIRK
-	man.look = Content.Solo.LOOK.duplicate()
-	man.look.merge(solo_record.get("look", {}), true)
+	man.look = his_look()
 	man.max_hp = Content.Solo.MAX_HP
 	man.hp = man.max_hp
 	man.max_nerve = Content.Solo.MAX_NERVE + (2 if remembers("the_number") else 0) + (2 if has_quirk("old_hand") else 0)
 	man.nerve = man.max_nerve
 	return man
+
+
+## What he looks like: the default, with what he's wearing laid over it.
+func his_look() -> Dictionary:
+	var look: Dictionary = Content.Solo.LOOK.duplicate()
+	look.merge(solo_record.get("look", {}), true)
+	for piece_id: String in solo_record.get("worn", []):
+		if Content.Solo.WARDROBE.has(piece_id):
+			look.merge(Content.Solo.WARDROBE[piece_id]["look"], true)
+	return look
+
+
+## The pieces he has to wear: what the story and the shop gave him, and
+## what the Network's nodes give.
+func wardrobe() -> Array[String]:
+	var owned: Array[String] = []
+	owned.assign(solo_record.get("wardrobe", []))
+	for piece_id in _wardrobe_given:
+		if not owned.has(piece_id):
+			owned.append(piece_id)
+	return owned
+
+
+## Whether he'll change clothes for you: not at Solo.REFUSE_TRUST or lower.
+func will_dress() -> bool:
+	var trust := episode.his_trust if episode != null and state == State.PLAYING else int(solo_record.get("trust", 0))
+	return trust > Content.Solo.REFUSE_TRUST
+
+
+## Puts a piece on him (taking off whatever was where it goes) or takes it
+## off. Returns whether he did.
+func dress(piece_id: String) -> bool:
+	if not wardrobe().has(piece_id) or not will_dress():
+		return false
+	var worn: Array = solo_record.get("worn", [])
+	if worn.has(piece_id):
+		worn.erase(piece_id)
+	else:
+		var parts := Content.Solo.parts_of(piece_id)
+		worn = worn.filter(func(other: String) -> bool: return not Content.Solo.parts_of(other).any(func(part: String) -> bool: return parts.has(part)))
+		worn.append(piece_id)
+	solo_record["worn"] = worn
+	if not group.is_empty():
+		group[0].look = his_look()
+	return true
+
+
+## A piece the shop has for him this visit (one he hasn't got), or "".
+func wardrobe_offer() -> String:
+	var open: Array[String] = []
+	for piece_id: String in Content.Solo.WARDROBE:
+		if Content.Solo.WARDROBE[piece_id].has("price") and not wardrobe().has(piece_id):
+			open.append(piece_id)
+	if open.is_empty():
+		return ""
+	return open[_dice("wardrobe %d/%d" % [episode_index, _rerolls]).randi_range(0, open.size() - 1)]
+
+
+func wardrobe_price(piece_id: String) -> int:
+	return roundi(int(Content.Solo.WARDROBE[piece_id].get("price", 0)) * (1.0 + price_markup))
+
+
+## Buys a piece of the shop's for him. Returns whether it was bought.
+func buy_wardrobe(piece_id: String) -> bool:
+	if wardrobe().has(piece_id) or budget < wardrobe_price(piece_id):
+		return false
+	budget -= wardrobe_price(piece_id)
+	(solo_record["wardrobe"] as Array).append(piece_id)
+	_note("dressed", {"piece": piece_id})
+	return true
+
+
+## Gives him what comes with remembering `memory`, if anything.
+func _wardrobe_from(memory: String) -> void:
+	for piece_id: String in Content.Solo.WARDROBE:
+		if str(Content.Solo.WARDROBE[piece_id].get("memory", "")) == memory and not (solo_record["wardrobe"] as Array).has(piece_id):
+			(solo_record["wardrobe"] as Array).append(piece_id)
 
 
 ## His quirks' ids, oldest first.
@@ -459,6 +539,10 @@ func _solo_after() -> void:
 	if episode.his_trust >= Content.Solo.VOICE_TRUST and not memories.has("your_voice"):
 		memories.append("your_voice")
 	solo_record["memories"] = memories
+	if not solo_record.has("wardrobe"):
+		solo_record["wardrobe"] = []
+	for memory: String in memories:
+		_wardrobe_from(memory)
 	can_stitch = remembers("back_office")
 	if man != null:
 		# He's nobody's star and holds no grudge the way the others do: his
@@ -1231,6 +1315,13 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 ## Talent Agency has a prop cupboard, one prop ("gear", or "") for sale.
 ## "held" are the cards put on hold in an earlier visit, offered again.
 func shop_offers() -> Dictionary:
+	var extra := {"wardrobe": wardrobe_offer()} if is_solo() else {}
+	var offers := _shop_offers()
+	offers.merge(extra)
+	return offers
+
+
+func _shop_offers() -> Dictionary:
 	var card_ids := shop_pool()
 	var cards: Array[String] = []
 	for index in range(shop_cards):

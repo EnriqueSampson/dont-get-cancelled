@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2909,6 +2909,31 @@ func _test_his_will() -> void:
 		if jumpy.intent != was:
 			changes += 1
 	_check(changes > 3 and changes < 30, "a fright now and then changes his mind")
+	_finished = true
+
+
+func _test_his_wardrobe() -> void:
+	var season := Season.new(5, null, Content.Solo.FORMAT)
+	_check(season.group[0].look["top"] == "tee" and season.wardrobe().is_empty(), "he starts in the default, with nothing else to wear")
+	var piece := season.wardrobe_offer()
+	season.budget = 100
+	_check(not piece.is_empty() and season.buy_wardrobe(piece) and season.wardrobe().has(piece) and season.budget == 100 - season.wardrobe_price(piece), "the shop sells him something to wear")
+	_check(season.dress(piece) and (season.solo_record["worn"] as Array).has(piece) and season.group[0].look[Content.Solo.parts_of(piece)[0]] == Content.Solo.WARDROBE[piece]["look"][Content.Solo.parts_of(piece)[0]], "and you can put it on him: he wears it at once")
+	(season.solo_record["wardrobe"] as Array).append_array(["cap", "tophat"])
+	season.dress("cap")
+	season.dress("tophat")
+	_check((season.solo_record["worn"] as Array).has("tophat") and not (season.solo_record["worn"] as Array).has("cap"), "one hat at a time: a new one takes the old one off")
+	season.solo_record["trust"] = Content.Solo.REFUSE_TRUST
+	_check(not season.dress("cap"), "a man who doesn't trust you won't change for you")
+	season.solo_record["trust"] = 0
+	season.solo_record["memories"] = ["vat"]
+	season.begin_episode()
+	season.episode.memories_gained.append("back_office")
+	season.end_episode()
+	_check(season.wardrobe().has("lanyard") and season.wardrobe().has("labcoat"), "remembering things gives him things to wear")
+	var profile := Profile.new()
+	profile.bought.append("costumes")
+	_check(Season.new(6, profile, Content.Solo.FORMAT).wardrobe().has("suit"), "and the Costume Department, on the Network, gives him outfits")
 	_finished = true
 
 

@@ -123,6 +123,7 @@ const NODES := {
 	"brigade": {"tree": "backlot", "name": "THE FIRE BRIGADE", "cost": 40, "requires": ["backlot"], "at": Vector2i(3, 1), "unlocks": ["hose", "taser", "icebath"]},
 	"glaziers": {"tree": "backlot", "name": "THE GLAZIERS", "cost": 55, "requires": ["brigade"], "at": Vector2i(3, 2), "unlocks": ["glass", "salt", "goodbye"]},
 	"hr": {"tree": "backlot", "name": "HUMAN RESOURCES", "cost": 50, "requires": ["backlot"], "at": Vector2i(4, 1), "unlocks": ["pep", "scapegoat", "grouphug"], "prop": "plant"},
+	"costumes": {"tree": "backlot", "name": "THE COSTUME DEPARTMENT", "text": "For the One-Man Show: two outfits for him, a suit and tie, and chef's whites. Dress him from his file.", "cost": 50, "requires": ["finishing"], "at": Vector2i(0, 3), "wardrobe": ["suit", "chef"]},
 	"liveaudience": {"tree": "backlot", "name": "LIVE STUDIO AUDIENCE", "text": "A new format.", "cost": 90, "requires": ["hr"], "at": Vector2i(4, 2), "format": "liveaudience"},
 	"telethon": {"tree": "backlot", "name": "THE TELETHON", "text": "A new format.", "cost": 90, "requires": ["liveaudience"], "at": Vector2i(4, 3), "format": "telethon"},
 	"sets1": {"tree": "backlot", "name": "THE NORTH WING", "cost": 45, "requires": ["backlot"], "at": Vector2i(5, 1), "unlocks": ["gallery", "armoury"]},

@@ -532,6 +532,17 @@ func _build_shop() -> void:
 		button.pressed.connect(func() -> void:
 			_gear_pick = "" if _gear_pick == gear_id else gear_id
 			_build_shop())
+	# The One-Man Show's wardrobe: something for his look.
+	var piece_id := str(_offers.get("wardrobe", ""))
+	if not piece_id.is_empty():
+		var owned := _season.wardrobe().has(piece_id)
+		var piece := _tile(row, "WARDROBE: %s  $%d\nFor his look. Dress him from his file." % [str(Content.Solo.WARDROBE[piece_id]["name"]).to_upper(), _season.wardrobe_price(piece_id)] if not owned else "BOUGHT: %s\nDress him from his file." % str(Content.Solo.WARDROBE[piece_id]["name"]).to_upper(), Vector2(176, DeskPanel.CARD_SIZE.y * 1.15))
+		piece.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		piece.disabled = owned or _season.budget < _season.wardrobe_price(piece_id)
+		piece.pressed.connect(func() -> void:
+			if _season.buy_wardrobe(piece_id):
+				SoundBoard.cue("buy")
+				_build_shop())
 	var reroll := _tile(row, "NEW OFFERS\n%s" % ("FREE" if _season.reroll_price() == 0 else "$%d" % _season.reroll_price()), Vector2(96, 92))
 	reroll.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER

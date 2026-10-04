@@ -300,7 +300,17 @@ func decks() -> Array[String]:
 ## What the One-Man Show's man starts out as: the first of him, who
 ## remembers nothing.
 static func fresh_solo_record() -> Dictionary:
-	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0, "look": {}, "quirks": [], "counts": {}, "season_counts": {}, "quirks_removed": 0, "seasons": 0}
+	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0, "look": {}, "quirks": [], "counts": {}, "season_counts": {}, "quirks_removed": 0, "seasons": 0, "wardrobe": [], "worn": []}
+
+
+## The One-Man Show's wardrobe pieces the Network's nodes give (a node's
+## "wardrobe").
+func wardrobe_unlocks() -> Array[String]:
+	var ids: Array[String] = []
+	for node_id in bought:
+		for piece_id: String in Network.NODES[node_id].get("wardrobe", []):
+			ids.append(piece_id)
+	return ids
 
 
 ## What taking one of his quirks away costs now, in royalties: more each

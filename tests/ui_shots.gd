@@ -663,6 +663,11 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	flow.season.solo_record["quirks_seen"] = ["thick_skin"]
 	flow.season.solo_record["memories"] = ["vat", "back_office"]
 	flow.season.solo_record["deaths"] = 2
+	# Dressed: a lanyard from the back office and a cap from the shop.
+	flow.season.solo_record["wardrobe"] = ["labcoat", "lanyard", "cap"]
+	flow.season.solo_record["worn"] = ["lanyard", "cap"]
+	solo.him().look = flow.season.his_look()
+	flow.programme.stage.recast(solo)
 	flow.call("_refresh")
 	await _shoot("%s_oneman_wall.png" % prefix)
 	flow.open_file()
@@ -680,6 +685,8 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	flow.set("_memories_before", ["vat"])
 	flow.call("_wrap_episode")
 	await _shoot("%s_oneman_results.png" % prefix)
+	flow.overlay.call("_show_shop")
+	await _shoot("%s_oneman_shop.png" % prefix)
 	flow.overlay.visible = false
 	# Back to the group's wall for whatever is shot next.
 	flow.season = Season.new(3, flow.profile)

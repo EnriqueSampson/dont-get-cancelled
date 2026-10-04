@@ -51,6 +51,29 @@ const LOOK := {"type": "anyone", "egg": "", "suit": 6, "skin": 1, "hair": 5, "cu
 ## audience's favourite, and demands to hurt everyone or avoid a mutiny.
 const GROUP_ONLY_SPONSORS: Array[String] = ["megaphone", "riot", "goodcop", "ppv", "tabloid"]
 const GROUP_ONLY_DEMANDS: Array[String] = ["everyone", "calm"]
+## What he can wear over the default (LOOK): {name, look (Wardrobe ids
+## and colours laid over his), and where it comes from: "memory" (it comes
+## with remembering that), "price" (the shop sells it, in a season of his)
+## or "node" (a Network node gives it)}. A piece takes the parts of him its
+## look names; putting it on takes off whatever else was there. At
+## REFUSE_TRUST or lower he won't change for you.
+const WARDROBE := {
+	"labcoat": {"name": "a lab coat from the vat room", "look": {"jacket": "labcoat", "jacket_c": 3}, "memory": "vat"},
+	"lanyard": {"name": "a back-office lanyard", "look": {"extra": "lanyard", "extra_c": 2}, "memory": "back_office"},
+	"headset": {"name": "a headset, to hear you better", "look": {"hat": "headset", "hat_c": 2}, "memory": "your_voice"},
+	"sweatbands": {"name": "wristbands over the number", "look": {"extra": "sweatbands", "extra_c": 4}, "memory": "the_number"},
+	"hivis": {"name": "a hi-vis jacket from the loading bay", "look": {"jacket": "hivis", "jacket_c": 7}, "memory": "outside"},
+	"cap": {"name": "a baseball cap", "look": {"hat": "cap", "hat_c": 4}, "price": 15},
+	"shades": {"name": "sunglasses", "look": {"glasses": "sunglasses"}, "price": 20},
+	"cardigan": {"name": "a cardigan", "look": {"jacket": "cardigan", "jacket_c": 6}, "price": 20},
+	"bowtie": {"name": "a bow tie", "look": {"extra": "bowtie", "extra_c": 4}, "price": 15},
+	"stripes": {"name": "a striped shirt", "look": {"top": "stripes", "top_c": 4}, "price": 20},
+	"tophat": {"name": "a top hat", "look": {"hat": "tophat", "hat_c": 2}, "price": 35},
+	"suit": {"name": "a suit and tie", "look": {"top": "suit", "top_c": 2, "extra": "tie", "extra_c": 4}, "node": "costumes"},
+	"chef": {"name": "chef's whites", "look": {"hat": "chef", "jacket": "apron", "jacket_c": 3}, "node": "costumes"},
+}
+const REFUSE_TRUST := -2
+
 ## The number on his bib.
 const NUMBER := 47
 
@@ -307,6 +330,15 @@ static func _met(needs: Array, record: Dictionary, trust: int) -> bool:
 		elif not (record.get("memories", []) as Array).has(need):
 			return false
 	return true
+
+
+## The parts of him a wardrobe piece takes ("hat", "jacket", ...).
+static func parts_of(piece_id: String) -> Array[String]:
+	var parts: Array[String] = []
+	for key: String in WARDROBE[piece_id]["look"]:
+		if not key.ends_with("_c"):
+			parts.append(key)
+	return parts
 
 
 ## Whether `quirk_id` is one of the good ones.

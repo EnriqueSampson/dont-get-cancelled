@@ -484,9 +484,18 @@ func _on_contestant_picked(slot: int) -> void:
 func open_file() -> bool:
 	if file == null or season == null or not season.is_solo():
 		return false
+	if not file.is_connected("dressed", _on_dressed):
+		file.connect("dressed", _on_dressed)
 	file.call("open", season, episode)
 	sound.play("click")
 	return true
+
+
+## He has changed clothes in his file: the stage shows him as he is now.
+func _on_dressed() -> void:
+	if episode != null and _mid_episode():
+		programme.stage.recast(episode)
+		_refresh()
 
 
 ## The button that moves the show on: out of the last room it wraps the
