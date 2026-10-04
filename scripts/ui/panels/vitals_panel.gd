@@ -499,11 +499,15 @@ static func solo_preview(episode: Episode, card_id: String, man: Contestant) -> 
 	var first := PackedStringArray()
 	var second := PackedStringArray()
 	if data.has("fright_min"):
-		var low := int(data["fright_min"])
-		var high := int(data["fright_max"])
+		var low := episode.fright_amount(int(data["fright_min"]))
+		var high := episode.fright_amount(int(data["fright_max"]))
 		first.append("NERVE -%d" % low if low == high else "NERVE -%d-%d" % [low, high])
 		var panic := episode.panic_chance(card_id, man)
-		first.append("%d%% HE PANICS" % roundi(panic * 100.0) if panic > 0.0 else "LEFT AT %d" % (man.nerve - high) if low == high else "LEFT AT %d-%d" % [man.nerve - high, man.nerve - low])
+		if panic > 0.0:
+			first.append("%d%% HIS BREAKING POINT" % roundi(panic * 100.0))
+			second.append("THEN %d%% HE RISES, %d%% HE BREAKS" % [roundi(episode.rise_chance() * 100.0), 100 - roundi(episode.rise_chance() * 100.0)])
+		else:
+			first.append("LEFT AT %d" % (man.nerve - high) if low == high else "LEFT AT %d-%d" % [man.nerve - high, man.nerve - low])
 	if data.has("settle"):
 		first.append("NERVE +%d" % mini(int(data["settle"]), man.max_nerve - man.nerve))
 	for key: String in ["laughs", "heart"]:

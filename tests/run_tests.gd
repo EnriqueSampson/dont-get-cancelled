@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -2733,7 +2733,9 @@ func _test_one_man_show() -> void:
 	_check(is_equal_approx(alone.nerve_factor(him), Content.Solo.NERVE_EDGE[1]) and alone.payout(him) > 0, "on his last nerve his payout is multiplied")
 	_check(is_equal_approx(alone.panic_chance("vent", him), 1.0) and is_equal_approx(alone.panic_chance("blade", him), 0.0), "the preview knows a fright that takes all his nerve is a panic")
 	var events := alone.play(0, 0)
-	_check(events.any(func(event: Dictionary) -> bool: return event["kind"] == "panic") and him.nerve == Content.Solo.PANIC_NERVE and alone.panics == 1, "and it is: he does something of his own, and comes back to a little nerve")
+	var broke := events.any(func(event: Dictionary) -> bool: return event["kind"] == "panic")
+	var rose := events.any(func(event: Dictionary) -> bool: return event["kind"] == "rise")
+	_check((broke or rose) and not (broke and rose) and him.nerve >= Content.Solo.PANIC_NERVE and alone.panics == 1, "and it is his breaking point: he breaks or rises, and comes back to some nerve")
 	var spot := him.spotlight
 	alone.play(alone.hand.find("dangle"), 0)
 	_check(alone.intent == "showoff" and is_equal_approx(him.spotlight, spot + 0.5 if not alone.intent_data().is_empty() else spot), "a card can change his mind: now he plays to the camera")
@@ -2776,6 +2778,85 @@ func _test_one_man_show() -> void:
 	runner.hand.assign(["blade"])
 	runner.play(0, 0)
 	_check(not runner.him().running and runner.his_trust == -3 - Content.Solo.CAUGHT_TRUST and runner.intent == "none", "stopping him running costs his trust")
+	_finished = true
+
+
+func _test_quirks_and_breaking_point() -> void:
+	# The odds of rising: a quarter, more with trust, moved by quirks.
+	var calm := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "his_trust": 3})
+	_check(is_equal_approx(calm.rise_chance(), Content.Solo.RISE_BASE + 3 * Content.Solo.RISE_PER_TRUST), "he rises to his breaking point a quarter of the time, more the more he trusts you")
+	var shaky := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["flinch", "daredevil"]})
+	_check(is_equal_approx(shaky.rise_chance(), Content.Solo.RISE_BASE + 0.1 + Content.Solo.FLINCH_RISE), "and his quirks move the odds")
+	# Over many breaking points, both happen, and each can leave a quirk.
+	var rises := 0
+	var breaks := 0
+	var left := {}
+	for seed_value in range(1, 200):
+		var trial := _episode([_solo_man()], ["blade"], [], [], seed_value, {"solo": true})
+		trial.him().nerve = 1
+		trial.him().hp = 2
+		for event: Dictionary in trial._fright(trial.him(), 3):
+			if event["kind"] == "rise":
+				rises += 1
+			elif event["kind"] == "panic":
+				breaks += 1
+		for quirk_id in trial.quirks_gained:
+			left[quirk_id] = true
+	_check(rises > 20 and breaks > rises and left.has("thick_skin") and left.has("monkey"), "breaking is likelier than rising, and either can leave a quirk that fits (Thick Skin, Return to Monkey)")
+	# Quirks do what they say.
+	var flinching := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["flinch"]})
+	flinching._fright(flinching.him(), 2)
+	_check(flinching.him().nerve == Content.Solo.MAX_NERVE - 3, "Flinches: a fright takes 1 more nerve")
+	var thick := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["thick_skin"]})
+	thick._fright(thick.him(), 2)
+	thick._fright(thick.him(), 2)
+	_check(thick.him().nerve == Content.Solo.MAX_NERVE - 3, "Thick Skin: the first fright in a room takes 1 less")
+	var jaw := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["glass_jaw"]})
+	_check(jaw.damage_range("laser", jaw.him()) == Vector2i(3, 3), "Glass Jaw: hits on him deal +1")
+	var sore := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["resentful"]})
+	sore._move_trust(2)
+	_check(sore.his_trust == 1, "Resentful: the trust he gains is halved")
+	var faithful := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["trusts_ceiling"], "his_trust": 1})
+	faithful._move_trust(-3)
+	_check(faithful.his_trust == 0, "Trusts the Ceiling: his trust stops at 0")
+	var ape := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "quirks": ["monkey"]})
+	ape.him().hp = 10
+	var bananas := 0
+	for room_index in range(40):
+		for event: Dictionary in ape._banana():
+			if event["kind"] == "banana":
+				bananas += 1
+	_check(bananas > 3 and ape.hand.has(Content.Solo.BANANA_CARD) and ape.him().hp > 10, "Return to Monkey: now and then a banana heals him and leaves you a Banana Peel")
+	var peel := Season.new(5, null, Content.Solo.FORMAT)
+	_check(not peel.pool_ids(Content.CARDS).has(Content.Solo.BANANA_CARD), "and the peel is never in a shop")
+	# The season keeps them, counts towards them, and the vat takes some.
+	var season := Season.new(5, null, Content.Solo.FORMAT)
+	season.solo_record["season_counts"] = {"laughs": 2}
+	season.begin_episode()
+	season.episode.tally["laughs"] = 1
+	season.episode.gain_quirk("thick_skin")
+	season.end_episode()
+	_check(season.has_quirk("showboat") and season.has_quirk("thick_skin") and season.quirks_new.size() == 2, "three laughs in a season make a Showboat, and a quirk earned in an episode is kept")
+	for quirk_id: String in ["afraid_dark", "flinch", "glass_jaw", "butterfingers"]:
+		season._keep_quirk(quirk_id)
+	var bad := season.quirk_ids().filter(func(quirk_id: String) -> bool: return not Content.Solo.is_good(quirk_id))
+	_check(bad.size() == Content.Solo.QUIRK_LIMIT and not season.has_quirk("showboat"), "he holds three bad quirks at most: a new one replaces the oldest")
+	var held := season.quirk_ids().size()
+	var lost := season._lose_quirks_at_death()
+	_check(not lost.is_empty() and season.quirk_ids().size() == held - lost.size(), "when he dies, at least one quirk goes with the old body")
+	var mute := Season.new(5, null, Content.Solo.FORMAT)
+	mute.solo_record["memories"] = ["vat"]
+	mute._keep_quirk("mute")
+	_check(mute.begin_episode().encounters.is_empty(), "a Mute has nothing to say to you: no talk")
+	var butter := Season.new(5, null, Content.Solo.FORMAT)
+	butter._keep_quirk("butterfingers")
+	_check(butter.begin_episode().hand.size() == butter.opening_hand - 1, "Butterfingers: one card fewer in the first hand")
+	# Taking one away costs royalties, more each time, and only between seasons.
+	var profile := Profile.new()
+	profile.royalties = 200
+	profile.solo["quirks"] = [{"id": "mute", "how": ""}, {"id": "flinch", "how": ""}]
+	var first := profile.quirk_removal_price()
+	_check(profile.remove_quirk("mute") and profile.royalties == 200 - first and profile.quirk_removal_price() > first and not profile.remove_quirk("mute"), "a quirk can be taken away for royalties, and the next costs more")
 	_finished = true
 
 

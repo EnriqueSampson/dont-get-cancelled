@@ -379,6 +379,9 @@ const CARDS := {
 	"dangle": {"name": "Dangle the Prize", "cost": 1, "will": "showoff", "target": "one", "text": "He plays to the camera: everything he earns this room counts +50%.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
 	"cutmic": {"name": "Cut His Mic", "cost": 0, "will": "none", "his_trust": -1, "target": "one", "text": "Whatever he meant to do this room, he doesn't. Trust -1.", "rarity": 0, "price": 20, "tier": 0, "solo": true},
 	"nearlyover": {"name": "\"It's Nearly Over\"", "cost": 0, "settle": 4, "his_trust": -2, "target": "one", "text": "+4 nerve. It isn't. Trust -2.", "rarity": 1, "price": 25, "tier": 0, "solo": true},
+	# Return to Monkey's: his banana leaves you this, for the rest of the
+	# episode ("token": never in a shop or a deck).
+	"peel": {"name": "Banana Peel", "cost": 0, "min": 1, "max": 1, "laughs": 3, "target": "one", "text": "He steps on it: 1 damage, and the audience roars (3 spectacle).", "rarity": 0, "price": 0, "tier": 0, "solo": true, "token": true},
 	"dareyou": {"name": "Dare Him", "cost": 0, "will": "dare", "target": "one", "text": "He dares you back: risk his life this room for trust +2.", "rarity": 1, "price": 25, "tier": 0, "solo": true, "memory": "your_voice"},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "laser", "laser", "frost", "bandage", "bandage", "guilt"]

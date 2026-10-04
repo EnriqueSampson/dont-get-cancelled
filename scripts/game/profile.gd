@@ -300,7 +300,27 @@ func decks() -> Array[String]:
 ## What the One-Man Show's man starts out as: the first of him, who
 ## remembers nothing.
 static func fresh_solo_record() -> Dictionary:
-	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0, "look": {}}
+	return {"clone": 1, "trust": 0, "memories": [], "talks": [], "deaths": 0, "panics": 0, "escapes": 0, "look": {}, "quirks": [], "counts": {}, "season_counts": {}, "quirks_removed": 0, "seasons": 0}
+
+
+## What taking one of his quirks away costs now, in royalties: more each
+## time (Content.Solo.QUIRK_REMOVAL, QUIRK_REMOVAL_STEP).
+func quirk_removal_price() -> int:
+	return Content.Solo.QUIRK_REMOVAL + Content.Solo.QUIRK_REMOVAL_STEP * int(solo.get("quirks_removed", 0))
+
+
+## Pays to take one of his quirks away, between seasons. Returns whether it
+## was done.
+func remove_quirk(quirk_id: String) -> bool:
+	var quirks: Array = solo.get("quirks", [])
+	var kept := quirks.filter(func(entry: Dictionary) -> bool: return str(entry["id"]) != quirk_id)
+	if kept.size() == quirks.size() or royalties < quirk_removal_price() or not season_in_progress.is_empty():
+		return false
+	royalties -= quirk_removal_price()
+	solo["quirks"] = kept
+	solo["quirks_removed"] = int(solo.get("quirks_removed", 0)) + 1
+	save()
+	return true
 
 
 func sweeps_open() -> int:
@@ -422,6 +442,7 @@ func add_season(season: Season) -> Dictionary:
 		renewals += 1
 	if season.is_solo():
 		solo = season.solo_record.duplicate(true)
+		solo["seasons"] = int(solo.get("seasons", 0)) + 1
 	var format: Dictionary = Network.FORMATS[season.format]
 	var scale := float(format.get("royalties", 1.0)) * (1.0 + perk("royalty_bonus")) * (1.0 + Content.SWEEPS_ROYALTIES * season.sweeps)
 	var lump := roundi((season.total_viewers / 10000.0 * Network.ROYALTIES_PER_10K + (Network.RENEWAL_BONUS if season.state == Season.State.RENEWED else 0)) * scale)

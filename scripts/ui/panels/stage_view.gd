@@ -90,6 +90,10 @@ class Actor:
 	var knock := 0.0
 	var dead_for := -1.0
 	var braced := false
+	## Return to Monkey (the One-Man Show): hunched over like a gorilla.
+	var hunched := false
+	## Mute (the One-Man Show): says nothing.
+	var mute := false
 
 var _episode: Episode
 var _actors: Array[Actor] = []
@@ -339,6 +343,8 @@ func sync(slot: int) -> void:
 	actor.terrified = _episode.is_terrified(contestant)
 	actor.shielded = contestant.shielded
 	actor.spotlit = contestant.spotlight > 1.0
+	actor.hunched = _episode.solo and _episode.has_quirk("monkey")
+	actor.mute = _episode.solo and _episode.has_quirk("mute")
 	actor.star = contestant.is_star()
 	actor.favourite = contestant == _episode.favourite
 	actor.closeup = contestant == _episode.closeup
@@ -471,6 +477,13 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 		"memory":
 			_float(slot, "HE REMEMBERS", BroadcastTheme.GOLD)
 			burst("gasp", slot)
+		"rise":
+			_float(slot, "HE RISES!", BroadcastTheme.GOLD)
+			burst("gasp", slot)
+		"quirk":
+			_float(slot, text.trim_prefix("NEW QUIRK: "), BroadcastTheme.SAFE if amount > 0 else BroadcastTheme.MAGENTA)
+		"banana":
+			_float(slot, "BANANA", BroadcastTheme.GOLD)
 
 
 ## Puts a speech bubble by a contestant's mouth for a few seconds. One
@@ -489,7 +502,7 @@ func _can_speak(slot: int) -> bool:
 	if slot < 0 or slot >= _actors.size():
 		return false
 	var actor := _actors[slot]
-	return actor.dead_for < 0.0 and not actor.fainted and not actor.escaped and not actor.away and actor.contestant.is_alive()
+	return actor.dead_for < 0.0 and not actor.fainted and not actor.escaped and not actor.away and not actor.mute and actor.contestant.is_alive()
 
 
 ## Has a contestant say something about what just happened to them
@@ -950,8 +963,8 @@ func _draw_actor(slot: int) -> void:
 	if actor.spotlit and alive:
 		draw_set_transform(Vector2.ZERO)
 		draw_colored_polygon(PackedVector2Array([Vector2(at.x - 6.0, 0.0), Vector2(at.x + 6.0, 0.0), Vector2(at.x + 34.0 * scale_by, ground), Vector2(at.x - 34.0 * scale_by, ground)]), Color(1.0, 0.95, 0.7, 0.16))
-	# On their knees at 1 HP.
-	var legs := 16.0 if brink else 30.0
+	# On their knees at 1 HP; knees bent the whole time when hunched.
+	var legs := 16.0 if brink else (20.0 if actor.hunched else 30.0)
 	# Shadow, then the figure in its own space: feet at the origin, y up is negative.
 	draw_set_transform(at, 0.0, Vector2(scale_by, scale_by * 0.3))
 	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
@@ -963,6 +976,9 @@ func _draw_actor(slot: int) -> void:
 		lift = -8.0 * scale_by
 	elif actor.running:
 		turn = 0.3
+	elif actor.hunched:
+		# Knuckles nearly on the floor, rocking side to side.
+		turn = 0.42 + sin(_time * 3.0 + actor.phase) * 0.06
 	elif low:
 		turn = 0.16
 	if walking:

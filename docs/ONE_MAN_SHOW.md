@@ -105,7 +105,7 @@ To expand. Today there are six talks and six memories, ending at "outside". Stil
 
 ## The order to build in
 
-1. Quirks and the breaking point: the rules, the sims (`loop_report.gd -- oneman carry`), and the file page.
+1. Quirks and the breaking point: the rules, the sims (`loop_report.gd -- oneman carry`), and the file page. **Built October 4** (the rules, and quirks on the monitors, the results page and the Network; the file page comes with the layout): see the roadmap.
 2. The layout: three screens and his file, for his format only.
 3. His tutorial, and the new save's choice of show.
 4. His will, his look, and the story, in that order.

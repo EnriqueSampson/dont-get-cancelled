@@ -58,6 +58,9 @@ var _deck := "house"
 ## The sweeps level the next season is played at (Content.SWEEPS).
 var _sweeps := 0
 var _sweeps_row: HFlowContainer
+## The One-Man Show's man's quirks, between seasons: a bad one can be taken
+## away here for royalties.
+var _quirks_row: HFlowContainer
 var _history: Button
 ## Which tree is on show: a key of Network.TREES.
 var _tab := "network"
@@ -177,6 +180,10 @@ func _init() -> void:
 	_sweeps_row.add_theme_constant_override("h_separation", 4)
 	_sweeps_row.add_theme_constant_override("v_separation", 4)
 	right.add_child(_sweeps_row)
+	_quirks_row = HFlowContainer.new()
+	_quirks_row.add_theme_constant_override("h_separation", 4)
+	_quirks_row.add_theme_constant_override("v_separation", 4)
+	right.add_child(_quirks_row)
 	_abandon = Button.new()
 	_abandon.text = "ABANDON THAT SEASON (IT IS FILED AS CANCELLED)"
 	_abandon.add_theme_font_size_override("font_size", 12)
@@ -460,6 +467,41 @@ func _rebuild_decks() -> void:
 		_decks.add_child(button)
 
 
+## His quirks, when the One-Man Show is the format picked: the good ones
+## named, and a button on each bad one that pays to take it away.
+func _rebuild_quirks(solo: bool) -> void:
+	for child in _quirks_row.get_children():
+		_quirks_row.remove_child(child)
+		child.queue_free()
+	var quirks: Array = _profile.solo.get("quirks", [])
+	_quirks_row.visible = solo and not quirks.is_empty() and _profile.season_in_progress.is_empty()
+	if not _quirks_row.visible:
+		return
+	var label := Label.new()
+	label.text = "HIS QUIRKS"
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", BroadcastTheme.MUTED)
+	_quirks_row.add_child(label)
+	for entry: Dictionary in quirks:
+		var quirk_id := str(entry["id"])
+		var data: Dictionary = Content.Solo.QUIRKS[quirk_id]
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 13)
+		button.tooltip_text = "%s  %s\n%s" % [data["name"], data["text"], entry.get("how", "")]
+		if data["good"]:
+			button.text = str(data["name"])
+			button.disabled = true
+		else:
+			button.text = "%s  ·  TAKE AWAY %d" % [data["name"], _profile.quirk_removal_price()]
+			button.disabled = _profile.royalties < _profile.quirk_removal_price()
+			button.pressed.connect(func() -> void:
+				if _profile.remove_quirk(quirk_id):
+					SoundBoard.cue("click")
+					refresh())
+		_quirks_row.add_child(button)
+
+
 ## The sweeps ladder, once there is one: a button for each level open, the
 ## off switch first.
 func _rebuild_sweeps() -> void:
@@ -550,6 +592,7 @@ func _show_format() -> void:
 		_info.text += "\nSWEEPS %d  (+%d%% royalties):  %s." % [_sweeps, roundi(Content.SWEEPS_ROYALTIES * _sweeps * 100.0), ", ".join(hard)]
 	# The One-Man Show always starts with his own deck.
 	var solo := (Network.FORMATS[_format] as Dictionary).has("solo")
+	_rebuild_quirks(solo)
 	if solo:
 		_info.text += "\nHe starts with his own deck. Clone %d. %s" % [int(_profile.solo.get("clone", 1)), "He remembers nothing yet." if (_profile.solo.get("memories", []) as Array).is_empty() else "He remembers %d thing%s." % [(_profile.solo["memories"] as Array).size(), "" if (_profile.solo["memories"] as Array).size() == 1 else "s"]]
 	elif _profile.decks().size() > 1:

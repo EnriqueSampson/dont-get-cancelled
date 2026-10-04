@@ -395,7 +395,7 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 
 ## In the One-Man Show, he says what he means to do as a room opens.
 func _say_intent() -> void:
-	if episode != null and episode.solo and episode.him() != null and episode.him().is_alive():
+	if episode != null and episode.solo and episode.him() != null and episode.him().is_alive() and not episode.has_quirk("mute"):
 		programme.stage.say(0, str(Content.Solo.INTENT_LINES.get(episode.intent, "")))
 
 
@@ -600,6 +600,15 @@ func _wrap_episode() -> void:
 		if not _memories_before.has(memory):
 			var data: Dictionary = Content.Solo.MEMORIES[memory]
 			receipt = ("HE REMEMBERS: %s.  %s" % [data["name"], data["text"]]) + ("\n\n" + receipt if not receipt.is_empty() else "")
+	if season.is_solo():
+		for quirk_id in season.quirks_new:
+			var quirk: Dictionary = Content.Solo.QUIRKS[quirk_id]
+			receipt = ("NEW QUIRK: %s.  %s" % [quirk["name"], quirk["text"]]) + ("\n\n" + receipt if not receipt.is_empty() else "")
+		if not season.quirks_lost.is_empty():
+			var gone := PackedStringArray()
+			for quirk_id in season.quirks_lost:
+				gone.append(str(Content.Solo.QUIRKS[quirk_id]["name"]).capitalize())
+			receipt = ("The vat kept some of him and not the rest. Gone with the old body: %s." % ", ".join(gone)) + ("\n\n" + receipt if not receipt.is_empty() else "")
 	overlay.show_results(season, results, _season_report, receipt)
 	sound.music("music_shop")
 	if not _season_report.is_empty():
@@ -984,6 +993,21 @@ func _show_event(event: Dictionary) -> void:
 			programme.stage.shout(str(event["text"]))
 			sound.play("fanfare")
 			_notices.append(str(event["text"]))
+		"rise":
+			_flash(slot, "HE RISES", BroadcastTheme.GOLD)
+			programme.stage.shout(str(event["text"]).get_slice(":", 0))
+			sound.play("fanfare")
+			sound.play("cheer")
+			_notices.append(str(event["text"]))
+		"quirk":
+			_flash(slot, str(event["text"]).trim_prefix("NEW QUIRK: "), BroadcastTheme.SAFE if int(event["amount"]) > 0 else BroadcastTheme.MAGENTA)
+			programme.stage.shout(str(event["text"]))
+			sound.play("cheer" if int(event["amount"]) > 0 else "boo")
+			_notices.append(str(event["text"]))
+		"banana":
+			_flash(slot, "BANANA", BroadcastTheme.GOLD)
+			sound.play("heal")
+			_notices.append(str(event["text"]))
 
 
 func _flash(slot: int, text: String, color: Color) -> void:
@@ -1026,7 +1050,13 @@ func _show_solo_notes() -> void:
 	var remembered := PackedStringArray()
 	for memory: String in record.get("memories", []):
 		remembered.append(str(Content.Solo.MEMORIES[memory]["name"]).capitalize())
-	notes.append(["CLONE %d" % int(record.get("clone", 1)), ("He remembers: %s." % ", ".join(remembered)) if not remembered.is_empty() else "He remembers nothing. It's his first time, he says.", BroadcastTheme.MAGENTA.lightened(0.3)])
+	var quirk_names := PackedStringArray()
+	for quirk_id in episode.quirks:
+		quirk_names.append(str(Content.Solo.QUIRKS[quirk_id]["name"]).capitalize())
+	var file := ("He remembers: %s." % ", ".join(remembered)) if not remembered.is_empty() else "He remembers nothing. It's his first time, he says."
+	if not quirk_names.is_empty():
+		file += "\n\nQuirks: %s." % ", ".join(quirk_names)
+	notes.append(["CLONE %d" % int(record.get("clone", 1)), file, BroadcastTheme.MAGENTA.lightened(0.3)])
 	var mood := episode.desk_mood(int(record.get("clone", 1)))
 	var desks := PackedStringArray()
 	for desk_id: String in Content.Solo.DESKS:

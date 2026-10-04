@@ -1,6 +1,27 @@
 # Roadmap
 
-**Updated:** October 3, 2026
+**Updated:** October 4, 2026
+
+## The One-Man Show: quirks and his breaking point (October 4, 2026, on `one-man-show`)
+
+Step 1 of `ONE_MAN_SHOW.md`'s order, with the developer's answers built in.
+
+- **Quirks.** Twelve to start (`Solo.QUIRKS`), earned from what happens to him, never rolled or bought. Eight are bad, four good:
+  - Bad: Afraid of the Dark, Flinches, Resentful, Glass Jaw, Butterfingers, Showboat, and two funny ones from the developer. **Mute** (no lines on stage, no talks) comes from cutting his mic three times in a season. **Return to Monkey** comes from breaking at 3 HP or less: he goes hunched over like a gorilla, and now and then eats a banana (+3 HP) and leaves you a **Banana Peel** (1 damage, 3 spectacle).
+  - Good: Daredevil, Thick Skin, Old Hand, Trusts the Ceiling.
+  - Some are earned by counting over a season or a career (`Solo.QUIRK_COUNTS`); some in the moment, with a 1-in-3 chance after a break or a rise.
+  - He holds three of each kind; a new one pushes out the oldest. There's no locking.
+  - He keeps them all through a season he survives. When he dies, at least one goes, and bad ones are stickier (each good one goes with 50%, each bad one 25%). A big killing hit leaves Glass Jaw.
+  - A bad one can be taken away on the Network between seasons for royalties, 40 and then 20 more each time.
+  - They show on the monitor beside his, on the results page as they come (NEW QUIRK, and "gone with the old body" after a death), and on the Network under the One-Man Show.
+- **The breaking point** replaces the panic. When a fright takes the last of his nerve he rises 25% of the time, +5% per point of trust, with quirks moving it. Otherwise he breaks as before.
+  - Rising is one of four: he stands his ground (full nerve, and he counts double this room), plays to the gallery (buzz +25%), gets lucky (the next killing hit leaves him at 1 HP) or takes charge (+1 airtime).
+  - The preview shows the odds before you play: "67% HIS BREAKING POINT · THEN 35% HE RISES, 65% HE BREAKS".
+- **A campaign** (`loop_report.gd -- 30 fresh oneman carry risk=0.35`, one profile for 30 seasons): 17 renewed, 13 deaths, 26 breaking points, trust ending at +1, the whole story reached, and three good and three bad quirks at the end.
+  - The first version spiralled: 5 renewals of 30, trust stuck at -5, 22 escapes. The bot spams laughs, so it earned Showboat ("kindness earns no trust"), then Resentful (trust gains halved, rounded down), and nothing could win him back.
+  - Now Resentful rounds up, so a +1 still counts, and Showboat makes kindness pay 25% less spectacle instead. Two bad quirks should hurt, but never lock the relationship for good.
+  - The bot never earns Mute, Return to Monkey or Afraid of the Dark: those come from play it doesn't do.
+- **Tests:** 16 new rule checks, all passing (901 in all), plus smoke and fuzz. Shots: `*_oneman_monkey.png` and `network_oneman.png`.
 
 ## A prototype: the One-Man Show (October 3, 2026, on the branch `one-man-show`)
 

@@ -84,6 +84,8 @@ var _format := "standard"
 ## With "carry", one profile played season after season (so the One-Man
 ## Show's man remembers), instead of a fresh one each time.
 var _carried: Profile
+## Every quirk he has held at the end of a season, in a carried run.
+var _quirks_seen := {}
 
 
 func _initialize() -> void:
@@ -153,6 +155,8 @@ func _run(seasons: int) -> void:
 		deaths += season.deaths
 		if _carried != null:
 			_carried.add_season(season)
+			for entry: Dictionary in _carried.solo.get("quirks", []):
+				_quirks_seen[str(entry["id"])] = true
 		if season.state == Season.State.RENEWED:
 			renewed += 1
 		_final_decks.append(_kinds(season.deck))
@@ -164,7 +168,8 @@ func _run(seasons: int) -> void:
 		printerr("season %d of %d done (%s)" % [seed_value, seasons, "renewed" if season.state == Season.State.RENEWED else "cancelled"])
 	_report(seasons, renewed, deaths, episodes, viewers, targets, passed, Time.get_ticks_msec() - started)
 	if _carried != null and _format == Content.Solo.FORMAT:
-		print("HIS RECORD after %d seasons: clone %d, %d deaths, %d panics, %d escapes, trust %d, remembers %s, talks had %s" % [seasons, int(_carried.solo["clone"]), int(_carried.solo["deaths"]), int(_carried.solo["panics"]), int(_carried.solo["escapes"]), int(_carried.solo["trust"]), _carried.solo["memories"], _carried.solo["talks"]])
+		print("HIS RECORD after %d seasons: clone %d, %d deaths, %d breaking points, %d escapes, trust %d, remembers %s, talks had %s" % [seasons, int(_carried.solo["clone"]), int(_carried.solo["deaths"]), int(_carried.solo["panics"]), int(_carried.solo["escapes"]), int(_carried.solo["trust"]), _carried.solo["memories"], _carried.solo["talks"]])
+		print("HIS QUIRKS at the end: %s  ·  ever earned: %s" % [(_carried.solo["quirks"] as Array).map(func(entry: Dictionary) -> String: return str(entry["id"])), _quirks_seen.keys()])
 
 
 # --- Playing ------------------------------------------------------------------------

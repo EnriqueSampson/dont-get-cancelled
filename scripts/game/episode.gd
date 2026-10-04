@@ -162,6 +162,14 @@ var memories: Array[String] = []
 var memories_gained: Array[String] = []
 ## The talk he had with you tonight, if any (an id in Solo.TALKS).
 var talked := ""
+## His quirks (ids in Solo.QUIRKS), those he picked up tonight, and what
+## happened tonight that quirks are earned by counting (Solo.QUIRK_COUNTS:
+## "laughs", "mic_cuts", "breaks", "caught", "close_calls", "truths", and
+## "killing_hit", the damage of a hit that killed him).
+var quirks: Array[String] = []
+var quirks_gained: Array[String] = []
+var tally := {}
+var _thick_used := false
 ## What this room has seen, for his intent: whether he was hurt, whether
 ## something that could kill him was played, whether he was settled.
 var _hurt_here := false
@@ -194,6 +202,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	solo = bool(setup.get("solo", false))
 	his_trust = int(setup.get("his_trust", 0))
 	memories.assign(setup.get("memories", []))
+	quirks.assign(setup.get("quirks", []))
 	sponsors = sponsor_ids
 	_rng = rng
 	order = str(setup.get("order", ""))
@@ -527,6 +536,12 @@ func _gasp(target: Contestant, risk: float) -> Array[Dictionary]:
 	if scare >= Content.NAILBITER_GASP:
 		events.append(_add_buzz("scare", target, "%s survived a scare" % target.display_name))
 	events.append_array(_jackpot_buzz(target))
+	if solo and risk >= Content.LEGEND_RISK:
+		_count("close_calls")
+		if has_quirk("daredevil"):
+			var steadied := mini(2, target.max_nerve - target.nerve)
+			target.nerve += steadied
+			events.append({"kind": "nerve", "who": target, "amount": steadied, "text": "Daredevil: +%d NERVE" % steadied})
 	# A close enough call makes them a legend for the rest of the season.
 	if risk >= Content.LEGEND_RISK:
 		target.legend += 1
@@ -1098,8 +1113,10 @@ func _enter_room() -> Array[Dictionary]:
 		_hurt_here = false
 		_dared_here = false
 		_settled_here = false
+		_thick_used = false
 		intent = ""
 		_will(_choose_intent())
+		events.append_array(_banana())
 	for promised: Contestant in _next_spotlight:
 		if promised.is_alive():
 			promised.spotlight += float(_next_spotlight[promised])
@@ -1123,7 +1140,7 @@ func _enter_room() -> Array[Dictionary]:
 		if rule.has("enter_fear") or twist_has("fear"):
 			contestant.fear = true
 			if solo and rule.has("enter_fear"):
-				events.append_array(_fright(contestant, Content.Solo.DARK_NERVE))
+				events.append_array(_fright(contestant, Content.Solo.DARK_NERVE + (1 if has_quirk("afraid_dark") else 0)))
 		if rule.has("enter_chill"):
 			contestant.chill += int(rule["enter_chill"])
 		if rule.has("enter_calm"):
@@ -1204,7 +1221,7 @@ func _rolls(data: Dictionary, target: Contestant, room_index := -1) -> Array[int
 func _modified(rolled: int, target: Contestant, data: Dictionary) -> int:
 	if data.has("half") or data.has("finish") or data.has("brink"):
 		return rolled
-	var damage := rolled + target.chill + int(data.get("plus", 0)) + (1 if sponsors.has("splat") else 0)
+	var damage := rolled + target.chill + int(data.get("plus", 0)) + (1 if sponsors.has("splat") else 0) + (1 if solo and has_quirk("glass_jaw") else 0)
 	if str(data["target"]) == "all":
 		damage += (1 if sponsors.has("megaphone") else 0) + int(room_data().get("all_bonus", 0))
 	if data.has("shock"):
@@ -1303,7 +1320,11 @@ func _jackpot_buzz(target: Contestant) -> Array[Dictionary]:
 ## landing on 1 HP. `weight` scales the spectacle it earns.
 func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if damage >= target.hp and target.refuses_death():
+	if damage >= target.hp and target.lucky_save:
+		target.lucky_save = false
+		damage = target.hp - 1
+		events.append({"kind": "saved", "who": target, "amount": 0, "text": "%s gets lucky: left at 1 HP" % target.display_name})
+	elif damage >= target.hp and target.refuses_death():
 		target.dug_in = true
 		damage = target.hp - 1
 		events.append({"kind": "saved", "who": target, "amount": 0, "text": "%s is too stubborn to die: left at 1 HP" % target.display_name})
@@ -1340,6 +1361,8 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		target.shock_scale = (1.0 if _no_fatigue else pow(Content.SHOCK_FATIGUE, deaths_before + deaths_here)) * (1.0 + death_bonus) * (Content.BELOVED_SHOCK if beloved else 1.0)
 		deaths_here += 1
 		_dead.append(target)
+		if solo:
+			tally["killing_hit"] = damage
 		events.append({"kind": "death", "who": target, "amount": 0, "text": "%s has died on live TV" % target.display_name})
 		undo["grief"] = Content.BELOVED_GRIEF if beloved else 1
 		# Everyone else saw it.
@@ -1363,6 +1386,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		# He knows who stopped him.
 		if solo:
 			intent = "none"
+			_count("caught")
 			events.append_array(_move_trust(-Content.Solo.CAUGHT_TRUST))
 	if target.hp == 1 and sponsors.has("ruler"):
 		_draw(1)
@@ -1585,6 +1609,8 @@ func resolve_encounter(option_index: int) -> Array[Dictionary]:
 	var subject := encounter_subject()
 	if Content.Solo.TALKS.has(pending_encounter()):
 		talked = pending_encounter()
+		if effects.has("truth"):
+			_count("truths")
 	_encounter_done = true
 	_doomed = {}
 	return _apply_effects(effects, subject)
@@ -1782,11 +1808,17 @@ func _sway(target: Contestant, data: Dictionary) -> Array[Dictionary]:
 		target.nerve += settled
 		_settled_here = true
 		events.append({"kind": "nerve", "who": target, "amount": settled, "text": "+%d NERVE" % settled})
+	if data.has("will") and str(data["will"]) == "none" and int(data.get("his_trust", 0)) < 0:
+		_count("mic_cuts")
 	if data.has("his_trust"):
 		events.append_array(_move_trust(int(data["his_trust"])))
+	if data.has("laughs"):
+		_count("laughs")
 	for key: String in ["laughs", "heart"]:
 		if data.has(key):
-			target.spectacle += float(data[key]) * spectacle_weight(target)
+			# A Showboat lives for the laughs, and the tears land less.
+			var showboat := (1.25 if key == "laughs" else 0.75) if has_quirk("showboat") else 1.0
+			target.spectacle += float(data[key]) * spectacle_weight(target) * showboat
 			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s: the audience %s" % [data["name"], "roars" if key == "laughs" else "is in tears"]})
 	return events
 
@@ -1795,7 +1827,10 @@ func _sway(target: Contestant, data: Dictionary) -> Array[Dictionary]:
 ## a sulk.
 func _move_trust(amount: int) -> Array[Dictionary]:
 	var before := his_trust
-	his_trust = clampi(his_trust + amount, Content.Solo.TRUST_MIN, Content.Solo.TRUST_MAX)
+	if amount > 0 and has_quirk("resentful"):
+		amount = ceili(amount / 2.0)
+	var floor_at := 0 if has_quirk("trusts_ceiling") else Content.Solo.TRUST_MIN
+	his_trust = clampi(his_trust + amount, mini(floor_at, his_trust), Content.Solo.TRUST_MAX)
 	if his_trust == before:
 		return []
 	if amount > 0 and intent == "sulk":
@@ -1808,25 +1843,66 @@ func _move_trust(amount: int) -> Array[Dictionary]:
 ## the buzz goes up as it does for the 1 HP jackpot.
 func _fright(target: Contestant, amount: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
+	amount = fright_amount(amount)
+	_thick_used = _thick_used or has_quirk("thick_skin")
 	var lost := mini(amount, target.nerve)
 	target.nerve -= lost
 	target.spectacle += lost * Content.Solo.FRIGHT_SPECTACLE * spectacle_weight(target)
 	events.append({"kind": "nerve", "who": target, "amount": -lost, "text": "-%d NERVE" % lost})
 	if target.nerve <= 0:
-		events.append_array(_panic(target))
+		events.append_array(_breaking_point(target))
 	elif target.nerve == 1 and not target.edge_buzzed:
 		target.edge_buzzed = true
 		events.append(_add_buzz("jackpot", target, "%s on his last nerve" % target.display_name))
 	return events
 
 
-## His nerve has gone: he does something of his own (Solo.PANICS), and comes
-## back to a little nerve.
-func _panic(target: Contestant) -> Array[Dictionary]:
+## A fright's nerve after his quirks: Flinches adds 1, and Thick Skin takes 1
+## off the first in each room.
+func fright_amount(amount: int) -> int:
+	return maxi(0, amount + (1 if has_quirk("flinch") else 0) - (1 if has_quirk("thick_skin") and not _thick_used else 0))
+
+
+## The chance (0 to 1) that he rises to his breaking point rather than
+## breaking: Solo.RISE_BASE, more for trust, and what his quirks add.
+func rise_chance() -> float:
+	var chance := Content.Solo.RISE_BASE + Content.Solo.RISE_PER_TRUST * maxi(0, his_trust)
+	for quirk_id in quirks:
+		chance += float(Content.Solo.QUIRKS[quirk_id].get("rise", 0.0))
+	if has_quirk("flinch"):
+		chance += Content.Solo.FLINCH_RISE
+	return clampf(chance, Content.Solo.RISE_LIMITS.x, Content.Solo.RISE_LIMITS.y)
+
+
+## His nerve has gone: he rises to it (Solo.RISES) or he breaks
+## (Solo.BREAKS), either of which may leave a quirk. Unless he stood his
+## ground, he comes back to a little nerve.
+func _breaking_point(target: Contestant) -> Array[Dictionary]:
 	panics += 1
-	var ids: Array = Content.Solo.PANICS.keys()
+	var events: Array[Dictionary] = []
+	target.nerve = mini(target.max_nerve, Content.Solo.PANIC_NERVE)
+	if _rng.randf() < rise_chance():
+		var ids: Array = Content.Solo.RISES.keys()
+		var act := str(ids[_rng.randi_range(0, ids.size() - 1)])
+		var data: Dictionary = Content.Solo.RISES[act]
+		match act:
+			"stand":
+				target.nerve = target.max_nerve
+				target.spotlight += 1.0
+			"gallery":
+				buzz += Content.Solo.GALLERY_BUZZ
+			"lucky":
+				target.lucky_save = true
+			"charge":
+				airtime += 1
+		events.append({"kind": "rise", "who": target, "amount": 0, "text": "%s: %s" % [data["name"], data["text"]]})
+		if _rng.randf() < Content.Solo.QUIRK_CHANCE:
+			events.append_array(gain_quirk("thick_skin"))
+		return events
+	_count("breaks")
+	var ids: Array = Content.Solo.BREAKS.keys()
 	var act := str(ids[_rng.randi_range(0, ids.size() - 1)])
-	var data: Dictionary = Content.Solo.PANICS[act]
+	var data: Dictionary = Content.Solo.BREAKS[act]
 	var text := str(data["text"])
 	match act:
 		"bolt":
@@ -1840,8 +1916,54 @@ func _panic(target: Contestant) -> Array[Dictionary]:
 				discard_pile.append(hand.pop_at(_rng.randi_range(0, hand.size() - 1)))
 		"freeze":
 			target.fainted = true
-	target.nerve = mini(target.max_nerve, Content.Solo.PANIC_NERVE)
-	return [{"kind": "panic", "who": target, "amount": 0, "text": "%s: %s" % [data["name"], text]}]
+	events.append({"kind": "panic", "who": target, "amount": 0, "text": "%s: %s" % [data["name"], text]})
+	# What it leaves him with, if anything: something that fits how he broke.
+	var fits: Array[String] = []
+	if room_data().has("enter_fear"):
+		fits.append("afraid_dark")
+	if act == "lash":
+		fits.append("butterfingers")
+	if target.hp <= 3:
+		fits.append("monkey")
+	if not fits.is_empty() and _rng.randf() < Content.Solo.QUIRK_CHANCE:
+		events.append_array(gain_quirk(fits[_rng.randi_range(0, fits.size() - 1)]))
+	return events
+
+
+## Whether he has `quirk_id`.
+func has_quirk(quirk_id: String) -> bool:
+	return quirks.has(quirk_id)
+
+
+## Gives him a quirk tonight (the season keeps it): the event that says so,
+## or nothing if he has it already. A good one ends the bad one it cancels.
+func gain_quirk(quirk_id: String) -> Array[Dictionary]:
+	if quirks.has(quirk_id):
+		return []
+	quirks.append(quirk_id)
+	quirks_gained.append(quirk_id)
+	var data: Dictionary = Content.Solo.QUIRKS[quirk_id]
+	if data.has("cancels"):
+		quirks.erase(str(data["cancels"]))
+	return [{"kind": "quirk", "who": him(), "amount": 1 if data["good"] else -1, "text": "NEW QUIRK: %s" % data["name"]}]
+
+
+## Counts one more of what quirks are earned by (Solo.QUIRK_COUNTS).
+func _count(what: String) -> void:
+	tally[what] = int(tally.get(what, 0)) + 1
+
+
+## Return to Monkey: on entering a room, now and then, he eats a banana, and
+## leaves you the peel.
+func _banana() -> Array[Dictionary]:
+	var man := him()
+	if not has_quirk("monkey") or man == null or not man.is_alive() or _rng.randf() >= Content.Solo.BANANA_CHANCE:
+		return []
+	var events := _heal(man, Content.Solo.BANANA_HEAL)
+	if hand.size() < Content.MAX_HAND:
+		hand.append(Content.Solo.BANANA_CARD)
+	events.append({"kind": "banana", "who": man, "amount": 0, "text": "He eats a banana. You get the peel."})
+	return events
 
 
 ## The chance (0 to 1) that `card_id` panics him now: that its fright takes
@@ -1850,8 +1972,8 @@ func panic_chance(card_id: String, target: Contestant) -> float:
 	var data := _card(card_id)
 	if not solo or not data.has("fright_min") or not target.is_alive():
 		return 0.0
-	var low := int(data["fright_min"])
-	var high := int(data["fright_max"])
+	var low := fright_amount(int(data["fright_min"]))
+	var high := fright_amount(int(data["fright_max"]))
 	var panicking := 0
 	for amount in range(low, high + 1):
 		if amount >= target.nerve:
@@ -1876,7 +1998,7 @@ func _resolve_will() -> Array[Dictionary]:
 				man.nerve -= lost
 				events.append({"kind": "nerve", "who": man, "amount": -lost, "text": "He froze up: -%d NERVE" % lost})
 				if man.nerve <= 0:
-					events.append_array(_panic(man))
+					events.append_array(_breaking_point(man))
 		"patch":
 			if not _hurt_here:
 				events.append_array(_heal(man, 4))
@@ -1906,7 +2028,7 @@ func _solo_effects(effects: Dictionary) -> Array[Dictionary]:
 		man.nerve += change
 		events.append({"kind": "nerve", "who": man, "amount": change, "text": "%s%d NERVE" % ["+" if change >= 0 else "", change]})
 		if man.nerve <= 0:
-			events.append_array(_panic(man))
+			events.append_array(_breaking_point(man))
 	if effects.has("memory") and not memories.has(str(effects["memory"])):
 		memories.append(str(effects["memory"]))
 		memories_gained.append(str(effects["memory"]))

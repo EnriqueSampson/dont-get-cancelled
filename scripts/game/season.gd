@@ -199,6 +199,9 @@ var first_hand: Array[String] = []
 ## (Profile.solo): {clone, trust, memories, talks, deaths, panics, escapes}.
 ## Empty in any other format.
 var solo_record := {}
+## The quirks the last episode gave him, and those his death took.
+var quirks_new: Array[String] = []
+var quirks_lost: Array[String] = []
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
@@ -313,6 +316,8 @@ func _start_solo(profile: Profile) -> void:
 	# The vat takes the edge off a grudge: he remembers you, not quite all
 	# of what you did.
 	solo_record["trust"] = ceili(int(solo_record.get("trust", 0)) / 2.0) if int(solo_record.get("trust", 0)) < 0 else int(solo_record.get("trust", 0))
+	# What quirks count over a season starts again.
+	solo_record["season_counts"] = {}
 	group_size = 1
 	departments.clear()
 	deck.assign(Content.Solo.STARTING_DECK)
@@ -330,9 +335,69 @@ func _make_him() -> Contestant:
 	man.look.merge(solo_record.get("look", {}), true)
 	man.max_hp = Content.Solo.MAX_HP
 	man.hp = man.max_hp
-	man.max_nerve = Content.Solo.MAX_NERVE + (2 if remembers("the_number") else 0)
+	man.max_nerve = Content.Solo.MAX_NERVE + (2 if remembers("the_number") else 0) + (2 if has_quirk("old_hand") else 0)
 	man.nerve = man.max_nerve
 	return man
+
+
+## His quirks' ids, oldest first.
+func quirk_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for entry: Dictionary in solo_record.get("quirks", []):
+		ids.append(str(entry["id"]))
+	return ids
+
+
+## Whether he has `quirk_id` (an id in Solo.QUIRKS).
+func has_quirk(quirk_id: String) -> bool:
+	return quirk_ids().has(quirk_id)
+
+
+## Gives him a quirk for good, with where he got it, keeping to the limit
+## of each kind (Solo.QUIRK_LIMIT: the oldest goes) and ending the bad one a
+## good one cancels. Returns whether it was new.
+func _keep_quirk(quirk_id: String) -> bool:
+	if has_quirk(quirk_id):
+		return false
+	var data: Dictionary = Content.Solo.QUIRKS[quirk_id]
+	var quirks: Array = solo_record.get("quirks", [])
+	if data.has("cancels"):
+		quirks = quirks.filter(func(entry: Dictionary) -> bool: return str(entry["id"]) != str(data["cancels"]))
+	var same := quirks.filter(func(entry: Dictionary) -> bool: return Content.Solo.is_good(str(entry["id"])) == bool(data["good"]))
+	if same.size() >= Content.Solo.QUIRK_LIMIT:
+		quirks.erase(same[0])
+	quirks.append({"id": quirk_id, "how": "%s (season %d, episode %d)." % [data["how"], int(solo_record.get("seasons", 0)) + 1, episode_index + 1]})
+	solo_record["quirks"] = quirks
+	return true
+
+
+## When he dies, the quirks that go with the old body: each good one with
+## Solo.QUIRK_LOSS["good"], each bad one with ["bad"], and at least one
+## (twice as likely a good one). Returns the ids lost.
+func _lose_quirks_at_death() -> Array[String]:
+	var quirks: Array = solo_record.get("quirks", [])
+	var lost: Array[String] = []
+	if quirks.is_empty():
+		return lost
+	for entry: Dictionary in quirks:
+		var id := str(entry["id"])
+		if rng.randf() < float(Content.Solo.QUIRK_LOSS["good" if Content.Solo.is_good(id) else "bad"]):
+			lost.append(id)
+	if lost.is_empty():
+		var weights: Array[float] = []
+		var total := 0.0
+		for entry: Dictionary in quirks:
+			var weight := 2.0 if Content.Solo.is_good(str(entry["id"])) else 1.0
+			weights.append(weight)
+			total += weight
+		var roll := rng.randf() * total
+		for index in range(quirks.size()):
+			roll -= weights[index]
+			if roll <= 0.0 or index == quirks.size() - 1:
+				lost.append(str(quirks[index]["id"]))
+				break
+	solo_record["quirks"] = quirks.filter(func(entry: Dictionary) -> bool: return not lost.has(str(entry["id"])))
+	return lost
 
 
 ## Whether he remembers `memory` (an id in Solo.MEMORIES).
@@ -352,11 +417,37 @@ func _solo_after() -> void:
 			memories.append(memory)
 	if not episode.talked.is_empty() and not (solo_record["talks"] as Array).has(episode.talked):
 		(solo_record["talks"] as Array).append(episode.talked)
+	# What happened tonight that quirks count, and the quirks it earned.
+	var counts: Dictionary = solo_record.get("counts", {})
+	var season_counts: Dictionary = solo_record.get("season_counts", {})
+	for what: String in episode.tally:
+		if what == "killing_hit":
+			continue
+		counts[what] = int(counts.get(what, 0)) + int(episode.tally[what])
+		season_counts[what] = int(season_counts.get(what, 0)) + int(episode.tally[what])
+	if man != null and man.is_alive() and is_finale():
+		counts["finales_alive"] = int(counts.get("finales_alive", 0)) + 1
+	solo_record["counts"] = counts
+	solo_record["season_counts"] = season_counts
+	quirks_new.clear()
+	quirks_lost.clear()
+	for quirk_id in episode.quirks_gained:
+		if _keep_quirk(quirk_id):
+			quirks_new.append(quirk_id)
+	for quirk_id: String in Content.Solo.QUIRK_COUNTS:
+		var rule: Dictionary = Content.Solo.QUIRK_COUNTS[quirk_id]
+		var tallies: Dictionary = season_counts if str(rule["over"]) == "season" else counts
+		if int(tallies.get(str(rule["count"]), 0)) >= int(rule["at"]) and _keep_quirk(quirk_id):
+			quirks_new.append(quirk_id)
 	if man != null and man.hp <= 0 and not man.escaped:
 		solo_record["deaths"] = int(solo_record.get("deaths", 0)) + 1
 		solo_record["clone"] = int(solo_record.get("clone", 1)) + 1
 		if not memories.has("vat"):
 			memories.append("vat")
+		# The old body takes some of him with it; one big hit leaves a glass jaw.
+		quirks_lost.assign(_lose_quirks_at_death())
+		if int(episode.tally.get("killing_hit", 0)) >= Content.Solo.GLASS_JAW_HIT and _keep_quirk("glass_jaw"):
+			quirks_new.append("glass_jaw")
 	if man != null and man.escaped:
 		solo_record["escapes"] = int(solo_record.get("escapes", 0)) + 1
 		if memories.has("loading_bay") and is_finale() and not memories.has("outside"):
@@ -626,7 +717,7 @@ func _solo_pool(pool: Dictionary) -> Array[String]:
 	if is_same(pool, Content.CARDS):
 		for card_id: String in Content.CARDS:
 			var data: Dictionary = Content.CARDS[card_id]
-			if Content.Solo.SHARED_CARDS.has(card_id) or (data.has("solo") and (not data.has("memory") or remembers(str(data["memory"])))):
+			if Content.Solo.SHARED_CARDS.has(card_id) or (data.has("solo") and not data.has("token") and (not data.has("memory") or remembers(str(data["memory"])))):
 				ids.append(card_id)
 		return ids
 	if is_same(pool, Content.ENCOUNTERS) or is_same(pool, Content.BACKSTAGE):
@@ -818,8 +909,9 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 		setup["demand"] = ""
 	setup["buzz"] = buzz + sponsor_buzz(on_air)
 	if is_solo():
-		var talk := Content.Solo.next_talk(solo_record, int(solo_record.get("trust", 0)))
-		setup.merge({"solo": true, "his_trust": int(solo_record.get("trust", 0)), "memories": (solo_record.get("memories", []) as Array).duplicate(), "closeup": false, "favourite": false, "cut_in": {}, "order": finale if is_finale() else "", "encounters": {Content.Solo.TALK_CORRIDOR: talk} if not talk.is_empty() else {}}, true)
+		# A Mute has nothing to say to you.
+		var talk := "" if has_quirk("mute") else Content.Solo.next_talk(solo_record, int(solo_record.get("trust", 0)))
+		setup.merge({"solo": true, "his_trust": int(solo_record.get("trust", 0)), "quirks": quirk_ids(), "hand": opening_hand - (1 if has_quirk("butterfingers") else 0), "memories": (solo_record.get("memories", []) as Array).duplicate(), "closeup": false, "favourite": false, "cut_in": {}, "order": finale if is_finale() else "", "encounters": {Content.Solo.TALK_CORRIDOR: talk} if not talk.is_empty() else {}}, true)
 	episode = Episode.new(group, deck, on_air, rng, rooms, setup)
 	order_target = episode.twist_sum("target")
 	return episode

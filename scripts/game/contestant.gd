@@ -83,6 +83,9 @@ var nerve := 0
 var max_nerve := 0
 ## His nerve's edge has already added to this episode's buzz.
 var edge_buzzed := false
+## He rose to his breaking point and got lucky: the next hit that would kill
+## him leaves him at 1 HP.
+var lucky_save := false
 
 
 ## Still in the show: not dead, and not escaped.
@@ -98,7 +101,7 @@ func can_be_hit() -> bool:
 ## Whether a lethal hit would leave them at 1 HP instead: Stubborn, once
 ## an episode.
 func refuses_death() -> bool:
-	return has_trait("stubborn") and not dug_in
+	return (has_trait("stubborn") and not dug_in) or lucky_save
 
 
 ## Whether they have a perk, by nature or because of a prop they carry.
@@ -168,6 +171,7 @@ func reset_for_episode() -> void:
 	primed.clear()
 	jackpot_buzzed = false
 	edge_buzzed = false
+	lucky_save = false
 	if has_trait("hothead"):
 		defiance += 1
 

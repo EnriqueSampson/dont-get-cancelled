@@ -6,13 +6,16 @@ extends RefCounted
 ##
 ## One man, the same every season: contestant 47. You play him on two meters,
 ## his body (health: exactly 1 HP is the jackpot, as ever) and his nerve
-## (frights take it; at 0 he panics and does something of his own). The edge
+## (frights take it; at 0 he reaches his breaking point: he breaks, or now
+## and then he rises to it). The edge
 ## of each pays: see NERVE_EDGE. He has a will: each room he means to do
 ## something (INTENTS), shown before it happens, and how he feels about you
 ## (his trust, -5 to 5) decides what. When he dies, the network makes
 ## another one, and he remembers a little more (MEMORIES), which opens new
 ## parts of the game. Once he remembers the vat, he can talk to you between
-## rooms (TALKS), and the audience hears every word.
+## rooms (TALKS), and the audience hears every word. What happens to him also
+## leaves quirks (QUIRKS), good and bad, that outlast seasons and mostly
+## outlast clones. docs/ONE_MAN_SHOW.md is the design.
 ##
 ## No class_name: reach it as Content.Solo.
 
@@ -124,13 +127,76 @@ const DESKS := {
 	}},
 }
 
-## What he does when his nerve runs out, one at random.
-const PANICS := {
+## His breaking point: when a fright takes the last of his nerve he rises to
+## it with this chance, plus RISE_PER_TRUST for each point of trust above 0
+## and what his quirks add (QUIRKS' "rise"), within RISE_LIMITS. Otherwise
+## he breaks. Either way, QUIRK_CHANCE that it leaves a quirk that fits.
+const RISE_BASE := 0.25
+const RISE_PER_TRUST := 0.05
+const RISE_LIMITS := Vector2(0.05, 0.9)
+const QUIRK_CHANCE := 1.0 / 3.0
+## What he does when he rises to it, one at random.
+const RISES := {
+	"stand": {"name": "HE STANDS HIS GROUND", "text": "His nerve comes back in full, and everything he earns this room counts double."},
+	"gallery": {"name": "HE PLAYS TO THE GALLERY", "text": "The crowd goes wild: buzz +25%."},
+	"lucky": {"name": "HE GETS LUCKY", "text": "The next hit that would kill him leaves him at 1 HP instead."},
+	"charge": {"name": "HE TAKES CHARGE", "text": "+1 airtime this room."},
+}
+const GALLERY_BUZZ := 0.25
+
+## What he does when he breaks, one at random.
+const BREAKS := {
 	"bolt": {"name": "HE BOLTS", "text": "He runs for the far door. This room is over: your airtime is gone."},
 	"sob": {"name": "HE BREAKS DOWN", "text": "He sobs into the camera. The audience can't look away (+%d spectacle), and he won't forgive you for it (trust -1)."},
 	"lash": {"name": "HE LASHES OUT", "text": "He smashes the props: two cards are torn out of your hand."},
 	"freeze": {"name": "HE CURLS UP", "text": "He curls up in a corner. Nothing reaches him for the rest of the room."},
 }
+
+## His quirks: {name, text, good, how (what earned it, for his file), and
+## what it does}. Season._grant_quirks and Episode give them; Episode.has_quirk
+## asks. He holds QUIRK_LIMIT good and QUIRK_LIMIT bad at once: a new one
+## past that replaces the oldest of its kind. Alive at the end of a season he
+## keeps them all; when he dies at least one goes, good ones more readily
+## (QUIRK_LOSS). "cancels" is a bad quirk a good one ends.
+const QUIRK_LIMIT := 3
+const QUIRK_LOSS := {"good": 0.5, "bad": 0.25}
+const QUIRKS := {
+	"afraid_dark": {"name": "AFRAID OF THE DARK", "good": false, "text": "-1 more nerve entering a dark room.", "how": "Broke in the dark"},
+	"flinch": {"name": "FLINCHES", "good": false, "text": "Frights take 1 more nerve.", "how": "Broke twice in one season"},
+	"resentful": {"name": "RESENTFUL", "good": false, "text": "Trust he gains is halved, rounded up.", "how": "Stopped from running twice"},
+	"glass_jaw": {"name": "GLASS JAW", "good": false, "text": "Hits on him deal +1.", "how": "Died to one big hit"},
+	"butterfingers": {"name": "BUTTERFINGERS", "good": false, "text": "One card fewer in your first hand.", "how": "Tore up your cards when he broke"},
+	"mute": {"name": "MUTE", "good": false, "text": "He won't speak: no lines, and no talks.", "how": "His mic was cut three times in a season"},
+	"monkey": {"name": "RETURN TO MONKEY", "good": false, "text": "He goes about hunched over like a gorilla. Now and then he eats a banana (+3 HP), and you get a Banana Peel.", "how": "Broke at 3 HP or less"},
+	"showboat": {"name": "SHOWBOAT", "good": false, "text": "Laughs at his expense count +25%, and kindness 25% less.", "how": "Three laughs at his expense in one season"},
+	"daredevil": {"name": "DAREDEVIL", "good": true, "text": "Surviving a hit that could well have killed him: +2 nerve. He rises to his breaking point more often (+10%).", "how": "Survived three hits that could well have killed him", "rise": 0.1},
+	"thick_skin": {"name": "THICK SKIN", "good": true, "text": "The first fright in each room takes 1 less nerve. Ends Flinches.", "how": "Rose to his breaking point", "cancels": "flinch"},
+	"old_hand": {"name": "OLD HAND", "good": true, "text": "+2 nerve.", "how": "Reached three finales alive"},
+	"trusts_ceiling": {"name": "TRUSTS THE CEILING", "good": true, "text": "His trust can't fall below 0.", "how": "Was told the truth three times"},
+}
+## Flinches makes rising rarer.
+const FLINCH_RISE := -0.1
+## Return to Monkey: the chance on entering a room that he eats a banana,
+## what it heals, and the card it leaves you.
+const BANANA_CHANCE := 0.25
+const BANANA_HEAL := 3
+const BANANA_CARD := "peel"
+## What earns the quirks that count things: how many, and over what
+## ("season" counts reset each season; "ever" ones don't).
+const QUIRK_COUNTS := {
+	"showboat": {"count": "laughs", "over": "season", "at": 3},
+	"mute": {"count": "mic_cuts", "over": "season", "at": 3},
+	"flinch": {"count": "breaks", "over": "season", "at": 2},
+	"resentful": {"count": "caught", "over": "ever", "at": 2},
+	"daredevil": {"count": "close_calls", "over": "ever", "at": 3},
+	"old_hand": {"count": "finales_alive", "over": "ever", "at": 3},
+	"trusts_ceiling": {"count": "truths", "over": "ever", "at": 3},
+}
+## Taking a quirk away between seasons: royalties, more each time.
+const QUIRK_REMOVAL := 40
+const QUIRK_REMOVAL_STEP := 20
+## A hit this big that kills him leaves Glass Jaw.
+const GLASS_JAW_HIT := 6
 
 ## What he remembers, for good, and what it opens: {name, text, and what
 ## earns it}. Season.end_episode and the talks give them.
@@ -153,7 +219,7 @@ const VOICE_TRUST := 4
 ## "memory".
 const TALKS := {
 	"first_words": {"needs": ["vat"], "name": "HE CAN HEAR YOU", "text": "\"You. The voice in the ceiling. You were there last time.\" He looks straight down the lens. \"Wasn't I dead?\"", "options": [
-		{"label": "TELL HIM THE TRUTH", "text": "\"You were. They made another one.\" Trust +2. Nerve -3. The audience heard every word: +20,000 viewers.", "his_trust": 2, "nerve": -3, "viewers": 20000},
+		{"label": "TELL HIM THE TRUTH", "text": "\"You were. They made another one.\" Trust +2. Nerve -3. The audience heard every word: +20,000 viewers.", "his_trust": 2, "nerve": -3, "viewers": 20000, "truth": true},
 		{"label": "LIE TO HIM", "text": "\"Bad dream. Keep moving.\" Nerve +2. Trust -1.", "nerve": 2, "his_trust": -1},
 		{"label": "PLAY IT UP", "text": "\"How did it feel? Tell the folks at home.\" +40,000 viewers. Trust -2.", "viewers": 40000, "his_trust": -2},
 	]},
@@ -163,12 +229,12 @@ const TALKS := {
 		{"label": "REPORT IT", "text": "The network sends a man with a padlock, and a thank-you: +$30. Trust -3.", "budget": 30, "his_trust": -3},
 	]},
 	"your_name": {"needs": ["talk:first_words", "trust:2"], "name": "WHAT DO I CALL YOU", "text": "\"I've been calling you 'the ceiling'. What's your name?\"", "options": [
-		{"label": "TELL HIM", "text": "He says it back, quietly, like it matters. Trust +2. He'll know your voice from now on.", "his_trust": 2, "memory": "your_voice"},
+		{"label": "TELL HIM", "text": "He says it back, quietly, like it matters. Trust +2. He'll know your voice from now on.", "his_trust": 2, "memory": "your_voice", "truth": true},
 		{"label": "THE SHOWRUNNER", "text": "\"Showrunner, then.\" He doesn't push.", "nerve": 1},
 		{"label": "NOBODY", "text": "\"Right.\" Trust -1. Nerve -1.", "his_trust": -1, "nerve": -1},
 	]},
 	"wrist": {"needs": ["vat", "talk:first_words", "deaths:2"], "name": "THE NUMBER ON HIS WRIST", "text": "He holds his wrist up to the camera. \"It says 0047. Yesterday it said 0046. Didn't it?\"", "options": [
-		{"label": "IT DID", "text": "He goes very quiet, then very calm. Trust +1. Nerve -2, but +2 for good.", "his_trust": 1, "nerve": -2, "memory": "the_number"},
+		{"label": "IT DID", "text": "He goes very quiet, then very calm. Trust +1. Nerve -2, but +2 for good.", "his_trust": 1, "nerve": -2, "memory": "the_number", "truth": true},
 		{"label": "YOU'RE TIRED", "text": "\"Yeah. Tired.\" Nerve +2. Trust -1.", "nerve": 2, "his_trust": -1},
 		{"label": "SHOW THE AUDIENCE", "text": "Close-up on the wrist. +30,000 viewers. Trust -2.", "viewers": 30000, "his_trust": -2},
 	]},
@@ -212,6 +278,11 @@ static func _met(needs: Array, record: Dictionary, trust: int) -> bool:
 		elif not (record.get("memories", []) as Array).has(need):
 			return false
 	return true
+
+
+## Whether `quirk_id` is one of the good ones.
+static func is_good(quirk_id: String) -> bool:
+	return bool(QUIRKS[quirk_id]["good"])
 
 
 ## His payout multiplier for having `nerve` left.

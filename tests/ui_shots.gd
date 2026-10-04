@@ -105,6 +105,15 @@ func _run() -> void:
 	profile.renewals = 0
 	profile.sweeps_cleared = 0
 	profile.history.clear()
+	# The One-Man Show picked, with his quirks to take away.
+	profile.solo["quirks"] = [{"id": "monkey", "how": "Broke at 3 HP or less (season 2, episode 4)."}, {"id": "mute", "how": ""}, {"id": "thick_skin", "how": ""}]
+	var his := NetworkOverlay.new()
+	var his_viewport := _viewport(SIZE, his)
+	his.set("_tab", "network")
+	his.set("_format", Content.Solo.FORMAT)
+	his.show_network(profile, {})
+	await _save(his_viewport, "%s/network_oneman.png" % folder)
+	profile.solo = Profile.fresh_solo_record()
 	# Every card in the game, as the shop shows it, sorted by kind.
 	var card_sheet := ColorRect.new()
 	card_sheet.color = BroadcastTheme.STUDIO
@@ -633,6 +642,14 @@ func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 		await process_frame
 	await _shoot("%s_oneman_panic.png" % prefix)
 	await _skip_roll(flow)
+	# Return to Monkey: hunched over, with a banana's peel in your hand.
+	solo.quirks.assign(["monkey", "showboat", "thick_skin"])
+	solo.hand.append(Content.Solo.BANANA_CARD)
+	flow.call("_refresh")
+	flow.programme.stage.react(0, "banana", 0, "", "slash")
+	for frame in range(12):
+		await process_frame
+	await _shoot("%s_oneman_monkey.png" % prefix)
 	while not flow.episode.is_last_room():
 		flow.call("_on_next_pressed")
 		await _skip_roll(flow)
