@@ -605,7 +605,7 @@ func _build_shop() -> void:
 		var button := _sponsor_tile(sponsor_id, "SIGNED" if signed else "$%d" % price, can_sign, why)
 		row.add_child(button)
 		if full and not signed:
-			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Buy Regional Sales, National Sales and A Fourth Ad Slot on the Network's tree for more." if not _season.everything else "That is every slot there is."]
+			button.tooltip_text = "A season holds %d sponsor%s. %s" % [_season.sponsor_slots, "" if _season.sponsor_slots == 1 else "s", "Regional Sales on the Network's tree adds a slot, and so does a reward on the sweeps ladder." if not _season.everything else "That is every slot there is."]
 		button.pressed.connect(func() -> void:
 			if _season.buy_sponsor(sponsor_id):
 				SoundBoard.cue("buy")
@@ -821,13 +821,8 @@ func _build_deck() -> void:
 		services.append("Cut one for free (%d left this season)." % _season.free_cuts if _season.free_cuts > 0 else "Cut one for $%d." % _season.cut_price())
 	if _season.can_stitch:
 		services.append("Sew two together for $%d." % _season.stitch_price())
-	var missing := PackedStringArray()
-	if not _season.cut_allowed():
-		missing.append("The Cutting Room")
-	if not _season.can_stitch:
-		missing.append("Wardrobe")
-	if not missing.is_empty():
-		services.append("The Network's craft branch adds %s." % " and ".join(missing))
+	if not _season.cut_allowed() or not _season.can_stitch:
+		services.append("The Cutting Room, on the Network's tree, adds cutting and sewing.")
 	about.text = "  ".join(services)
 	row.add_child(about)
 
@@ -1035,11 +1030,11 @@ func _build_deck_side(side: VBoxContainer) -> void:
 		close_up.call(data)
 		var copies := _season.deck.count(_season.deck[_inspected])
 		say.call("%s.  " % DeskPanel.rarity_mark(data)["name"] + "%s.  %s to play.%s%s" % [DeskPanel.mark(data)["kind"], "Free" if int(data["cost"]) == 0 else "%d airtime" % int(data["cost"]), "  You have %d of these." % copies if copies > 1 else "", "  Stitched." if data.has("stitched") else ""], BroadcastTheme.TEXT)
-		var cut_why := "The Network's craft branch adds The Cutting Room." if not _season.cut_allowed() else thin
+		var cut_why := "The Cutting Room, on the Network's tree, adds this." if not _season.cut_allowed() else thin
 		if cut_why.is_empty() and _season.budget < _season.cut_price():
 			cut_why = "Not enough budget."
 		act.call("CUT THIS CARD  FREE (%d LEFT)" % _season.free_cuts if _season.free_cuts > 0 else "CUT THIS CARD  $%d" % _season.cut_price(), cut_why, _cut_inspected)
-		var stitch_why := "The Network's craft branch adds Wardrobe." if not _season.can_stitch else thin
+		var stitch_why := "The Cutting Room, on the Network's tree, adds this." if not _season.can_stitch else thin
 		if stitch_why.is_empty():
 			stitch_why = "Not enough budget." if _season.budget < _season.stitch_price() else Content.stitch_refusal(data)
 		act.call("SEW A CARD INTO THIS  $%d" % _season.stitch_price(), stitch_why, _start_stitch)

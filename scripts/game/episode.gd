@@ -1234,9 +1234,17 @@ func threat_targets() -> Array[Contestant]:
 	return out
 
 
-## What the room's threat would take off `contestant` if the group left now.
+## The health the room's threat would take off `contestant` if the group
+## left now. In the One-Man Show a room's threat frightens him instead (see
+## threat_fright()).
 func threat_damage(contestant: Contestant) -> int:
-	return int(threat["damage"]) if threat_targets().has(contestant) else 0
+	return int(threat["damage"]) if not solo and threat_targets().has(contestant) else 0
+
+
+## The nerve the room's threat would take off him if he left now: the
+## One-Man Show's rooms go for his nerve, not his body.
+func threat_fright(contestant: Contestant) -> int:
+	return int(threat["damage"]) if solo and threat_targets().has(contestant) else 0
 
 
 ## The threat in a few words: "THE PENDULUM: 3 to the healthiest as you
@@ -1253,9 +1261,10 @@ func threat_text() -> String:
 			whom = "whoever is healthiest"
 		"weakest":
 			whom = "whoever is weakest"
+	var when := "as you wrap" if is_last_room() else "as you leave"
 	if solo:
-		whom = "him"
-	return "%s: %d to %s %s" % [threat["name"], int(threat["damage"]), whom, "as you wrap" if is_last_room() else "as you leave"]
+		return "%s: %d of his nerve %s" % [threat["name"], int(threat["damage"]), when]
+	return "%s: %d to %s %s" % [threat["name"], int(threat["damage"]), whom, when]
 
 
 ## The group leaves the room, and the room does what it said it would: the
@@ -1271,7 +1280,7 @@ func leave_room() -> Array[Dictionary]:
 		return events
 	events.append({"kind": "threat", "who": null, "amount": int(data["damage"]), "text": str(data["name"])})
 	for target in targets:
-		events.append_array(_wound(target, int(data["damage"]), "hit"))
+		events.append_array(_fright(target, int(data["damage"])) if solo else _wound(target, int(data["damage"]), "hit"))
 	# It was on the monitor all along: there's no plug to pull on it.
 	_doomed = {}
 	return events

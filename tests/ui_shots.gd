@@ -49,7 +49,7 @@ func _run() -> void:
 	veteran.royalties = 212
 	veteran.seasons_played = 7
 	veteran.renewals = 2
-	for node_id: String in ["budget1", "sales1", "sales2", "precision", "heal", "cutting", "backlot", "editbay", "agency", "scout1"]:
+	for node_id: String in ["shelf2", "sales1", "sales2", "precision", "cutting", "backlot", "editbay", "agency", "scout1"]:
 		veteran.bought.append(node_id)
 	var under_way := Season.new(5, veteran)
 	under_way.episode_index = 2
@@ -80,9 +80,9 @@ func _run() -> void:
 	var profile := Profile.new()
 	profile.royalties = 135
 	profile.seasons_played = 2
-	for node_id: String in ["budget1", "sales1", "precision", "heal", "backlot", "editbay", "party", "rigging", "sets1", "hr", "agency", "scout1", "widernet", "headhunters", "physicals", "yourdesk", "moneyshot", "adrates", "sharper", "softlaunch", "kit_wired", "kit_slowburn", "writers", "pitching", Network.RESISTANCE_ROOT, "solidarity"]:
+	for node_id: String in ["shelf2", "idle1", "sales1", "precision", "cutting", "backlot", "editbay", "party", "sets1", "hr", "agency", "scout1", "widernet", "yourdesk", "spike", "kit_wired", "kit_slowburn", "writers", "pitching", Network.RESISTANCE_ROOT, "solidarity"]:
 		profile.bought.append(node_id)
-	profile.ranks = {"budget1": 2, "moneyshot": 3}
+	profile.ranks = {"idle1": 2}
 	for tab: String in Network.TREES:
 		var network := NetworkOverlay.new()
 		var viewport := _viewport(SIZE, network)

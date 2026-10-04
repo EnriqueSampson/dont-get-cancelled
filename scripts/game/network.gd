@@ -5,7 +5,9 @@ extends RefCounted
 ## into a back catalogue and earn royalties as reruns, including while the
 ## game is closed. Royalties buy nodes on the tree below, which add cards,
 ## sponsors, rooms, encounters and backstage events to the pool, improve every season's start,
-## grow the catalogue, and open new season formats.
+## grow the catalogue, and open new season formats. It is horizontal: it
+## opens more kinds of thing, not more power. What makes every season
+## easier is earned on the sweeps ladder instead (Content.SWEEPS).
 ##
 ## A node: "name", "text", "cost", "requires" (node ids that must be owned),
 ## "at" (column and row on the tree) and one or more of "unlocks" (content
@@ -31,6 +33,29 @@ extends RefCounted
 ## out of sight until the story hands over its root (see Story).
 
 const ROOT := "pilot"
+## Nodes from before the tree was cut down (October 2026), for the saves
+## that own them. MERGED: a node folded into another, which a save that
+## owned it owns now. REFUNDED: a node that made every season easier (its
+## perk is a reward on the sweeps ladder now, Content.SWEEPS), with what
+## its first rank cost: a save that owned it gets those royalties back, for
+## every rank (Profile.load_from).
+const MERGED := {
+	"medical": "precision", "labour": "sharp", "chaos2": "chaos", "electric": "water", "cooler": "water",
+	"sales3": "sales2", "rooms2": "rooms1", "rooms3": "rooms1", "corridors": "rooms1", "wardrobe": "cutting",
+	"finishing": "editbay", "rigging": "party", "union": "bar", "glaziers": "brigade", "sets2": "sets1", "sets3": "sets1",
+	"passages2": "passages1", "canteen": "passages1", "primetime": "classifieds", "draft2": "draft1",
+	"stopper2": "stopper1", "stopper3": "stopper1", "whiteboard": "pitching", "scout2": "scout1", "scout4": "scout3",
+	"recast": "widernet", "call_office": "call_students", "call_gym": "call_students", "call_trades": "call_students",
+	"call_bingo": "call_students", "call_showbiz": "call_students", "props2": "props1", "props3": "props1", "onhold": "spike",
+}
+const REFUNDED := {
+	"royalty1": 70, "budget1": 25, "casting": 40, "budget2": 65, "hand": 100, "heal": 35, "offers": 50, "slot4": 150,
+	"pitch1": 60, "pitch2": 110, "pitch3": 180, "staffwriter": 110, "headhunters": 60, "physicals": 50, "physio": 70,
+	"physicals2": 100, "severance": 35, "retainers": 50, "signing": 60, "quietword": 70, "handcuffs": 100, "coldopen": 90,
+	"freshcues": 120, "bigfinish": 150, "moneyshot": 60, "reaction": 70, "adrates": 45, "discount": 60, "secondlook": 70,
+	"tailors": 80, "sharper": 50, "thirdlaser": 70, "lean": 60, "standing": 140, "bluepencil": 50, "bulk": 70,
+	"loyalty": 90, "softlaunch": 50, "scheduling": 60, "stay": 150,
+}
 ## The resistance tree's root, given by a story beat rather than bought.
 const RESISTANCE_ROOT := "contact"
 ## Seasons the back catalogue holds, and hours of rerun income that build up
@@ -55,156 +80,80 @@ const DAILY_BONUS := 15
 const DAILY_STREAK_BONUS := 5
 const DAILY_STREAK_MAX := 5
 
-const COLUMNS: Array[String] = ["SYNDICATION", "PRODUCTION", "CRAFT", "HAZARDS", "MALPRACTICE", "WATERWORKS", "SALES", "FACILITIES"]
+const COLUMNS: Array[String] = ["SYNDICATION", "CRAFT", "HAZARDS", "MALPRACTICE", "WATERWORKS", "SALES", "FACILITIES"]
 
 ## The trees, in tab order: the name on the tab and over the tree, the
 ## headings over its columns, what its nodes cost ("royalties" or "trust"),
 ## and what the screen says about it while nothing is pointed at.
 const TREES := {
 	"network": {"tab": "THE NETWORK", "name": "THE NETWORK", "columns": COLUMNS, "currency": "royalties", "about": ""},
-	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["PRECISION", "CHAOS", "FIRST AID", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
-	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "CARE", "CONTRACTS", "OPEN CALLS", "STREET CASTING", "PROPS", "THE STAGE"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, better casting calls, healthier newcomers. It costs royalties, like the Network."},
-	"writers": {"tab": "THE WRITERS' ROOM", "name": "THE WRITERS' ROOM", "columns": ["SECOND DRAFTS", "SHOWSTOPPERS", "THE SLUSH PILE", "THE PITCH MEETING"], "currency": "royalties", "about": "The Writers' Room is where better cards come from. Rare cards change how a room is played, and a showstopper changes how an episode is played. The shop offers them less often than the rest, and they cost more. The pitch meeting and the column under it make the writers' pitch after every episode better."},
-	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE DESK", "THE ROLL", "THE BOOKS", "THE DECK", "THE SAFETY NET", "PROCUREMENT", "STARTING DECKS"], "currency": "royalties", "about": "Your desk is how you play: airtime, what a close call pays, what the shop charges and lets you do, the decks you can start a season with, and what happens when you fall just short. Some of it can be bought more than once."},
+	"backlot": {"tab": "THE BACKLOT", "name": "THE BACKLOT", "columns": ["THE EDIT", "CHAOS", "COMFORTS", "WET WORK", "CROWD CONTROL", "SETS", "CORRIDORS", "AD SALES"], "currency": "royalties", "about": "The Backlot is where the show keeps what it hasn't used yet: more cards, rooms, corridors, sponsors and formats. It costs royalties, like the Network."},
+	"talent": {"tab": "THE TALENT AGENCY", "name": "THE TALENT AGENCY", "columns": ["SCOUTING", "CASTING", "OPEN CALLS", "PROPS", "THE STAGE"], "currency": "royalties", "about": "The Talent Agency decides who turns up to be hurt: new perks in the cast, new open calls, props, and more chairs at the desk. It costs royalties, like the Network."},
+	"writers": {"tab": "THE WRITERS' ROOM", "name": "THE WRITERS' ROOM", "columns": ["SECOND DRAFTS", "SHOWSTOPPERS", "THE PITCH MEETING"], "currency": "royalties", "about": "The Writers' Room is where better cards come from. Rare cards change how a room is played, and a showstopper changes how an episode is played. The shop offers them less often than the rest, and they cost more. The pitch meeting makes the writers' pitch after every episode better."},
+	"desk": {"tab": "YOUR DESK", "name": "YOUR DESK", "columns": ["THE SHOP", "STARTING DECKS", "MORE DECKS"], "currency": "royalties", "about": "Your desk is how you play: the decks you can start a season with, and what you can do in the shop. What makes every season easier isn't bought here: it's earned on the sweeps ladder."},
 	"resistance": {"tab": "THE OTHER LEDGER", "name": "THE RESISTANCE", "columns": [], "currency": "trust", "about": "Trust is what the contestants give you for mercy: a quiet choice in a corridor, an episode nobody dies in, someone sent home alive, a runner you let go."},
 }
 
 const NODES := {
 	"pilot": {"name": "THE PILOT", "text": "The show that started it all. It's yours now.", "cost": 0, "requires": [], "at": Vector2i(3, 0)},
-	# Syndication: the catalogue and what it earns.
+	# Syndication: the catalogue and what it earns while you're away.
 	"shelf2": {"name": "A SECOND SHELF", "text": "Room for 2 more seasons in the back catalogue.", "cost": 30, "requires": ["pilot"], "at": Vector2i(0, 1), "perks": {"rerun_slots": 2}},
 	"idle1": {"name": "LATE-NIGHT SLOTS", "text": "Reruns keep earning for 4 more hours while you're away.", "ranks": 3, "cost": 45, "requires": ["shelf2"], "at": Vector2i(0, 2), "perks": {"idle_hours": 4}, "prop": "late"},
-	"royalty1": {"name": "BETTER LAWYERS", "text": "All royalties +25%.", "ranks": 3, "cost": 70, "requires": ["idle1"], "at": Vector2i(0, 3), "perks": {"royalty_bonus": 0.25}, "prop": "legal"},
-	"shelf3": {"name": "THE VAULT", "text": "Room for 3 more seasons in the back catalogue.", "cost": 110, "requires": ["royalty1"], "at": Vector2i(0, 4), "perks": {"rerun_slots": 3}, "prop": "safe"},
-	# Production: how every season starts.
-	"budget1": {"name": "PETTY CASH", "text": "Every season starts with $20 more.", "ranks": 3, "cost": 25, "requires": ["pilot"], "at": Vector2i(1, 1), "perks": {"budget": 20}},
-	"casting": {"name": "OPEN AUDITIONS", "text": "Every casting call shows 1 more candidate.", "cost": 40, "requires": ["budget1"], "at": Vector2i(1, 2), "perks": {"casting_extra": 1}},
-	"budget2": {"name": "SLUSH FUND", "text": "Every season starts with $30 more.", "cost": 65, "requires": ["casting"], "at": Vector2i(1, 3), "perks": {"budget": 30}},
-	"hand": {"name": "FASTER RUNNERS", "text": "Every episode opens with 1 more card in hand.", "cost": 100, "requires": ["budget2"], "at": Vector2i(1, 4), "perks": {"hand": 1}},
-	# Craft: the people around the show, and new kinds of season.
-	"heal": {"name": "CRAFT SERVICES", "text": "Survivors heal 10% more between episodes.", "ranks": 2, "cost": 35, "requires": ["pilot"], "at": Vector2i(2, 1), "perks": {"heal": 0.1}, "prop": "coffee"},
-	"cutting": {"name": "THE CUTTING ROOM", "text": "The shop will cut a card out of your deck for good, for a price.", "cost": 40, "requires": ["heal"], "at": Vector2i(2, 2), "perks": {"shop_cut": 1}},
-	"offers": {"name": "PREFERRED VENDOR", "text": "The shop offers 1 more card.", "cost": 50, "requires": ["cutting"], "at": Vector2i(2, 3), "perks": {"shop_cards": 1}},
-	"wardrobe": {"name": "WARDROBE", "text": "The shop will stitch two of your cards into one, for a price.", "cost": 60, "requires": ["offers"], "at": Vector2i(2, 4), "perks": {"shop_stitch": 1}},
-	"celebrity": {"name": "CELEBRITY SEASON", "text": "A new format.", "cost": 80, "requires": ["wardrobe"], "at": Vector2i(2, 5), "format": "celebrity"},
-	"shoestring": {"name": "SHOESTRING SEASON", "text": "A new format.", "cost": 80, "requires": ["hand"], "at": Vector2i(1, 5), "format": "shoestring"},
+	"shelf3": {"name": "THE VAULT", "text": "Room for 3 more seasons in the back catalogue.", "cost": 110, "requires": ["idle1"], "at": Vector2i(0, 3), "perks": {"rerun_slots": 3}, "prop": "safe"},
+	# Craft: what the shop can do to a deck, and new kinds of season.
+	"cutting": {"name": "THE CUTTING ROOM", "text": "The shop will cut a card out of your deck for good, or stitch two of your cards into one, for a price.", "cost": 40, "requires": ["pilot"], "at": Vector2i(1, 1), "perks": {"shop_cut": 1, "shop_stitch": 1}, "prop": "coffee"},
+	"celebrity": {"name": "CELEBRITY SEASON", "text": "A new format.", "cost": 70, "requires": ["cutting"], "at": Vector2i(1, 2), "format": "celebrity"},
+	"shoestring": {"name": "SHOESTRING SEASON", "text": "A new format.", "cost": 70, "requires": ["celebrity"], "at": Vector2i(1, 3), "format": "shoestring"},
 	# Cards.
-	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["half", "trustfall"]},
-	"medical": {"name": "THE MEDICAL WING", "cost": 40, "requires": ["precision"], "at": Vector2i(3, 2), "unlocks": ["icepack", "wind"]},
-	"sharp": {"name": "SHARP OBJECTS", "cost": 55, "requires": ["medical"], "at": Vector2i(3, 3), "unlocks": ["leeches", "rosebush", "shredder"]},
-	"labour": {"name": "LABOUR RELATIONS", "cost": 70, "requires": ["sharp"], "at": Vector2i(3, 4), "unlocks": ["example", "openmic", "riot", "goodcop", "ppv"]},
-	"chaos": {"name": "STANDARDS & MALPRACTICE", "cost": 30, "requires": ["pilot"], "at": Vector2i(4, 1), "unlocks": ["slots", "wheel"]},
-	"chaos2": {"name": "LIVE WITHOUT A NET", "cost": 55, "requires": ["chaos"], "at": Vector2i(4, 2), "unlocks": ["dare", "sudden"]},
-	"shock": {"name": "SHOCK VALUE", "cost": 80, "requires": ["chaos2"], "at": Vector2i(4, 3), "unlocks": ["guillotine", "montage"]},
-	"bloodsport": {"name": "BLOOD SPORT", "text": "A new format.", "cost": 120, "requires": ["shock"], "at": Vector2i(4, 4), "format": "bloodsport"},
-	"water": {"name": "WATERWORKS", "cost": 35, "requires": ["pilot"], "at": Vector2i(5, 1), "unlocks": ["dunktank", "prod", "wavepool", "jumper"]},
-	"electric": {"name": "THE ELECTRICIANS", "cost": 60, "requires": ["water"], "at": Vector2i(5, 2), "unlocks": ["toaster", "wirefloor", "tesla"]},
-	"cooler": {"name": "THE WATER COOLER", "cost": 45, "requires": ["electric"], "at": Vector2i(5, 3), "unlocks": ["fanmail", "lunch", "phone", "medic"], "prop": "cooler"},
+	"precision": {"name": "PRECISION DEPARTMENT", "cost": 30, "requires": ["pilot"], "at": Vector2i(2, 1), "unlocks": ["half", "trustfall", "icepack", "wind"]},
+	"sharp": {"name": "SHARP OBJECTS", "cost": 60, "requires": ["precision"], "at": Vector2i(2, 2), "unlocks": ["leeches", "rosebush", "shredder", "example", "openmic", "riot", "goodcop", "ppv"]},
+	"chaos": {"name": "STANDARDS & MALPRACTICE", "cost": 35, "requires": ["pilot"], "at": Vector2i(3, 1), "unlocks": ["slots", "wheel", "dare", "sudden"], "prop": "neon"},
+	"shock": {"name": "SHOCK VALUE", "cost": 70, "requires": ["chaos"], "at": Vector2i(3, 2), "unlocks": ["guillotine", "montage"]},
+	"bloodsport": {"name": "BLOOD SPORT", "text": "A new format.", "cost": 100, "requires": ["shock"], "at": Vector2i(3, 3), "format": "bloodsport"},
+	"water": {"name": "WATERWORKS", "text": "And the water cooler, where the backstage stories start.", "cost": 45, "requires": ["pilot"], "at": Vector2i(4, 1), "unlocks": ["dunktank", "prod", "wavepool", "jumper", "toaster", "wirefloor", "tesla", "fanmail", "lunch", "phone", "medic"], "prop": "cooler"},
 	# Sponsors.
-	"sales1": {"name": "REGIONAL SALES", "text": "A second ad slot: every season can hold 2 sponsors.", "cost": 30, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["ruler", "megaphone", "plasters", "frames"], "perks": {"sponsor_slots": 1}, "prop": "poster"},
-	"sales2": {"name": "NATIONAL SALES", "text": "A third ad slot.", "cost": 55, "requires": ["sales1"], "at": Vector2i(6, 2), "unlocks": ["casino", "packed", "gym"], "perks": {"sponsor_slots": 1}},
-	"sales3": {"name": "GLOBAL SALES", "cost": 85, "requires": ["sales2"], "at": Vector2i(6, 3), "unlocks": ["cola", "batteries", "carpet", "obituary", "agent"]},
-	"slot4": {"name": "A FOURTH AD SLOT", "text": "Every season can hold a fourth sponsor.", "cost": 150, "requires": ["sales3"], "at": Vector2i(6, 4), "perks": {"sponsor_slots": 1}},
+	"sales1": {"name": "REGIONAL SALES", "text": "A second ad slot: every season can hold 2 sponsors.", "cost": 30, "requires": ["pilot"], "at": Vector2i(5, 1), "unlocks": ["ruler", "megaphone", "plasters", "frames"], "perks": {"sponsor_slots": 1}, "prop": "poster"},
+	"sales2": {"name": "NATIONAL SALES", "cost": 70, "requires": ["sales1"], "at": Vector2i(5, 2), "unlocks": ["casino", "packed", "gym", "cola", "batteries", "carpet", "obituary", "agent"], "prop": "contract"},
 	# Rooms and corridors.
-	"rooms1": {"name": "THE EAST WING", "cost": 30, "requires": ["pilot"], "at": Vector2i(7, 1), "unlocks": ["kitchen", "gantry"]},
-	"rooms2": {"name": "THE WEST WING", "cost": 50, "requires": ["rooms1"], "at": Vector2i(7, 2), "unlocks": ["press"]},
-	"rooms3": {"name": "THE BASEMENT", "cost": 70, "requires": ["rooms2"], "at": Vector2i(7, 3), "unlocks": ["dark"]},
-	"corridors": {"name": "THE BACK CORRIDORS", "cost": 60, "requires": ["rooms3"], "at": Vector2i(7, 4), "unlocks": ["door", "tour", "catering"]},
+	"rooms1": {"name": "THE OTHER WINGS", "cost": 50, "requires": ["pilot"], "at": Vector2i(6, 1), "unlocks": ["kitchen", "gantry", "press", "dark", "door", "tour", "catering"]},
 	# The top of the ladder. Owning it is the loyal ending.
-	"head": {"name": "HEAD OF PROGRAMMING", "text": "The top floor. All royalties are doubled, and the System reports to you.", "cost": 400, "requires": ["royalty1", "budget2", "sales3"], "at": Vector2i(3, 5), "centre": true, "perks": {"royalty_bonus": 1.0}, "prop": "office"},
+	"head": {"name": "HEAD OF PROGRAMMING", "text": "The top floor. All royalties are doubled, and the System reports to you.", "cost": 400, "requires": ["shelf3", "sharp", "sales2"], "at": Vector2i(3, 4), "centre": true, "perks": {"royalty_bonus": 1.0}, "prop": "office"},
 	# The Backlot: more of everything the show is made of.
 	"backlot": {"tree": "backlot", "name": "THE BACKLOT", "text": "A gate at the end of the car park, and a key. Everything behind it is yours to use.", "cost": 30, "requires": ["pilot"], "at": Vector2i(3, 0), "centre": true, "prop": "crate"},
-	"editbay": {"tree": "backlot", "name": "THE EDIT BAY", "cost": 40, "requires": ["backlot"], "at": Vector2i(0, 1), "unlocks": ["scalpel", "replay"]},
-	"finishing": {"tree": "backlot", "name": "FINISHING SCHOOL", "cost": 65, "requires": ["editbay"], "at": Vector2i(0, 2), "unlocks": ["finisher", "sympathy"]},
-	"party": {"tree": "backlot", "name": "THE PARTY CUPBOARD", "cost": 40, "requires": ["backlot"], "at": Vector2i(1, 1), "unlocks": ["doubleornothing", "confetti"]},
-	"rigging": {"tree": "backlot", "name": "HEAVY RIGGING", "cost": 60, "requires": ["party"], "at": Vector2i(1, 2), "unlocks": ["anvil", "blindfold", "stampede"]},
-	"bar": {"tree": "backlot", "name": "THE GREEN ROOM BAR", "cost": 40, "requires": ["backlot"], "at": Vector2i(2, 1), "unlocks": ["spa", "cuecards"]},
-	"union": {"tree": "backlot", "name": "UNION OVERTIME", "cost": 65, "requires": ["bar"], "at": Vector2i(2, 2), "unlocks": ["overtime", "encore"]},
-	"brigade": {"tree": "backlot", "name": "THE FIRE BRIGADE", "cost": 40, "requires": ["backlot"], "at": Vector2i(3, 1), "unlocks": ["hose", "taser", "icebath"]},
-	"glaziers": {"tree": "backlot", "name": "THE GLAZIERS", "cost": 55, "requires": ["brigade"], "at": Vector2i(3, 2), "unlocks": ["glass", "salt", "goodbye"]},
-	"hr": {"tree": "backlot", "name": "HUMAN RESOURCES", "cost": 50, "requires": ["backlot"], "at": Vector2i(4, 1), "unlocks": ["pep", "scapegoat", "grouphug"], "prop": "plant"},
-	"costumes": {"tree": "backlot", "name": "THE COSTUME DEPARTMENT", "text": "For the One-Man Show: two outfits for him, a suit and tie, and chef's whites. Dress him from his file.", "cost": 50, "requires": ["finishing"], "at": Vector2i(0, 3), "wardrobe": ["suit", "chef"]},
-	"liveaudience": {"tree": "backlot", "name": "LIVE STUDIO AUDIENCE", "text": "A new format.", "cost": 90, "requires": ["hr"], "at": Vector2i(4, 2), "format": "liveaudience"},
-	"telethon": {"tree": "backlot", "name": "THE TELETHON", "text": "A new format.", "cost": 90, "requires": ["liveaudience"], "at": Vector2i(4, 3), "format": "telethon"},
-	"sets1": {"tree": "backlot", "name": "THE NORTH WING", "cost": 45, "requires": ["backlot"], "at": Vector2i(5, 1), "unlocks": ["gallery", "armoury"]},
-	"sets2": {"tree": "backlot", "name": "THE ANNEX", "cost": 65, "requires": ["sets1"], "at": Vector2i(5, 2), "unlocks": ["ballpit", "lift"]},
-	"sets3": {"tree": "backlot", "name": "THE CHAPEL", "cost": 70, "requires": ["sets2"], "at": Vector2i(5, 3), "unlocks": ["chapel"]},
-	"passages1": {"tree": "backlot", "name": "THE PUBLIC ENTRANCE", "cost": 45, "requires": ["backlot"], "at": Vector2i(6, 1), "unlocks": ["fan", "vending", "understudy"]},
-	"passages2": {"tree": "backlot", "name": "THE FUSE BOX", "cost": 60, "requires": ["passages1"], "at": Vector2i(6, 2), "unlocks": ["powercut", "escalator"]},
-	"canteen": {"tree": "backlot", "name": "THE STAFF CANTEEN", "cost": 60, "requires": ["passages2"], "at": Vector2i(6, 3), "unlocks": ["audit", "visit", "merch", "stunts"]},
-	"classifieds": {"tree": "backlot", "name": "THE CLASSIFIEDS", "cost": 50, "requires": ["backlot"], "at": Vector2i(7, 1), "unlocks": ["pharma", "swimwear", "earlybird"]},
-	"primetime": {"tree": "backlot", "name": "PRIME TIME", "cost": 80, "requires": ["classifieds"], "at": Vector2i(7, 2), "unlocks": ["tabloid", "stopwatch", "bookies", "fanclub"]},
-	# The Writers' Room: rarer cards, and how often the shop has them.
-	"writers": {"tree": "writers", "name": "THE WRITERS' ROOM", "text": "A room with a whiteboard, no windows and a card for every idea anyone has had.", "cost": 40, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "unlocks": ["cameratwo"]},
-	"draft1": {"tree": "writers", "name": "SECOND DRAFTS", "text": "Rare cards.", "cost": 60, "requires": ["writers"], "at": Vector2i(0, 1), "unlocks": ["surgeon", "intermission"]},
-	"draft2": {"tree": "writers", "name": "THE PUNCH-UP", "text": "Rare cards.", "cost": 80, "requires": ["draft1"], "at": Vector2i(0, 2), "unlocks": ["shave", "earthquake"]},
-	"stopper1": {"tree": "writers", "name": "THE SEASON ARC", "text": "Showstoppers.", "cost": 130, "requires": ["writers"], "at": Vector2i(1, 1), "unlocks": ["stuntdouble", "safetynet"]},
-	"stopper2": {"tree": "writers", "name": "SWEEPS WEEK STUNTS", "text": "Showstoppers.", "cost": 170, "requires": ["stopper1"], "at": Vector2i(1, 2), "unlocks": ["bigredbutton", "ovation"]},
-	"stopper3": {"tree": "writers", "name": "THE TWIST ENDING", "text": "A showstopper.", "cost": 210, "requires": ["stopper2"], "at": Vector2i(1, 3), "unlocks": ["revive"]},
-	"pitch1": {"tree": "writers", "name": "A BETTER SLUSH PILE", "text": "The shop offers rare cards and showstoppers 50% more often.", "ranks": 2, "cost": 60, "requires": ["writers"], "at": Vector2i(2, 1), "perks": {"rarity_odds": 0.5}},
-	"pitch2": {"tree": "writers", "name": "A FIRST-LOOK DEAL", "text": "The first card in every shop is uncommon or better.", "cost": 110, "requires": ["pitch1"], "at": Vector2i(2, 2), "perks": {"shop_floor": 1}},
-	"pitch3": {"tree": "writers", "name": "THE HEADLINER", "text": "The extra card a SMASH puts in the shop is a showstopper, if you have unlocked one.", "cost": 180, "requires": ["pitch2"], "at": Vector2i(2, 3), "perks": {"smash_showstopper": 1}},
-	"pitching": {"tree": "writers", "name": "THE PITCH MEETING", "text": "One card in every writers' pitch comes already punched up.", "cost": 70, "requires": ["writers"], "at": Vector2i(3, 1), "perks": {"pitch_punched": 1}},
-	"whiteboard": {"tree": "writers", "name": "A BIGGER WHITEBOARD", "text": "Every pitch has 1 more card to choose from.", "cost": 90, "requires": ["pitching"], "at": Vector2i(3, 2), "perks": {"pitch_extra": 1}},
-	"staffwriter": {"tree": "writers", "name": "A STAFF WRITER", "text": "The first card in every pitch is uncommon or better.", "cost": 110, "requires": ["whiteboard"], "at": Vector2i(3, 3), "perks": {"pitch_floor": 1}},
-	# The Talent Agency: who turns up, and in what state.
-	"agency": {"tree": "talent", "name": "THE TALENT AGENCY", "text": "A small office with a big rolodex. They know everyone who would sign anything.", "cost": 30, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "prop": "phone"},
-	"scout1": {"tree": "talent", "name": "OPEN MIC NIGHTS", "cost": 30, "requires": ["agency"], "at": Vector2i(0, 1), "unlocks": ["ham", "hothead"]},
-	"scout2": {"tree": "talent", "name": "THE REUNION CIRCUIT", "cost": 45, "requires": ["scout1"], "at": Vector2i(0, 2), "unlocks": ["hardy", "veteran"]},
-	"scout3": {"tree": "talent", "name": "HARD CASES", "cost": 60, "requires": ["scout2"], "at": Vector2i(0, 3), "unlocks": ["stubborn", "brittle"]},
-	"scout4": {"tree": "talent", "name": "THE FAN CONVENTIONS", "cost": 80, "requires": ["scout3"], "at": Vector2i(0, 4), "unlocks": ["loyal", "conductive", "beloved"]},
-	"widernet": {"tree": "talent", "name": "A WIDER NET", "text": "Every casting call shows 1 more candidate.", "cost": 40, "requires": ["agency"], "at": Vector2i(1, 1), "perks": {"casting_extra": 1}},
-	"headhunters": {"tree": "talent", "name": "HEADHUNTERS", "text": "The first candidate in every casting call arrives already known to the audience: their hits count 20% more from the start.", "cost": 60, "requires": ["widernet"], "at": Vector2i(1, 2), "perks": {"headhunters": 1}},
-	"recast": {"tree": "talent", "name": "SECOND AUDITIONS", "text": "Once per casting call, you can send the candidates back and see a fresh set.", "cost": 80, "requires": ["headhunters"], "at": Vector2i(1, 3), "perks": {"recast": 1}},
-	"physicals": {"tree": "talent", "name": "PRE-SHOW PHYSICALS", "text": "Every contestant arrives with 2 more health.", "cost": 50, "requires": ["agency"], "at": Vector2i(2, 1), "perks": {"newcomer_hp": 2}},
-	"physio": {"tree": "talent", "name": "THE PHYSIO", "text": "Survivors heal 10% more between episodes.", "ranks": 2, "cost": 70, "requires": ["physicals"], "at": Vector2i(2, 2), "perks": {"heal": 0.1}},
-	"physicals2": {"tree": "talent", "name": "VITAMINS", "text": "Every contestant arrives with another 2 health.", "cost": 100, "requires": ["physio"], "at": Vector2i(2, 3), "perks": {"newcomer_hp": 2}},
-	"severance": {"tree": "talent", "name": "SEVERANCE", "text": "Writing a contestant out pays $15: the agency buys the contract back.", "ranks": 2, "cost": 35, "requires": ["agency"], "at": Vector2i(3, 1), "perks": {"write_out_pay": 15}},
-	"retainers": {"tree": "talent", "name": "RETAINERS", "text": "Bribes cost 25% less.", "ranks": 2, "cost": 50, "requires": ["severance"], "at": Vector2i(3, 2), "perks": {"bribe_discount": 0.25}},
-	"signing": {"tree": "talent", "name": "SIGNING BONUSES", "text": "Every season starts with $20 more.", "ranks": 2, "cost": 60, "requires": ["retainers"], "at": Vector2i(3, 3), "perks": {"budget": 20}},
-	"quietword": {"tree": "talent", "name": "A QUIET WORD", "text": "The first bribe at every casting call is free.", "cost": 70, "requires": ["signing"], "at": Vector2i(3, 4), "perks": {"free_bribes": 1}},
-	"handcuffs": {"tree": "talent", "name": "GOLDEN HANDCUFFS", "text": "A bribe takes 2 off a contestant's defiance, not 1.", "cost": 100, "requires": ["quietword"], "at": Vector2i(3, 5), "perks": {"bribe_power": 1}},
-	"alumni": {"tree": "talent", "name": "WHERE ARE THEY NOW", "text": "People who got out of an earlier season alive (finalists of a renewed season, anyone written out, anyone who escaped) turn up at later casting calls, one a call, already known to the audience.", "cost": 60, "requires": ["headhunters"], "at": Vector2i(1, 4), "perks": {"alumni": 1}},
-	"call_students": {"tree": "talent", "name": "FRESHERS' WEEK", "text": "Hoodies, beanies, backpacks and lab coats. More often Lucky or a Fainter.", "cost": 30, "requires": ["agency"], "at": Vector2i(4, 1), "unlocks": ["students"]},
-	"call_office": {"tree": "talent", "name": "THE TEMP AGENCY", "text": "Shirts, ties, blazers and lanyards. More often Loyal, Jumpy or a Pleader.", "cost": 40, "requires": ["call_students"], "at": Vector2i(4, 2), "unlocks": ["office"]},
-	"call_gym": {"tree": "talent", "name": "THE GYM NOTICEBOARD", "text": "Headbands, vests, shorts and tracksuits. More often Tough or Hardy.", "cost": 50, "requires": ["call_office"], "at": Vector2i(4, 3), "unlocks": ["gym"]},
-	"call_trades": {"tree": "talent", "name": "THE LOADING DOCK", "text": "Hard hats, hi-vis, overalls and aprons. More often Tough, a Hothead or Conductive.", "cost": 30, "requires": ["agency"], "at": Vector2i(5, 1), "unlocks": ["trades"]},
-	"call_bingo": {"tree": "talent", "name": "THE BINGO HALL", "text": "Cardigans, bowler hats and reading glasses. More often a Veteran or Stubborn, and more often Fragile or Brittle.", "cost": 40, "requires": ["call_trades"], "at": Vector2i(5, 2), "unlocks": ["bingo"]},
-	"call_showbiz": {"tree": "talent", "name": "DRAMA SCHOOL", "text": "Sunglasses, scarves, berets and spots. More often a Ham, Dramatic or Beloved.", "cost": 50, "requires": ["call_bingo"], "at": Vector2i(5, 3), "unlocks": ["showbiz"]},
-	"chair4": {"tree": "talent", "name": "A FOURTH CHAIR", "text": "Your group is 4 contestants, not 3. The network expects a little more of a fuller stage.", "cost": 40, "requires": ["agency"], "at": Vector2i(7, 1), "perks": {"chairs": 1}},
-	"chair5": {"tree": "talent", "name": "A FIFTH CHAIR", "text": "Your group is 5 contestants. The network expects a little more again.", "cost": 80, "requires": ["chair4"], "at": Vector2i(7, 2), "perks": {"chairs": 1}},
-	"props1": {"tree": "talent", "name": "THE PROP CUPBOARD", "text": "The shop offers one prop a visit. Hand it to a survivor and it is theirs until they leave the show.", "cost": 45, "requires": ["agency"], "at": Vector2i(6, 1), "unlocks": ["helmet", "padding", "lanyard"]},
-	"props2": {"tree": "talent", "name": "THE STUNT COORDINATOR", "cost": 65, "requires": ["props1"], "at": Vector2i(6, 2), "unlocks": ["mic", "charm"]},
-	"props3": {"tree": "talent", "name": "THE ARMOURY KEY", "cost": 90, "requires": ["props2"], "at": Vector2i(6, 3), "unlocks": ["sword", "shield"]},
-	# Your desk: how you play.
-	"yourdesk": {"tree": "desk", "name": "YOUR DESK", "text": "Desk 03. A chair, a wall of monitors and a drawer that sticks. Everything on it can be better.", "cost": 40, "requires": ["pilot"], "at": Vector2i(2, 0), "centre": true, "prop": "sets"},
-	"coldopen": {"tree": "desk", "name": "A LONGER COLD OPEN", "text": "+1 airtime in the first room of every episode.", "cost": 90, "requires": ["yourdesk"], "at": Vector2i(0, 1), "perks": {"airtime_first": 1}},
-	"freshcues": {"tree": "desk", "name": "FRESH CUE CARDS", "text": "Draw 1 more card in every new room.", "cost": 120, "requires": ["coldopen"], "at": Vector2i(0, 2), "perks": {"draw": 1}},
-	"bigfinish": {"tree": "desk", "name": "THE BIG FINISH", "text": "+1 airtime on the Finale Stage.", "cost": 150, "requires": ["freshcues"], "at": Vector2i(0, 3), "perks": {"airtime_last": 1}},
-	"moneyshot": {"tree": "desk", "name": "THE MONEY SHOT", "text": "A contestant left at exactly 1 HP pays 10% more.", "ranks": 5, "cost": 60, "requires": ["yourdesk"], "at": Vector2i(1, 1), "perks": {"brink_pay": 0.1}, "prop": "neon"},
-	"reaction": {"tree": "desk", "name": "REACTION SHOTS", "text": "Gasps pay 10% more.", "ranks": 3, "cost": 70, "requires": ["moneyshot"], "at": Vector2i(1, 2), "perks": {"gasp_pay": 0.1}},
-	"adrates": {"tree": "desk", "name": "AD RATES", "text": "Episodes earn 10% more budget from their viewers.", "ranks": 3, "cost": 45, "requires": ["yourdesk"], "at": Vector2i(2, 1), "perks": {"budget_rate": 0.1}},
-	"discount": {"tree": "desk", "name": "TRADE DISCOUNT", "text": "Cards and sponsors cost 10% less in the shop.", "ranks": 2, "cost": 60, "requires": ["adrates"], "at": Vector2i(2, 2), "perks": {"shop_discount": 0.1}},
-	"secondlook": {"tree": "desk", "name": "A SECOND LOOK", "text": "The first set of new offers in every shop visit is free.", "cost": 70, "requires": ["discount"], "at": Vector2i(2, 3), "perks": {"free_reroll": 1}},
-	"tailors": {"tree": "desk", "name": "IN-HOUSE TAILORS", "text": "Cutting and stitching cost half as much.", "cost": 80, "requires": ["secondlook"], "at": Vector2i(2, 4), "perks": {"service_discount": 0.5}},
-	"sharper": {"tree": "desk", "name": "SHARPER PROPS", "text": "One Pit of Mild Regret in the house deck becomes a Snapping Mimic.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(3, 1), "deck": {"remove": ["pit"], "add": ["mimic"]}},
-	"thirdlaser": {"tree": "desk", "name": "A THIRD LASER", "text": "The house deck gains a Precision Laser.", "cost": 70, "requires": ["sharper"], "at": Vector2i(3, 2), "deck": {"add": ["laser"]}},
-	"lean": {"tree": "desk", "name": "A LEAN CREW", "text": "A Pit of Mild Regret leaves the house deck: a thinner deck draws its best cards more often.", "cost": 60, "requires": ["thirdlaser"], "at": Vector2i(3, 3), "deck": {"remove": ["pit"]}},
-	"standing": {"tree": "desk", "name": "A STANDING DEAL", "text": "Every season starts with one sponsor already signed, picked at random from the ones you have unlocked.", "cost": 140, "requires": ["lean"], "at": Vector2i(3, 4), "perks": {"start_sponsor": 1}, "prop": "contract"},
-	"bluepencil": {"tree": "desk", "name": "THE BLUE PENCIL", "text": "Once a season the shop cuts a card out of your deck for free, Cutting Room or no Cutting Room.", "ranks": 3, "cost": 50, "requires": ["yourdesk"], "at": Vector2i(5, 1), "perks": {"free_cuts": 1}},
-	"bulk": {"tree": "desk", "name": "A BULK ORDER", "text": "The first card you buy in every shop is half price.", "cost": 70, "requires": ["bluepencil"], "at": Vector2i(5, 2), "perks": {"first_card_discount": 0.5}},
-	"loyalty": {"tree": "desk", "name": "A LOYALTY CARD", "text": "Sponsors cost 25% less to sign.", "cost": 90, "requires": ["bulk"], "at": Vector2i(5, 3), "perks": {"sponsor_discount": 0.25}},
-	"spike": {"tree": "desk", "name": "THE SPIKE", "text": "Once every visit to the shop, spike a card on offer: it is never offered again this season, in the shop or the pitch, and another takes its place.", "ranks": 2, "cost": 60, "requires": ["loyalty"], "at": Vector2i(5, 4), "perks": {"spikes": 1}},
-	"onhold": {"tree": "desk", "name": "ON HOLD", "text": "Put a card on offer on hold: it waits for you in every shop until you buy it or let it go.", "cost": 90, "requires": ["spike"], "at": Vector2i(5, 5), "perks": {"hold": 1}},
-	# Starting decks: what a season is about, chosen before it starts.
-	"kit_wired": {"tree": "desk", "name": "WET & WIRED", "text": "A new deck to start a season with.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(6, 1), "starter": "wired"},
-	"kit_slowburn": {"tree": "desk", "name": "THE SLOW BURN", "text": "A new deck to start a season with.", "cost": 60, "requires": ["kit_wired"], "at": Vector2i(6, 2), "starter": "slowburn"},
-	"kit_surgeons": {"tree": "desk", "name": "THE SURGEON'S KIT", "text": "A new deck to start a season with.", "cost": 70, "requires": ["kit_slowburn"], "at": Vector2i(6, 3), "starter": "surgeons"},
-	"kit_rollers": {"tree": "desk", "name": "HIGH ROLLERS", "text": "A new deck to start a season with.", "cost": 80, "requires": ["kit_surgeons"], "at": Vector2i(6, 4), "starter": "rollers"},
-	"kit_crowd": {"tree": "desk", "name": "CROWD WORK", "text": "A new deck to start a season with.", "cost": 90, "requires": ["kit_rollers"], "at": Vector2i(6, 5), "starter": "crowd"},
-	"softlaunch": {"tree": "desk", "name": "A SOFT LAUNCH", "text": "The first episode's target is 20% lower.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(4, 1), "perks": {"soft_launch": 0.2}},
-	"scheduling": {"tree": "desk", "name": "A FRIEND IN SCHEDULING", "text": "The other desks draw 5% fewer viewers.", "ranks": 3, "cost": 60, "requires": ["softlaunch"], "at": Vector2i(4, 2), "perks": {"rival_drag": 0.05}, "prop": "clock"},
-	"stay": {"tree": "desk", "name": "A STAY OF EXECUTION", "text": "Once a season, missing a target by less than 10% isn't a cancellation.", "ranks": 2, "cost": 150, "requires": ["scheduling"], "at": Vector2i(4, 3), "perks": {"stays": 1}},
+	"editbay": {"tree": "backlot", "name": "THE EDIT BAY", "cost": 45, "requires": ["backlot"], "at": Vector2i(0, 1), "unlocks": ["scalpel", "replay", "finisher", "sympathy"]},
+	"costumes": {"tree": "backlot", "name": "THE COSTUME DEPARTMENT", "text": "For the One-Man Show: two outfits for him, a suit and tie, and chef's whites. Dress him from his file.", "cost": 50, "requires": ["editbay"], "at": Vector2i(0, 2), "wardrobe": ["suit", "chef"]},
+	"party": {"tree": "backlot", "name": "THE PARTY CUPBOARD", "cost": 50, "requires": ["backlot"], "at": Vector2i(1, 1), "unlocks": ["doubleornothing", "confetti", "anvil", "blindfold", "stampede"]},
+	"bar": {"tree": "backlot", "name": "THE GREEN ROOM BAR", "cost": 45, "requires": ["backlot"], "at": Vector2i(2, 1), "unlocks": ["spa", "cuecards", "overtime", "encore"]},
+	"brigade": {"tree": "backlot", "name": "THE FIRE BRIGADE", "cost": 50, "requires": ["backlot"], "at": Vector2i(3, 1), "unlocks": ["hose", "taser", "icebath", "glass", "salt", "goodbye"]},
+	"hr": {"tree": "backlot", "name": "HUMAN RESOURCES", "cost": 45, "requires": ["backlot"], "at": Vector2i(4, 1), "unlocks": ["pep", "scapegoat", "grouphug"], "prop": "plant"},
+	"liveaudience": {"tree": "backlot", "name": "LIVE STUDIO AUDIENCE", "text": "A new format.", "cost": 80, "requires": ["hr"], "at": Vector2i(4, 2), "format": "liveaudience"},
+	"telethon": {"tree": "backlot", "name": "THE TELETHON", "text": "A new format.", "cost": 80, "requires": ["liveaudience"], "at": Vector2i(4, 3), "format": "telethon"},
+	"sets1": {"tree": "backlot", "name": "THE NORTH WING", "cost": 60, "requires": ["backlot"], "at": Vector2i(5, 1), "unlocks": ["gallery", "armoury", "ballpit", "lift", "chapel"]},
+	"passages1": {"tree": "backlot", "name": "THE PUBLIC ENTRANCE", "cost": 60, "requires": ["backlot"], "at": Vector2i(6, 1), "unlocks": ["fan", "vending", "understudy", "powercut", "escalator", "audit", "visit", "merch", "stunts"]},
+	"classifieds": {"tree": "backlot", "name": "THE CLASSIFIEDS", "cost": 60, "requires": ["backlot"], "at": Vector2i(7, 1), "unlocks": ["pharma", "swimwear", "earlybird", "tabloid", "stopwatch", "bookies", "fanclub"]},
+	# The Writers' Room: rarer cards, and a better pitch.
+	"writers": {"tree": "writers", "name": "THE WRITERS' ROOM", "text": "A room with a whiteboard, no windows and a card for every idea anyone has had.", "cost": 40, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true},
+	"draft1": {"tree": "writers", "name": "SECOND DRAFTS", "text": "Rare cards.", "cost": 60, "requires": ["writers"], "at": Vector2i(0, 1), "unlocks": ["surgeon", "intermission", "shave", "earthquake"]},
+	"stopper1": {"tree": "writers", "name": "THE SEASON ARC", "text": "Showstoppers.", "cost": 140, "requires": ["writers"], "at": Vector2i(1, 1), "unlocks": ["stuntdouble", "safetynet", "bigredbutton", "ovation", "revive"]},
+	"pitching": {"tree": "writers", "name": "THE PITCH MEETING", "text": "Every writers' pitch has 1 more card to choose from, and one of them comes already punched up.", "cost": 80, "requires": ["writers"], "at": Vector2i(2, 1), "perks": {"pitch_punched": 1, "pitch_extra": 1}},
+	# The Talent Agency: who turns up.
+	"agency": {"tree": "talent", "name": "THE TALENT AGENCY", "text": "A small office with a big rolodex. They know everyone who would sign anything.", "cost": 30, "requires": ["pilot"], "at": Vector2i(2, 0), "centre": true, "prop": "phone"},
+	"scout1": {"tree": "talent", "name": "OPEN MIC NIGHTS", "cost": 35, "requires": ["agency"], "at": Vector2i(0, 1), "unlocks": ["ham", "hothead", "hardy", "veteran"]},
+	"scout3": {"tree": "talent", "name": "HARD CASES", "cost": 60, "requires": ["scout1"], "at": Vector2i(0, 2), "unlocks": ["stubborn", "brittle", "loyal", "conductive", "beloved"]},
+	"widernet": {"tree": "talent", "name": "A WIDER NET", "text": "Every casting call shows 1 more candidate, and once a call you can send them back and see a fresh set.", "cost": 45, "requires": ["agency"], "at": Vector2i(1, 1), "perks": {"casting_extra": 1, "recast": 1}},
+	"alumni": {"tree": "talent", "name": "WHERE ARE THEY NOW", "text": "People who got out of an earlier season alive (finalists of a renewed season, anyone written out, anyone who escaped) turn up at later casting calls, one a call, already known to the audience.", "cost": 60, "requires": ["widernet"], "at": Vector2i(1, 2), "perks": {"alumni": 1}},
+	"call_students": {"tree": "talent", "name": "OPEN CALLS", "text": "Six new open calls, each with its own clothes and its own leanings: students (Lucky, Fainters), office temps (Loyal, Jumpy), the gym (Tough, Hardy), the loading dock (Tough, Conductive), the bingo hall (Veterans, Stubborn, Fragile) and drama school (Hams, Beloved).", "cost": 40, "requires": ["agency"], "at": Vector2i(2, 1), "unlocks": ["students", "office", "gym", "trades", "bingo", "showbiz"], "prop": "legal"},
+	"props1": {"tree": "talent", "name": "THE PROP CUPBOARD", "text": "The shop offers one prop a visit. Hand it to a survivor and it is theirs until they leave the show.", "cost": 50, "requires": ["agency"], "at": Vector2i(3, 1), "unlocks": ["helmet", "padding", "lanyard", "mic", "charm", "sword", "shield"]},
+	"chair4": {"tree": "talent", "name": "A FOURTH CHAIR", "text": "Your group is 4 contestants, not 3. The network expects a little more of a fuller stage.", "cost": 40, "requires": ["agency"], "at": Vector2i(4, 1), "perks": {"chairs": 1}},
+	"chair5": {"tree": "talent", "name": "A FIFTH CHAIR", "text": "Your group is 5 contestants. The network expects a little more again.", "cost": 80, "requires": ["chair4"], "at": Vector2i(4, 2), "perks": {"chairs": 1}},
+	# Your desk: the shop's tools, and the decks a season can start with.
+	"yourdesk": {"tree": "desk", "name": "YOUR DESK", "text": "Desk 03. A chair, a wall of monitors and a drawer that sticks. Everything on it can be better.", "cost": 40, "requires": ["pilot"], "at": Vector2i(1, 0), "centre": true, "prop": "sets"},
+	"spike": {"tree": "desk", "name": "THE SPIKE", "text": "Once every visit to the shop, spike a card on offer: it is never offered again this season, in the shop or the pitch, and another takes its place. And put a card on hold: it waits for you in every shop until you buy it or let it go.", "cost": 60, "requires": ["yourdesk"], "at": Vector2i(0, 1), "perks": {"spikes": 1, "hold": 1}, "prop": "clock"},
+	"kit_wired": {"tree": "desk", "name": "WET & WIRED", "text": "A new deck to start a season with.", "cost": 40, "requires": ["yourdesk"], "at": Vector2i(1, 1), "starter": "wired"},
+	"kit_slowburn": {"tree": "desk", "name": "THE SLOW BURN", "text": "A new deck to start a season with.", "cost": 50, "requires": ["kit_wired"], "at": Vector2i(1, 2), "starter": "slowburn"},
+	"kit_surgeons": {"tree": "desk", "name": "THE SURGEON'S KIT", "text": "A new deck to start a season with.", "cost": 50, "requires": ["yourdesk"], "at": Vector2i(2, 1), "starter": "surgeons"},
+	"kit_rollers": {"tree": "desk", "name": "HIGH ROLLERS", "text": "A new deck to start a season with.", "cost": 60, "requires": ["kit_surgeons"], "at": Vector2i(2, 2), "starter": "rollers"},
+	"kit_crowd": {"tree": "desk", "name": "CROWD WORK", "text": "A new deck to start a season with.", "cost": 60, "requires": ["kit_slowburn"], "at": Vector2i(1, 3), "starter": "crowd"},
 	# The resistance: bought with trust.
 	"contact": {"tree": "resistance", "name": "DESK 02", "text": "Wendell has been here longer than the System. He knows which doors stick.", "cost": 0, "requires": [], "at": Vector2i(1, 0)},
 	# Help first. The two nodes that take the trouble out of defiance come

@@ -145,10 +145,16 @@ static func load_from(save_path: String) -> Profile:
 	profile.daily_best = int(data.get("daily_best", 0))
 	profile.daily_streak = int(data.get("daily_streak", 0))
 	profile._carry = float(data.get("carry", 0.0))
-	for node_id: String in data.get("bought", []):
-		if Network.NODES.has(node_id) and not profile.bought.has(node_id):
-			profile.bought.append(node_id)
 	var saved_ranks: Dictionary = data.get("ranks", {})
+	for node_id: String in data.get("bought", []):
+		# A node folded into another is that one now; a node whose perk moved
+		# to the sweeps ladder is paid back.
+		var kept := str(Network.MERGED.get(node_id, node_id))
+		if Network.NODES.has(kept) and not profile.bought.has(kept):
+			profile.bought.append(kept)
+		elif Network.REFUNDED.has(node_id):
+			for owned in range(maxi(1, int(saved_ranks.get(node_id, 1)))):
+				profile.royalties += roundi(int(Network.REFUNDED[node_id]) * pow(Network.RANK_GROWTH, owned) / 5.0) * 5
 	for node_id: String in saved_ranks:
 		if profile.bought.has(node_id):
 			profile.ranks[node_id] = clampi(int(saved_ranks[node_id]), 1, Network.max_rank(node_id))
@@ -269,6 +275,9 @@ func perk(perk_name: String) -> float:
 	var total := 0.0
 	for node_id in bought:
 		total += float(Network.NODES[node_id].get("perks", {}).get(perk_name, 0.0)) * rank(node_id)
+	# And the sweeps ladder's rewards, one for each level cleared.
+	for index in range(mini(sweeps_cleared, Content.SWEEPS.size())):
+		total += float((Content.SWEEPS[index].get("reward", {}) as Dictionary).get("perks", {}).get(perk_name, 0.0))
 	return total
 
 

@@ -89,7 +89,7 @@ const SOLO_STEPS: Array[Dictionary] = [
 	{"wants": "ok", "button": "GO ON", "after": "room", "text": "If a fright takes the last of his nerve, he reaches his breaking point. Usually he breaks: bolts, sobs, smashes the props. Now and then he rises to it, and that's the best television there is.\n\nThe preview tells you the odds before you play."},
 	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Click him, any time, for his FILE. What happens to him leaves QUIRKS, good and bad, and they stay with him.\n\nAnd when he dies, the network makes another one. He remembers a little more each time. Try not to find out tonight."},
 	{"wants": "ok", "button": "TAKE THE DESK", "text": "Your show. Bring him in low on both meters, and alive.\n\nI'll be right here. Pretend I'm not."},
-	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. The pyro takes 1 off him as you wrap, and what he's at after that is what counts. Exactly 1 HP on his last nerve is the dream.\n\nGone too far? BANDAGE DRONE and A PEP TALK buy a little back."},
+	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. The pyro costs him 1 nerve as you wrap, and what he's at after that is what counts. Exactly 1 HP on his last nerve is the dream.\n\nGone too far? BANDAGE DRONE and A PEP TALK buy a little back."},
 ]
 ## What she says on the pages after his first episode.
 const SOLO_NOTES := {

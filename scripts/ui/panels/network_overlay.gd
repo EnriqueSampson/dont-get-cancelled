@@ -525,7 +525,12 @@ func _rebuild_sweeps() -> void:
 		button.custom_minimum_size.x = 34
 		button.add_theme_font_size_override("font_size", 13)
 		button.focus_mode = Control.FOCUS_NONE
-		button.tooltip_text = "No hardships." if level == 0 else "%s  %s" % [Content.SWEEPS[level - 1]["name"], Content.SWEEPS[level - 1]["text"]]
+		if level == 0:
+			button.tooltip_text = "No hardships."
+		else:
+			var hardship: Dictionary = Content.SWEEPS[level - 1]
+			var reward: Dictionary = hardship.get("reward", {})
+			button.tooltip_text = "%s  %s\n%s: %s  %s" % [hardship["name"], hardship["text"], "EARNED" if _profile.sweeps_cleared >= level else "RENEW AT THIS LEVEL TO EARN", reward.get("name", ""), reward.get("text", "")]
 		button.pressed.connect(func() -> void:
 			_sweeps = level
 			_rebuild_sweeps()
@@ -590,6 +595,9 @@ func _show_format() -> void:
 		for index in range(_sweeps):
 			hard.append(str(Content.SWEEPS[index]["name"]).to_lower())
 		_info.text += "\nSWEEPS %d  (+%d%% royalties):  %s." % [_sweeps, roundi(Content.SWEEPS_ROYALTIES * _sweeps * 100.0), ", ".join(hard)]
+		var reward: Dictionary = Content.SWEEPS[_sweeps - 1].get("reward", {})
+		if _profile.sweeps_cleared < _sweeps and not reward.is_empty():
+			_info.text += "  Renew it to earn %s: %s" % [reward["name"], reward["text"]]
 	# The One-Man Show always starts with his own deck.
 	var solo := (Network.FORMATS[_format] as Dictionary).has("solo")
 	_rebuild_quirks(solo)

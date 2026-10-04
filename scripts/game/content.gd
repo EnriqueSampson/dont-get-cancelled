@@ -135,17 +135,23 @@ const WARNING_TARGET_RISE := 0.1
 ## desks draw that share more), "defiance" (everyone arrives with it),
 ## "heal" (added to the share survivors heal between episodes) and
 ## "finale_target" (the finale's target higher again by that share).
+##
+## Clearing a level (renewing a season played at it) earns its "reward":
+## {name, text, perks}, a perk every season has from then on, at any level
+## (Profile.perk). These are what used to be bought on the tree to make
+## every season easier: the ladder is where the game gets easier, by
+## getting harder first.
 const SWEEPS: Array[Dictionary] = [
-	{"name": "TIGHTER TARGETS", "text": "Every target is 10% higher.", "target": 0.1},
-	{"name": "NO WARNINGS", "text": "The first missed target cancels the show, like any other.", "no_warning": true},
-	{"name": "OVERHEADS", "text": "Cards, sponsors and props cost 20% more.", "prices": 0.2},
-	{"name": "THINNER CONTESTANTS", "text": "Contestants arrive with 2 less health.", "newcomer_hp": -2},
-	{"name": "EARLY CUT-INS", "text": "The other desks cut in from the second episode, not the third.", "early_cut_in": 1},
-	{"name": "SHORT-STAFFED", "text": "Every episode opens with 1 fewer card in hand.", "hand": -1},
-	{"name": "HUNGRY RIVALS", "text": "The other desks draw 15% more viewers.", "rivals": 0.15},
-	{"name": "OLD GRUDGES", "text": "Everyone arrives with 1 defiance.", "defiance": 1},
-	{"name": "SLOW HEALING", "text": "Survivors heal 20% of their health between episodes, not 30%.", "heal": -0.1},
-	{"name": "SWEEPS WEEK", "text": "Every target another 10% higher, and the finale's 15% on top.", "target": 0.1, "finale_target": 0.15},
+	{"name": "TIGHTER TARGETS", "text": "Every target is 10% higher.", "target": 0.1, "reward": {"name": "PETTY CASH", "text": "Every season starts with $20 more.", "perks": {"budget": 20}}},
+	{"name": "NO WARNINGS", "text": "The first missed target cancels the show, like any other.", "no_warning": true, "reward": {"name": "THE BLUE PENCIL", "text": "Once a season the shop cuts a card out of your deck for free.", "perks": {"free_cuts": 1}}},
+	{"name": "OVERHEADS", "text": "Cards, sponsors and props cost 20% more.", "prices": 0.2, "reward": {"name": "TRADE DISCOUNT", "text": "Cards and sponsors cost 10% less in the shop.", "perks": {"shop_discount": 0.1}}},
+	{"name": "THINNER CONTESTANTS", "text": "Contestants arrive with 2 less health.", "newcomer_hp": -2, "reward": {"name": "PRE-SHOW PHYSICALS", "text": "Every contestant arrives with 2 more health.", "perks": {"newcomer_hp": 2}}},
+	{"name": "EARLY CUT-INS", "text": "The other desks cut in from the second episode, not the third.", "early_cut_in": 1, "reward": {"name": "A THIRD AD SLOT", "text": "Every season can hold one more sponsor.", "perks": {"sponsor_slots": 1}}},
+	{"name": "SHORT-STAFFED", "text": "Every episode opens with 1 fewer card in hand.", "hand": -1, "reward": {"name": "CRAFT SERVICES", "text": "Survivors heal 10% more between episodes.", "perks": {"heal": 0.1}}},
+	{"name": "HUNGRY RIVALS", "text": "The other desks draw 15% more viewers.", "rivals": 0.15, "reward": {"name": "THE MONEY SHOT", "text": "A contestant left at exactly 1 HP pays 10% more.", "perks": {"brink_pay": 0.1}}},
+	{"name": "OLD GRUDGES", "text": "Everyone arrives with 1 defiance.", "defiance": 1, "reward": {"name": "BETTER LAWYERS", "text": "All royalties +25%.", "perks": {"royalty_bonus": 0.25}}},
+	{"name": "SLOW HEALING", "text": "Survivors heal 20% of their health between episodes, not 30%.", "heal": -0.1, "reward": {"name": "FASTER RUNNERS", "text": "Every episode opens with 1 more card in hand.", "perks": {"hand": 1}}},
+	{"name": "SWEEPS WEEK", "text": "Every target another 10% higher, and the finale's 15% on top.", "target": 0.1, "finale_target": 0.15, "reward": {"name": "A STAY OF EXECUTION", "text": "Once a season, missing a target by less than 10% isn't a cancellation.", "perks": {"stays": 1}}},
 ]
 const SWEEPS_ROYALTIES := 0.1
 const SWEEPS_MIN_HP := 6
