@@ -455,6 +455,22 @@ func react(slot: int, kind: String, amount: int, text: String, style: String) ->
 		"sabotage", "rally", "camera":
 			_float(slot, "DEFIANCE!", BroadcastTheme.MAGENTA)
 			_remark(slot, "defiant", 0.7)
+		# The One-Man Show's.
+		"nerve":
+			_float(slot, "%s%d NERVE" % ["+" if amount > 0 else "", amount], BroadcastTheme.MAGENTA.lightened(0.3) if amount < 0 else BroadcastTheme.SAFE)
+			if amount < 0:
+				actor.knock = 0.5
+				_remark(slot, "gasp", 0.4)
+		"panic":
+			actor.knock = 1.2
+			actor.flash = FLASH_SECONDS
+			_float(slot, "PANIC!", BroadcastTheme.MAGENTA)
+			impact(slot)
+		"will":
+			_float(slot, text.get_slice(": ", 1) if text.contains(": ") else text, BroadcastTheme.CYAN)
+		"memory":
+			_float(slot, "HE REMEMBERS", BroadcastTheme.GOLD)
+			burst("gasp", slot)
 
 
 ## Puts a speech bubble by a contestant's mouth for a few seconds. One
@@ -629,11 +645,18 @@ func _ground() -> float:
 
 ## A figure's height in pixels.
 func _tall() -> float:
-	return clampf(size.y * 0.42, 44.0, 104.0)
+	var tall := clampf(size.y * 0.42, 44.0, 104.0)
+	# One man is the whole show: centre stage, and nearer the camera.
+	return tall * 1.35 if _alone() else tall
 
 
 func _slot_x(slot: int) -> float:
-	return size.x * (0.14 + 0.18 * slot)
+	return size.x * 0.5 if _alone() else size.x * (0.14 + 0.18 * slot)
+
+
+## Whether the stage is the One-Man Show's: one man on it.
+func _alone() -> bool:
+	return _episode != null and _episode.solo
 
 
 # --- Drawing ----------------------------------------------------------------------
@@ -895,6 +918,9 @@ func _draw_room(id: String, offset: float) -> void:
 
 ## The unrest meter in the top right corner: ten pips and the level's name.
 func _draw_unrest() -> void:
+	# One man has no group to stir up: his trust is on his monitor.
+	if _alone():
+		return
 	var colours: Array[Color] = [BroadcastTheme.MUTED, BroadcastTheme.GOLD, BroadcastTheme.MAGENTA, BroadcastTheme.DANGER]
 	var colour := colours[_unrest_level]
 	var full: int = Content.UNREST_LEVELS[Content.UNREST_LEVELS.size() - 1]

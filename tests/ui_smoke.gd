@@ -28,6 +28,8 @@ func _run_all() -> void:
 		await _run_menu(path)
 	for path in SCENES:
 		await _run_first_day(path)
+	for path in SCENES:
+		await _run_one_man(path)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
 
@@ -449,7 +451,7 @@ func _run(path: String) -> void:
 		_flow.handbook.call("_show_page", page)
 		filled = filled and (_flow.handbook.get("_body") as Control).get_child_count() > 2
 	await process_frame
-	_check(_flow.handbook.visible and filled and HandbookOverlay.pages().size() == 7, "the handbook opens, and every page has something on it")
+	_check(_flow.handbook.visible and filled and HandbookOverlay.pages().size() == 8, "the handbook opens, and every page has something on it")
 	_flow.handbook.toggle()
 	_check(not _flow.handbook.visible, "and closes")
 	# The flat screen's episode is made to pass and the room's is left to
@@ -670,6 +672,53 @@ func _run(path: String) -> void:
 		await process_frame
 		_flow.call("_start_episode")
 		_check(not _flow.overlay.visible and _flow.episode != episode, "the casting call leads to the next episode")
+	screen.free()
+	await process_frame
+
+
+## The One-Man Show: on the Network from the start, no casting call, one
+## click plays a card on him, the monitors beside his say what's around him,
+## and his talk in the corridor is the encounter page.
+func _run_one_man(path: String) -> void:
+	_scene = path.get_file().get_basename()
+	ShowFlow.save_dir = ""
+	ShowFlow.GameSettings.path = ""
+	var scene: PackedScene = load(path)
+	var screen := scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	_flow = screen.get("flow")
+	_check(_flow.profile.formats().has(Content.Solo.FORMAT), "the One-Man Show is on the Network")
+	_flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
+	await process_frame
+	_check(_flow.season.is_solo() and _flow.overlay.visible and _has_button(_flow.overlay, "◀  THE CASTING CALL") and not _find_button(_flow.overlay, "◀  THE CASTING CALL").visible, "a season of his opens on tonight's storyboard, not a casting call")
+	_flow.call("_start_episode")
+	var man := _flow.episode.him()
+	_flow.episode.hand.assign(["jumpscare", "dangle"])
+	_flow.episode.airtime = 3
+	var nerve := man.nerve
+	_flow.call("_on_card_pressed", 0)
+	await _settle()
+	_check(man.nerve < nerve and _flow.vitals[1].visible and not _flow.vitals[1].empty and (_flow.vitals[1].get("_note_title") as Label).text.begins_with("HE MEANS TO"), "one click frightens him, and the next monitor says what he means to do")
+	_flow.call("_on_card_pressed", _flow.episode.hand.find("dangle"))
+	await _settle()
+	_check(_flow.episode.intent == "showoff" and (_flow.vitals[1].get("_note_title") as Label).text.contains("PLAYING TO THE CAMERA"), "a card that changes his mind shows on that monitor")
+	_flow.episode.memories.append("vat")
+	_flow.episode.encounters = {_flow.episode.room: "first_words"}
+	_flow.call("_on_next_pressed")
+	_check(_flow.encounter.visible and _flow.episode.pending_encounter() == "first_words", "once he remembers the vat, he talks to you in the corridor")
+	_flow.call("_on_encounter_chosen", 0)
+	await _settle()
+	_check(not _flow.encounter.visible and _flow.episode.talked == "first_words" and _flow.episode.room == 1, "and the answer is given on the way to the next room")
+	while not _flow.episode.is_last_room():
+		_flow.call("_on_next_pressed")
+		await _settle()
+		if _flow.encounter.visible:
+			_flow.call("_on_encounter_chosen", 1)
+			await _settle()
+	_flow.call("_on_next_pressed")
+	await process_frame
+	_check(_flow.overlay.visible and _flow.season.solo_record.has("trust"), "his episode wraps like any other")
 	screen.free()
 	await process_frame
 

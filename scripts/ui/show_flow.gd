@@ -84,6 +84,9 @@ var sound: SoundBoard
 ## beat's "walk" and awaited: the control room gets you up from the desk.
 ## Left empty, the note just comes up.
 var play_ending := Callable()
+## What the One-Man Show's man remembered when the episode started, so its
+## results can say what's new.
+var _memories_before: Array = []
 
 var _selected_card := -1
 var _hovered_card := -1
@@ -385,7 +388,15 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	_refresh()
 	sound.play("deal")
 	sound.play("say_start")
+	_memories_before = (season.solo_record.get("memories", []) as Array).duplicate()
+	_say_intent()
 	episode_started.emit()
+
+
+## In the One-Man Show, he says what he means to do as a room opens.
+func _say_intent() -> void:
+	if episode != null and episode.solo and episode.him() != null and episode.him().is_alive():
+		programme.stage.say(0, str(Content.Solo.INTENT_LINES.get(episode.intent, "")))
 
 
 func _on_card_pressed(hand_index: int) -> void:
@@ -401,7 +412,11 @@ func _on_card_pressed(hand_index: int) -> void:
 	var data := episode.card(hand_index)
 	if not episode.playable(hand_index):
 		return
-	if str(data["target"]) == "one":
+	if str(data["target"]) == "one" and episode.solo:
+		# One man: there's nobody else to aim it at.
+		if episode.can_play(hand_index, 0):
+			_play(hand_index, 0)
+	elif str(data["target"]) == "one":
 		_selected_card = hand_index
 		sound.play("card_pick")
 		_refresh()
@@ -485,6 +500,7 @@ func _enter_next_room() -> void:
 	if not _say_line():
 		system.say(SystemVoice.line("room", [], _rng))
 	_refresh()
+	_say_intent()
 	room_entered.emit()
 	# In the third room, once they have it, the contestants take the line.
 	var taken := Story.hijack_line(profile, _rng) if episode.room == 2 else ""
@@ -578,7 +594,13 @@ func _wrap_episode() -> void:
 		profile.season_in_progress = season.to_dict()
 		profile.save()
 	# On a first day the producer does the talking: the shop's note waits.
-	overlay.show_results(season, results, _season_report, Story.shop_note(profile, season, _rng) if not first_day else "")
+	var receipt := Story.shop_note(profile, season, _rng) if not first_day else ""
+	# In the One-Man Show, what he remembers now that he didn't this morning.
+	for memory: String in season.solo_record.get("memories", []):
+		if not _memories_before.has(memory):
+			var data: Dictionary = Content.Solo.MEMORIES[memory]
+			receipt = ("HE REMEMBERS: %s.  %s" % [data["name"], data["text"]]) + ("\n\n" + receipt if not receipt.is_empty() else "")
+	overlay.show_results(season, results, _season_report, receipt)
 	sound.music("music_shop")
 	if not _season_report.is_empty():
 		profile_changed.emit()
@@ -939,6 +961,29 @@ func _show_event(event: Dictionary) -> void:
 			sound.play("death")
 			_notices.append(str(event["text"]))
 			_offer_line(5, "mutiny")
+		# The One-Man Show's.
+		"nerve":
+			var amount := int(event["amount"])
+			_flash(slot, "%s%d NERVE" % ["+" if amount > 0 else "", amount], BroadcastTheme.MAGENTA.lightened(0.3) if amount < 0 else BroadcastTheme.SAFE)
+			sound.play("gasp" if amount <= -2 else ("heal" if amount > 0 else "click"))
+			if amount < 0 and who.nerve == 1:
+				_offer_line(4, "one_hp", [who.display_name])
+		"panic":
+			_flash(slot, "PANIC", BroadcastTheme.MAGENTA)
+			programme.stage.shout(str(event["text"]).get_slice(":", 0))
+			sound.play("gasp")
+			sound.play("boo")
+			_notices.append(str(event["text"]))
+		"will":
+			_flash(slot, str(event["text"]).get_slice(": ", 1) if str(event["text"]).contains(": ") else str(event["text"]), BroadcastTheme.CYAN)
+			sound.play("click")
+			if not str(event["text"]).begins_with("TRUST"):
+				_notices.append(str(event["text"]))
+		"memory":
+			_flash(slot, "HE REMEMBERS", BroadcastTheme.GOLD)
+			programme.stage.shout(str(event["text"]))
+			sound.play("fanfare")
+			_notices.append(str(event["text"]))
 
 
 func _flash(slot: int, text: String, color: Color) -> void:
@@ -956,8 +1001,41 @@ func _refresh() -> void:
 	programme.stage.sync_all()
 	for slot in range(vitals.size()):
 		vitals[slot].show_contestant(episode.contestants[slot] if slot < episode.contestants.size() else null, episode)
+	if episode.solo:
+		_show_solo_notes()
 	_refresh_desk()
 	_refresh_previews()
+
+
+## The One-Man Show puts what's around him on the monitors beside his: what
+## he means to do, the room ahead, what he remembers, and the desks either
+## side of yours.
+func _show_solo_notes() -> void:
+	var notes: Array[Array] = []
+	var will := episode.intent_data()
+	if not will.is_empty() and episode.him().is_alive():
+		notes.append(["HE MEANS TO: %s" % will["name"], "%s\n\n\"%s\"" % [will["text"], Content.Solo.INTENT_LINES.get(episode.intent, "")], BroadcastTheme.CYAN])
+	else:
+		notes.append(["HE MEANS TO", "Nothing, now.", BroadcastTheme.MUTED])
+	if episode.is_last_room():
+		notes.append(["NO MORE ROOMS", "This is the last one. What he's worth when you wrap is what the episode pays.", BroadcastTheme.MUTED])
+	else:
+		var ahead := episode.room_data(episode.room + 1)
+		notes.append(["NEXT: %s" % ahead["name"], str(ahead["text"]), BroadcastTheme.GOLD])
+	var record := season.solo_record
+	var remembered := PackedStringArray()
+	for memory: String in record.get("memories", []):
+		remembered.append(str(Content.Solo.MEMORIES[memory]["name"]).capitalize())
+	notes.append(["CLONE %d" % int(record.get("clone", 1)), ("He remembers: %s." % ", ".join(remembered)) if not remembered.is_empty() else "He remembers nothing. It's his first time, he says.", BroadcastTheme.MAGENTA.lightened(0.3)])
+	var mood := episode.desk_mood(int(record.get("clone", 1)))
+	var desks := PackedStringArray()
+	for desk_id: String in Content.Solo.DESKS:
+		var desk_data: Dictionary = Content.Solo.DESKS[desk_id]
+		desks.append("%s\n\"%s\"" % [desk_data["name"], desk_data["lines"][mood]])
+	notes.append(["THE OTHER DESKS", "\n\n".join(desks), BroadcastTheme.MUTED.lightened(0.3)])
+	for index in range(notes.size()):
+		if index + 1 < vitals.size():
+			vitals[index + 1].show_note(str(notes[index][0]), str(notes[index][1]), notes[index][2])
 
 
 func _refresh_desk() -> void:

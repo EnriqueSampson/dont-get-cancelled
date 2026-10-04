@@ -77,6 +77,12 @@ var dug_in := false
 var primed: Array[String] = []
 ## Their 1 HP after a scare has already added to this episode's buzz.
 var jackpot_buzzed := false
+## Nerve, in the One-Man Show (Content.Solo): frights take it, and at 0 he
+## panics. 0 for everyone else, who has none to speak of.
+var nerve := 0
+var max_nerve := 0
+## His nerve's edge has already added to this episode's buzz.
+var edge_buzzed := false
 
 
 ## Still in the show: not dead, and not escaped.
@@ -115,7 +121,7 @@ func perk_name() -> String:
 
 ## What lasts between episodes, for the save file.
 func to_dict() -> Dictionary:
-	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "legend": legend, "defiance": defiance, "bribes": bribes, "gear": gear, "look": look, "seasons": seasons}
+	return {"name": display_name, "quirk": quirk, "perk": perk, "max_hp": max_hp, "hp": hp, "fame": fame, "legend": legend, "defiance": defiance, "bribes": bribes, "gear": gear, "look": look, "seasons": seasons, "nerve": nerve, "max_nerve": max_nerve}
 
 
 static func from_dict(data: Dictionary) -> Contestant:
@@ -127,6 +133,8 @@ static func from_dict(data: Dictionary) -> Contestant:
 	contestant.hp = int(data["hp"])
 	contestant.fame = int(data["fame"])
 	contestant.legend = int(data.get("legend", 0))
+	contestant.nerve = int(data.get("nerve", 0))
+	contestant.max_nerve = int(data.get("max_nerve", 0))
 	contestant.gear = str(data.get("gear", ""))
 	if not Content.GEAR.has(contestant.gear):
 		contestant.gear = ""
@@ -159,6 +167,7 @@ func reset_for_episode() -> void:
 	dug_in = false
 	primed.clear()
 	jackpot_buzzed = false
+	edge_buzzed = false
 	if has_trait("hothead"):
 		defiance += 1
 

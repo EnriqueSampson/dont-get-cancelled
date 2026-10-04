@@ -195,6 +195,10 @@ var departments: Array[String] = []
 ## Cards the next episode's first hand must hold, if any (the orientation
 ## names them). Used once, by begin_episode().
 var first_hand: Array[String] = []
+## The One-Man Show (Content.Solo): his record, which outlasts seasons
+## (Profile.solo): {clone, trust, memories, talks, deaths, panics, escapes}.
+## Empty in any other format.
+var solo_record := {}
 var episode: Episode
 var rng := RandomNumberGenerator.new()
 var _rerolls := 0
@@ -293,6 +297,79 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard", de
 	for index in range(Content.RIVAL_DESKS):
 		rivals.append({"desk": index + 1 if index + 1 < MY_DESK else index + 2, "total": 0, "skill": rng.randf_range(0.9, 1.5), "alive": true})
 	departments.assign(department_offers().slice(0, Content.SEASON_DEPARTMENTS))
+	if is_solo():
+		_start_solo(profile)
+
+
+## Whether this is the One-Man Show.
+func is_solo() -> bool:
+	return Network.FORMATS[format].has("solo")
+
+
+## Sets up the One-Man Show: him, his deck, and what he remembers from the
+## seasons before (the profile's record of him, or a fresh one).
+func _start_solo(profile: Profile) -> void:
+	solo_record = Profile.fresh_solo_record() if profile == null else profile.solo.duplicate(true)
+	# The vat takes the edge off a grudge: he remembers you, not quite all
+	# of what you did.
+	solo_record["trust"] = ceili(int(solo_record.get("trust", 0)) / 2.0) if int(solo_record.get("trust", 0)) < 0 else int(solo_record.get("trust", 0))
+	group_size = 1
+	departments.clear()
+	deck.assign(Content.Solo.STARTING_DECK)
+	can_stitch = remembers("back_office")
+	var first: Array[Contestant] = [_make_him()]
+	group = first
+
+
+## A fresh clone of him: full health and nerve, his face, his number.
+func _make_him() -> Contestant:
+	var man := Contestant.new()
+	man.display_name = Content.Solo.NAME
+	man.quirk = Content.Solo.QUIRK
+	man.look = CastGenerator.Wardrobe.roll(man.display_name, [], Content.Solo.LOOK_SALT)
+	man.look.merge(Content.Solo.LOOK, true)
+	man.max_hp = Content.Solo.MAX_HP
+	man.hp = man.max_hp
+	man.max_nerve = Content.Solo.MAX_NERVE + (2 if remembers("the_number") else 0)
+	man.nerve = man.max_nerve
+	return man
+
+
+## Whether he remembers `memory` (an id in Solo.MEMORIES).
+func remembers(memory: String) -> bool:
+	return (solo_record.get("memories", []) as Array).has(memory)
+
+
+## Keeps what the episode did to him in his record: trust, deaths (and the
+## vat, the first time), panics, escapes, talks and memories.
+func _solo_after() -> void:
+	var man := episode.him()
+	solo_record["trust"] = episode.his_trust
+	solo_record["panics"] = int(solo_record.get("panics", 0)) + episode.panics
+	var memories: Array = solo_record.get("memories", [])
+	for memory: String in episode.memories_gained:
+		if not memories.has(memory):
+			memories.append(memory)
+	if not episode.talked.is_empty() and not (solo_record["talks"] as Array).has(episode.talked):
+		(solo_record["talks"] as Array).append(episode.talked)
+	if man != null and man.hp <= 0 and not man.escaped:
+		solo_record["deaths"] = int(solo_record.get("deaths", 0)) + 1
+		solo_record["clone"] = int(solo_record.get("clone", 1)) + 1
+		if not memories.has("vat"):
+			memories.append("vat")
+	if man != null and man.escaped:
+		solo_record["escapes"] = int(solo_record.get("escapes", 0)) + 1
+		if memories.has("loading_bay") and is_finale() and not memories.has("outside"):
+			memories.append("outside")
+	if episode.his_trust >= Content.Solo.VOICE_TRUST and not memories.has("your_voice"):
+		memories.append("your_voice")
+	solo_record["memories"] = memories
+	can_stitch = remembers("back_office")
+	if man != null:
+		# He's nobody's star and holds no grudge the way the others do: his
+		# trust does that. A night's sleep gives back some nerve.
+		man.defiance = 0
+		man.nerve = mini(man.max_nerve, man.nerve + ceili((man.max_nerve - man.nerve) * Content.Solo.NERVE_BETWEEN))
 
 
 ## The departments on offer at the start of the season: the starting deck's
@@ -398,7 +475,7 @@ func to_dict() -> Dictionary:
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
 		"stays_left": stays_left, "warnings": warnings, "sweeps": sweeps, "log": log, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
-		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held,
+		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held, "solo_record": solo_record,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -444,6 +521,9 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.apply_sweeps(int(data.get("sweeps", 0)))
 	season.warnings = int(data.get("warnings", season.warnings))
 	season.log.assign(data.get("log", []))
+	if season.is_solo() and data.has("solo_record"):
+		season.solo_record = (data["solo_record"] as Dictionary).duplicate(true)
+		season.can_stitch = season.remembers("back_office")
 	season.head_start = int(data.get("head_start", 0))
 	season.target_bonus = float(data.get("target_bonus", 0.0))
 	season.buzz = float(data.get("buzz", 1.0))
@@ -503,6 +583,9 @@ func routes() -> Array[Dictionary]:
 		var themes: Array[String] = []
 		for step in range(1, danger + 1):
 			var pool := Content.themes_of(step)
+			# One man can't be overexposed, so a theme about it would do nothing.
+			if is_solo():
+				pool = pool.filter(func(theme_id: String) -> bool: return not Content.THEMES[theme_id].has("exposure"))
 			themes.append(pool[dice.randi_range(0, pool.size() - 1)])
 		# To the nearest thousand: it is read off a tile.
 		var early := roundi(target() * Content.ROUTE_HEAD_START[danger] / 1000.0) * 1000
@@ -530,6 +613,24 @@ func target() -> int:
 
 ## The ids in `pool` (Content.CARDS and the like) this season can use.
 func pool_ids(pool: Dictionary) -> Array[String]:
+	if is_solo():
+		return _solo_pool(pool)
+	return Content.available(pool, unlocks, everything)
+
+
+## What the One-Man Show draws on: his cards and the standard ones that suit
+## one man (each of his kept back until he remembers what it needs), and no
+## encounters or backstage events, which are about groups.
+func _solo_pool(pool: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	if is_same(pool, Content.CARDS):
+		for card_id: String in Content.CARDS:
+			var data: Dictionary = Content.CARDS[card_id]
+			if Content.Solo.SHARED_CARDS.has(card_id) or (data.has("solo") and (not data.has("memory") or remembers(str(data["memory"])))):
+				ids.append(card_id)
+		return ids
+	if is_same(pool, Content.ENCOUNTERS) or is_same(pool, Content.BACKSTAGE):
+		return ids
 	return Content.available(pool, unlocks, everything)
 
 
@@ -659,6 +760,10 @@ func bribe(contestant: Contestant) -> bool:
 ## call. Places `picks` doesn't fill go to the first candidates in line, and
 ## the candidates not taken go back to the cast.
 func begin_episode(picks: Array[Contestant] = []) -> Episode:
+	# The One-Man Show has nobody to cast: him, or the next of him.
+	if is_solo() and (group.is_empty() or not group[0].is_alive() or group[0].escaped):
+		var fresh: Array[Contestant] = [_make_him()]
+		group = fresh
 	var next_group: Array[Contestant] = []
 	for contestant in group:
 		if contestant.is_alive():
@@ -712,6 +817,9 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	if on_air.is_empty():
 		setup["demand"] = ""
 	setup["buzz"] = buzz + sponsor_buzz(on_air)
+	if is_solo():
+		var talk := Content.Solo.next_talk(solo_record, int(solo_record.get("trust", 0)))
+		setup.merge({"solo": true, "his_trust": int(solo_record.get("trust", 0)), "memories": (solo_record.get("memories", []) as Array).duplicate(), "closeup": false, "favourite": false, "cut_in": {}, "order": finale if is_finale() else "", "encounters": {Content.Solo.TALK_CORRIDOR: talk} if not talk.is_empty() else {}}, true)
 	episode = Episode.new(group, deck, on_air, rng, rooms, setup)
 	order_target = episode.twist_sum("target")
 	return episode
@@ -767,7 +875,7 @@ func end_episode() -> Dictionary:
 	var heal_share := heal_between_episodes()
 	var dead := episode.fallen.size()
 	for contestant in group:
-		if contestant.escaped:
+		if contestant.escaped and not is_solo():
 			spared.append(contestant.display_name)
 			_gets_out(contestant)
 		if contestant.is_alive():
@@ -782,6 +890,8 @@ func end_episode() -> Dictionary:
 			if contestant.seasons > 0:
 				alumni_lost.append(contestant.display_name)
 	deaths += dead
+	if is_solo():
+		_solo_after()
 	legends_made += episode.legends_made
 	trust = maxi(0, trust + episode.trust + (1 if dead == 0 else 0))
 	plugs_pulled += episode.plugs_pulled
@@ -812,7 +922,7 @@ func end_episode() -> Dictionary:
 		state = State.RENEWED
 		# The show goes on, and so do the people still standing.
 		for contestant in group:
-			if contestant.is_alive():
+			if contestant.is_alive() and not is_solo():
 				_gets_out(contestant)
 	else:
 		episode_index += 1

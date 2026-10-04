@@ -2,6 +2,63 @@
 
 **Updated:** October 3, 2026
 
+## A prototype: the One-Man Show (October 3, 2026, on the branch `one-man-show`)
+
+The developer's idea after the core loop pass (`DESIGN.md`, "Proposed: the One-Man Show"): one contestant with a name and a story instead of a group. It's built as a **season format beside the standard one**, so both can be played in the same build and compared. The question: **is one man as fun as a group, more, or less?**
+
+**How to play it:** on the Network, pick THE ONE-MAN SHOW where the formats are and start a season. It's there from the start, for any save.
+
+**What's in it:**
+
+- **One man, Eli Marsh (a placeholder name), contestant 47,** the same every season: no casting call, no group, no departments. A card aimed at a contestant plays on him with one click. He stands centre stage.
+- **Body and nerve.** His health works as ever (24 HP; exactly 1 HP is the jackpot). Nerve (10) is the second meter. Frights take it, and the nerve they take is spectacle. Kindness and pep talks give it back, and he sleeps off half of what he lost between episodes. On his last nerve his viewers count x2.5, with 2 left x1.6, with 3 left x1.25, multiplied with whatever his health pays. A fright that takes the last of it makes him **panic**, and he does something of his own: bolts (the room ends), breaks down (big spectacle, trust -1), lashes out (two cards torn from your hand) or curls up (nothing reaches him this room). The preview says "NERVE -2-4 · 33% HE PANICS".
+- **His will.** As each room opens he means to do something: steel himself, play to the camera, freeze up, patch himself up, ask for a word, dare you, sulk, pocket your props, run. He says it aloud on the stage, and the monitor beside his explains it. Most of it happens as he leaves the room, so you have the room to work with it or against it. Some cards change his mind: Dangle the Prize, a Pep Talk, Cut His Mic, Dare Him.
+- **Trust,** from -5 to 5, lasting from season to season, decides which intents he picks. Laughs at his expense cost it (Pie in the Face, Slime Time, the Chicken Suit, a lie); kindness earns it. Stopping him running costs 1. A grudge halves between seasons ("the vat takes the edge off").
+- **The vat.** When he dies the episode ends. The next one has a new clone of him, and he remembers a little more. Six memories outlast seasons, and each opens something:
+  - **The Vat** (his first death): he can talk to you once an episode, in a corridor, and the audience hears it.
+  - **The Back Office** (from a talk): the shop can stitch. This is the developer's example of the story unlocking a mechanic.
+  - **Your Voice** (trust 4, or telling him your name): Dare Him joins the shop.
+  - **The Number** (the talk after two deaths): +2 nerve for good.
+  - **The Loading Bay** (from a talk): in the next finale he runs. Let him go and the finale is lost.
+  - **Outside** (if you let him go).
+- **Talks:** six multiple-choice conversations (`Solo.TALKS`), in order as he earns them, each answer moving his trust, his nerve, the viewers or the story.
+- **The wall.** His monitor shows health, nerve, trust and his intent. The control room's other four monitors stop being static and show what he means to do, the next room, which clone he is and what he remembers, and Wendell (Desk 02, on the contestants' side) and Dana (Desk 05, all business) saying what they think of him. The rooms ahead are shown on the programme monitor, and their rules read as being about him.
+- **14 cards of his own** (frights, laughs, kindness, cards that change his mind), plus 17 standard cards that suit one man. His cards are in no other season's pool.
+
+**Measured** (`loop_report.gd -- 30 fresh oneman`; the bot plays every card, but it doesn't understand trust or his will, so those are untested by it):
+
+| | One-Man Show | The group (step 4, new showrunner) |
+|---|---|---|
+| Renewed, never risks a kill | 12 of 30 (40%) | 18 of 40 (45%) |
+| Renewed, up to 35% risk | **18 of 30 (60%)** | 23 of 40 (58%) |
+| A season's shape (35% risk) | 2.6x, 3.3x, 3.6x, 1.9x, 1.8x | 4.1x, 2.9x, 2.1x, 1.7x, 2.4x |
+| Viewers from gasps | **38%** | 18% |
+| Decisions with two plays worth making | 55% | 81% |
+| Of those, obvious (best beats next by >35%) | 46% | 40% |
+| Plays that could kill | 4% | 8% |
+
+- **Risk is still the right call:** 18 against 12. The held breath is a bigger share of the show than ever (gasps 38% of viewers): one man means every scare is on him.
+- **There are fewer real choices per decision** (55% against 81%), as feared: "who" is gone. Nerve, trust and his will are meant to replace it, and the bot can't see them. The playtest has to.
+- **A campaign** (`-- 30 fresh oneman carry`, one profile through 30 seasons): 14 renewed. He reaches all six memories and all six talks: clone 14, 13 deaths, 19 panics. The first version made him run in every finale once he knew about the loading bay (finales fell to 0.4x the target), so it's now once. Making a caught runner cost 2 trust started a spiral (low trust, more running, lower trust: 5 renewals of 30), hence 1, and a grudge halves between seasons.
+- Targets for one man are 45% of a group of five's (`Solo.TARGET_SCALE`), set from the sim.
+
+**What to look for when playing it, against a standard season:**
+
+1. Is it less cluttered, and does the wall read faster?
+2. Do you care about him more than about a group? Does his line on entering a room land?
+3. Do two meters feel like a balancing act, or like two health bars?
+4. Is his will something to play with or against, or something that happens to you?
+5. Does a panic feel like drama or like a penalty?
+6. Do the talks make you want to see the next one? Does dying feel like losing, or like the story moving on?
+7. Is there enough to decide with one target? Where did you feel you had no real choice?
+
+**Not built yet:** branching paths he learns across runs, and a room shared with another desk's contestant on one meter (the duel). Also missing:
+
+- His own look (he's rolled from his name, minus hat and glasses).
+- The control room's camera labels still say CONTESTANT 2-5.
+- Sponsors and finales written for a group (Fan Club, Packed House) are still in his pool.
+- Sound for his panics, beyond the gasp.
+
 ## The core loop pass, step 5: the long game (October 3, 2026)
 
 The last step of the pass, for two of the review's missing fundamentals: a difficulty ladder for a showrunner who has won (principle 8: after step 4 a veteran renewed three seasons in four), and a run history, so a playtest can be read afterwards.

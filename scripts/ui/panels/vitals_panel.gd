@@ -79,6 +79,15 @@ var _pays: Label
 var _next: Label
 var _status: Label
 var _preview: Label
+## The One-Man Show's: his nerve, and what he means to do this room.
+var _nerve_bar: ProgressBar
+var _nerve_fill := StyleBoxFlat.new()
+var _nerve: Label
+var _will: Label
+## A note in place of a contestant (show_note): a heading and a few lines.
+var _note_box: VBoxContainer
+var _note_title: Label
+var _note_body: Label
 var _flash: Label
 var _bar_tween: Tween
 var _flash_tween: Tween
@@ -141,6 +150,18 @@ func _init() -> void:
 	_flash = _label(health, 22, BroadcastTheme.DANGER, true)
 	_flash.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_flash.modulate.a = 0.0
+	_nerve_bar = ProgressBar.new()
+	_nerve_bar.show_percentage = false
+	_nerve_bar.custom_minimum_size.y = 12
+	_nerve_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nerve_bar.add_theme_stylebox_override("background", back)
+	_nerve_fill.set_corner_radius_all(3)
+	_nerve_fill.bg_color = BroadcastTheme.MAGENTA.lightened(0.15)
+	_nerve_bar.add_theme_stylebox_override("fill", _nerve_fill)
+	_nerve_bar.visible = false
+	box.add_child(_nerve_bar)
+	_nerve = _label(box, 16, BroadcastTheme.MAGENTA.lightened(0.35), true)
+	_nerve.visible = false
 	var worth := HBoxContainer.new()
 	worth.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(worth)
@@ -150,6 +171,8 @@ func _init() -> void:
 	_pays.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_pays.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_next = _label(box, 12, BroadcastTheme.GOLD.darkened(0.25))
+	_will = _label(box, 15, BroadcastTheme.CYAN, true)
+	_will.visible = false
 	_status = _label(box, 12, BroadcastTheme.MAGENTA.lightened(0.3))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -159,12 +182,20 @@ func _init() -> void:
 	# Room for two lines, so the monitor doesn't grow when a preview appears.
 	_preview.custom_minimum_size.y = 46
 	_preview.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_note_box = VBoxContainer.new()
+	_note_box.add_theme_constant_override("separation", 8)
+	_note_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note_box.visible = false
+	add_child(_note_box)
+	_note_title = _label(_note_box, 20, BroadcastTheme.GOLD, true)
+	_note_body = _label(_note_box, 16, BroadcastTheme.TEXT)
 
 
 ## Shows `contestant` as they are now (null hides the monitor). With
 ## `animate`, the health bar drains to the new value instead of jumping.
 func show_contestant(contestant: Contestant, episode: Episode, animate := false) -> void:
 	_contestant = contestant
+	_note_box.visible = false
 	visible = contestant != null or not empty_chair.is_empty()
 	_box.visible = contestant != null
 	_empty.visible = contestant == null
@@ -267,6 +298,64 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("HITS COUNT x%s" % number(snappedf(episode.spectacle_weight(contestant), 0.01)))
 	_status.text = "  ·  ".join(status) if contestant.is_alive() else ""
 	modulate = Color(1, 1, 1, 1) if contestant.is_alive() else Color(0.55, 0.5, 0.6, 0.85)
+	_show_solo(contestant, episode)
+
+
+## Shows a note instead of a contestant: a heading in `colour` and a few
+## lines under it. The One-Man Show puts what's around him on the monitors
+## nobody else needs.
+func show_note(title: String, body: String, colour: Color = BroadcastTheme.GOLD) -> void:
+	_contestant = null
+	visible = true
+	empty = false
+	no_signal = false
+	_box.visible = false
+	_empty.visible = false
+	_note_box.visible = true
+	_note_title.text = title
+	_note_title.add_theme_color_override("font_color", colour)
+	_note_body.text = body
+	tooltip_text = ""
+	modulate = Color(1, 1, 1, 1)
+	add_theme_stylebox_override("panel", _rim(false))
+
+
+## The One-Man Show's lines: his trust where a grudge would be, his nerve
+## under his health, and what he means to do this room. Hidden otherwise.
+func _show_solo(contestant: Contestant, episode: Episode) -> void:
+	_nerve_bar.visible = episode.solo
+	_nerve.visible = episode.solo
+	_will.visible = episode.solo and contestant.is_alive()
+	if not episode.solo:
+		return
+	_quirk.text = "TRUST %s%d  ·  %s" % ["+" if episode.his_trust > 0 else "", episode.his_trust, trust_word(episode.his_trust)]
+	_quirk.add_theme_color_override("font_color", BroadcastTheme.SAFE if episode.his_trust > 0 else (BroadcastTheme.DANGER.lightened(0.2) if episode.his_trust < 0 else BroadcastTheme.MUTED))
+	_perk.visible = false
+	_nerve_bar.max_value = maxi(1, contestant.max_nerve)
+	_nerve_bar.value = contestant.nerve
+	var edge := episode.nerve_factor(contestant)
+	_nerve.text = "NERVE %d / %d%s" % [contestant.nerve, contestant.max_nerve, "  ·  x%s ON THE EDGE" % number(edge) if edge > 1.0 else ""]
+	if contestant.is_alive() and edge > 1.0:
+		_outlook.text += "  ·  NERVE x%s" % number(edge)
+	var will := episode.intent_data()
+	# The name here; what it does is on the monitor beside him.
+	_will.text = "▶ %s" % will["name"] if not will.is_empty() else ""
+	_will.add_theme_color_override("font_color", BroadcastTheme.CYAN if int(will.get("trust_at_most", 0)) >= 0 else BroadcastTheme.MAGENTA.lightened(0.3))
+	# The others' marks that mean nothing with one man.
+	_status.text = _status.text.replace("OVEREXPOSED  ·  ", "").replace("  ·  OVEREXPOSED", "").replace("OVEREXPOSED", "")
+
+
+## His trust in a word.
+static func trust_word(trust: int) -> String:
+	if trust <= -3:
+		return "HOSTILE"
+	if trust < 0:
+		return "WARY OF YOU"
+	if trust == 0:
+		return "UNSURE OF YOU"
+	if trust < 3:
+		return "WARMING TO YOU"
+	return "YOURS"
 
 
 ## Everything worth knowing about `contestant` right now, a line for each
@@ -338,6 +427,9 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	if no_signal:
 		_set_preview("NO SIGNAL  ·  YOU'D BE ROLLING BLIND", BroadcastTheme.MUTED)
 		return
+	if episode.solo and not data.has("min") and not data.has("heal_min") and not data.has("finish") and not data.has("half") and not data.has("coin"):
+		_set_preview(solo_preview(episode, card_id, _contestant), BroadcastTheme.MAGENTA.lightened(0.35))
+		return
 	if data.has("heal_min"):
 		_set_preview("HEALS %d-%d" % [int(data["heal_min"]), int(data["heal_max"])], BroadcastTheme.SAFE)
 		return
@@ -398,6 +490,36 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 	else:
 		var left := "LEFT AT %d-%d" % [_contestant.hp - damage.y, _contestant.hp - damage.x] if damage.x != damage.y else "LEFT AT %d" % (_contestant.hp - damage.x)
 		_set_preview("%s  ·  %s\n%s" % [takes, left, worth], BroadcastTheme.SAFE)
+
+
+## What one of the One-Man Show's cards would do to him, in two short
+## lines: his nerve (and the chance he panics), his trust, his mind.
+static func solo_preview(episode: Episode, card_id: String, man: Contestant) -> String:
+	var data := Content.card(card_id)
+	var first := PackedStringArray()
+	var second := PackedStringArray()
+	if data.has("fright_min"):
+		var low := int(data["fright_min"])
+		var high := int(data["fright_max"])
+		first.append("NERVE -%d" % low if low == high else "NERVE -%d-%d" % [low, high])
+		var panic := episode.panic_chance(card_id, man)
+		first.append("%d%% HE PANICS" % roundi(panic * 100.0) if panic > 0.0 else "LEFT AT %d" % (man.nerve - high) if low == high else "LEFT AT %d-%d" % [man.nerve - high, man.nerve - low])
+	if data.has("settle"):
+		first.append("NERVE +%d" % mini(int(data["settle"]), man.max_nerve - man.nerve))
+	for key: String in ["laughs", "heart"]:
+		if data.has(key):
+			first.append("+%s SPECTACLE" % number(snappedf(float(data[key]) * episode.spectacle_weight(man), 0.1)))
+	if data.has("spotlight"):
+		first.append("HE COUNTS +%d%% THIS ROOM" % roundi(float(data["spotlight"]) * 100.0))
+	if data.has("will"):
+		second.append("HE'LL BE %s" % str(Content.Solo.INTENTS[str(data["will"])]["name"]))
+	if data.has("his_trust"):
+		second.append("TRUST %s%d" % ["+" if int(data["his_trust"]) > 0 else "", int(data["his_trust"])])
+	if data.has("fear"):
+		second.append("TERRIFIED THIS ROOM")
+	if data.has("wet"):
+		second.append("GETS WET")
+	return "  ·  ".join(first) + ("\n" + "  ·  ".join(second) if not second.is_empty() else "")
 
 
 ## What a hit is worth in viewers, for the preview: "WORTH +12K", or a range

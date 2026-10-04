@@ -133,7 +133,8 @@ func set_rooms(episode: Episode) -> void:
 		var label := _room_labels[index]
 		var data := episode.room_data(index)
 		var cut := index == episode.cut_in_room()
-		var seen := index <= episode.room or index == episode.room_count() - 1
+		# With one man, the rooms ahead are on the plan: he can be warned.
+		var seen := index <= episode.room or index == episode.room_count() - 1 or episode.solo
 		var name := str(data["name"]) if seen else UNSEEN_ROOM
 		var rule := str(data["text"]) if seen else "Nobody knows what's in there until the group walks in."
 		label.text = "%s ⚠" % name if cut else name

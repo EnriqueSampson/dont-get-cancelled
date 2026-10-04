@@ -253,6 +253,20 @@ static func pages() -> Array[Dictionary]:
 				"A season is saved as each episode starts. Close the game mid-episode and you pick that episode up again from its casting call.",
 			]},
 		]},
+		{"title": "ONE-MAN SHOW", "sections": [
+			{"heading": "ONE MAN", "lines": [
+				"A prototype format, on the Network beside the standard season. One contestant, %s, the same man every season: no casting call, no group. Everything you play, you play on him." % Content.Solo.NAME,
+				"Body and nerve.  His health works as it always has: exactly 1 HP is the jackpot. His nerve (%d) is the second meter: frights take it, kindness and pep talks give it back, and a night's sleep gives back half of what he lost. On his last nerve his viewers count x%s, with 2 left x%s, with 3 left x%s, on top of whatever his health is paying." % [Content.Solo.MAX_NERVE, VitalsPanel.number(Content.Solo.NERVE_EDGE[1]), VitalsPanel.number(Content.Solo.NERVE_EDGE[2]), VitalsPanel.number(Content.Solo.NERVE_EDGE[3])],
+				"Panic.  A fright that takes the last of his nerve makes him panic, and he does something of his own: bolts (the room is over), breaks down (the audience can't look away, and he won't forgive you), lashes out (two cards torn out of your hand) or curls up (nothing reaches him this room). He comes back to %d nerve." % Content.Solo.PANIC_NERVE,
+				"His will.  As each room opens he means to do something, and the monitor beside his says what: steel himself, play to the camera, freeze up, patch himself up, ask for a word, dare you, sulk, pocket your props, or run. Most of it happens as he leaves the room, so you have the room to work with it or against it. Some cards change his mind.",
+				"Trust.  How he feels about you, from %d to %d, and it lasts from season to season. Laughs at his expense cost it; kindness earns it. A man who trusts you plays to the camera and dares you; one who doesn't sulks, steals from you and runs." % [Content.Solo.TRUST_MIN, Content.Solo.TRUST_MAX],
+				"The rooms ahead are on the plan, so you can see what's coming for him.",
+			]},
+			{"heading": "THE VAT", "lines": [
+				"When he dies, the episode is over. The next one starts with another of him, fresh from the vat, and he remembers a little more each time. What he remembers lasts, and opens things: a word with you between rooms (the audience hears it), the back office (the shop can stitch), your voice (a new card), the number on his wrist (more nerve).",
+				"Wendell (Desk 02) and Dana (Desk 05) are watching him too, and they'll tell you what they think.",
+			]},
+		]},
 		{"title": "CREDITS", "sections": [
 			{"heading": "MUSIC", "lines": [
 				"\"Lobby Time\", \"Happy Happy Game Show\" and \"Local Forecast - Elevator\" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. http://creativecommons.org/licenses/by/4.0/",

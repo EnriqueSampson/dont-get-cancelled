@@ -25,7 +25,7 @@ extends SceneTree
 ## It buys like a player who learns: cards it has found worth more than
 ## what the deck holds, and cuts its worst. It is slow (a few seconds a
 ## season), so the default is 30 seasons.
-##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N] [sweeps=N]
+##   godot --headless --path . --script res://tests/loop_report.gd -- [seasons] [fresh] [nopitch] [risky|dangerous] [deck id] [k=N] [sweeps=N] [oneman] [carry]
 ## "k" is how many copies each play is tried on (default 6). "risk" is the
 ## most chance of killing someone the bot will take on a play (0 to 1,
 ## default 1: it weighs every risk by what it pays and costs).
@@ -79,6 +79,11 @@ var _death_causes := {"its own plays": 0, "corridor": 0, "walking in": 0}
 
 ## The sweeps level every season is played at ("sweeps=N").
 var _sweeps := 0
+## The season format ("oneman" for the One-Man Show).
+var _format := "standard"
+## With "carry", one profile played season after season (so the One-Man
+## Show's man remembers), instead of a fresh one each time.
+var _carried: Profile
 
 
 func _initialize() -> void:
@@ -96,6 +101,10 @@ func _initialize() -> void:
 		elif Content.DECKS.has(arg):
 			_deck = arg
 	_fresh = args.has("fresh")
+	if args.has(Content.Solo.FORMAT):
+		_format = Content.Solo.FORMAT
+	if args.has("carry"):
+		_carried = Profile.new()
 	_pitch = not args.has("nopitch")
 	_route = 2 if args.has("dangerous") else (1 if args.has("risky") else 0)
 	_rng.seed = 12345
@@ -117,7 +126,7 @@ func _run(seasons: int) -> void:
 	var episodes := 0
 	var started := Time.get_ticks_msec()
 	for seed_value in range(1, seasons + 1):
-		var season := Season.new(seed_value, Profile.new() if _fresh else null, "standard", _deck)
+		var season := Season.new(seed_value, _carried if _carried != null else (Profile.new() if _fresh else null), _format, _deck)
 		season.apply_sweeps(_sweeps)
 		if not _pitch:
 			season.pitch_size = 0
@@ -142,6 +151,8 @@ func _run(seasons: int) -> void:
 			_backstage(season)
 			_bribes(season)
 		deaths += season.deaths
+		if _carried != null:
+			_carried.add_season(season)
 		if season.state == Season.State.RENEWED:
 			renewed += 1
 		_final_decks.append(_kinds(season.deck))
@@ -152,6 +163,8 @@ func _run(seasons: int) -> void:
 		_added.append(added)
 		printerr("season %d of %d done (%s)" % [seed_value, seasons, "renewed" if season.state == Season.State.RENEWED else "cancelled"])
 	_report(seasons, renewed, deaths, episodes, viewers, targets, passed, Time.get_ticks_msec() - started)
+	if _carried != null and _format == Content.Solo.FORMAT:
+		print("HIS RECORD after %d seasons: clone %d, %d deaths, %d panics, %d escapes, trust %d, remembers %s, talks had %s" % [seasons, int(_carried.solo["clone"]), int(_carried.solo["deaths"]), int(_carried.solo["panics"]), int(_carried.solo["escapes"]), int(_carried.solo["trust"]), _carried.solo["memories"], _carried.solo["talks"]])
 
 
 # --- Playing ------------------------------------------------------------------------

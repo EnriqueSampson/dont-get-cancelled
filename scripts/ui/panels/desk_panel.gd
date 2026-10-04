@@ -67,6 +67,11 @@ const KIND_MARKS := {
 	"exact": {"glyph": "◎", "color": BroadcastTheme.CYAN, "stock": Color("a8d8ff"), "kind": "Exact damage"},
 	"all": {"glyph": "✱", "color": Color("ff9a3d"), "stock": Color("ffbf80"), "kind": "Hits everyone"},
 	"plain": {"glyph": "▲", "color": BroadcastTheme.TEXT, "stock": Color("f6f1e3"), "kind": "A plain hit"},
+	# The One-Man Show's.
+	"fright": {"glyph": "!", "color": Color("b48cff"), "stock": Color("d6c7ff"), "kind": "A fright"},
+	"laugh": {"glyph": "♪", "color": Color("ff8a3d"), "stock": Color("ffd7a8"), "kind": "A laugh at his expense"},
+	"heart": {"glyph": "♥", "color": Color("ff5f8f"), "stock": Color("ffc9d6"), "kind": "Kindness"},
+	"nudge": {"glyph": "→", "color": BroadcastTheme.CYAN, "stock": Color("c8f0f0"), "kind": "Changes his mind"},
 }
 
 

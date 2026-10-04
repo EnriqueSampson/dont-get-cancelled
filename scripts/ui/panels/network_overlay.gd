@@ -548,9 +548,14 @@ func _show_format() -> void:
 		for index in range(_sweeps):
 			hard.append(str(Content.SWEEPS[index]["name"]).to_lower())
 		_info.text += "\nSWEEPS %d  (+%d%% royalties):  %s." % [_sweeps, roundi(Content.SWEEPS_ROYALTIES * _sweeps * 100.0), ", ".join(hard)]
-	if _profile.decks().size() > 1:
+	# The One-Man Show always starts with his own deck.
+	var solo := (Network.FORMATS[_format] as Dictionary).has("solo")
+	if solo:
+		_info.text += "\nHe starts with his own deck. Clone %d. %s" % [int(_profile.solo.get("clone", 1)), "He remembers nothing yet." if (_profile.solo.get("memories", []) as Array).is_empty() else "He remembers %d thing%s." % [(_profile.solo["memories"] as Array).size(), "" if (_profile.solo["memories"] as Array).size() == 1 else "s"]]
+	elif _profile.decks().size() > 1:
 		var kit: Dictionary = Content.DECKS[_deck]
 		_info.text += "\nDECK: %s   %s   %d cards." % [kit["name"], kit["text"], _profile.starting_deck(_deck).size()]
+	_decks.visible = _profile.decks().size() > 1 and not solo and not (_profile.season_in_progress.size() > 0)
 	_info.add_theme_color_override("font_color", BroadcastTheme.MUTED)
 
 

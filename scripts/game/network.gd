@@ -254,6 +254,8 @@ const FORMATS := {
 	"lastbroadcast": {"name": "THE LAST BROADCAST", "text": "Nobody dies on your watch: finish an episode with anyone dead and the season is over. Targets are halved, and it pays no royalties. Get all five episodes out and the doors open.", "no_deaths": true, "target_scale": 0.5, "royalties": 0.0},
 	"liveaudience": {"name": "LIVE STUDIO AUDIENCE", "text": "They clap when the sign says so: +1 airtime in every room. They also expect a show: targets 25% higher. Royalties +25%.", "airtime": 1, "target_scale": 1.25, "royalties": 1.25},
 	"telethon": {"name": "THE TELETHON", "text": "The phones are open: the season starts with $100. The pledges come with a number: targets 15% higher.", "budget": 100, "target_scale": 1.15},
+	# A prototype, open to everyone while it's being tried (Profile.formats).
+	"oneman": {"name": "THE ONE-MAN SHOW", "text": "One contestant, the same man every season, played on his body and his nerve. He has a will of his own, and he remembers. (A prototype.)", "solo": true},
 	"bloodsport": {"name": "BLOOD SPORT", "text": "The audience never tires of a death, and the contestants know it: everyone starts with 2 defiance. Royalties +25%.", "no_fatigue": true, "defiance": 2, "royalties": 1.25},
 }
 

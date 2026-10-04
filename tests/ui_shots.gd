@@ -404,6 +404,7 @@ func _run() -> void:
 		flow.handbook.toggle()
 		await _shoot("%s/%s_handbook.png" % [folder, tag])
 		flow.handbook.toggle()
+		await _shoot_one_man(flow, "%s/%s" % [folder, tag])
 		# The same corner with every tree bought and three renewals.
 		if tag == "controlroom":
 			flow.profile.renewals = 3
@@ -594,6 +595,59 @@ func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
 
 ## Saves what the window is showing, after giving it time to settle.
 ## Skips whatever roll or walk is playing out on `flow`.
+## The One-Man Show (a prototype format): its storyboard, him mid-episode
+## with a card hovered, his talk in the corridor, a panic, and the results
+## when he remembers something. `prefix` is the folder and the screen's tag.
+func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
+	flow.overlay.visible = false
+	flow.story.visible = false
+	flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
+	await _shoot("%s_oneman_routes.png" % prefix)
+	flow.call("_start_episode")
+	var solo := flow.episode
+	var man := solo.him()
+	man.hp = 7
+	man.nerve = 2
+	man.spectacle = 12.0
+	solo.his_trust = 2
+	solo.call("_will", "dare")
+	solo.hand.assign(["jumpscare", "blade", "pie", "peptalk", "letter", "dangle", "laser", "obituary"])
+	flow.call("_refresh")
+	flow.programme.stage.say(0, str(Content.Solo.INTENT_LINES["dare"]))
+	flow.call("_on_card_hovered", 0)
+	await _shoot("%s_oneman.png" % prefix)
+	flow.call("_on_card_hovered", -1)
+	# He remembers the vat, so he talks to you in the corridor.
+	solo.memories.append("vat")
+	solo.encounters = {solo.room: "first_words"}
+	flow.call("_on_next_pressed")
+	await _shoot("%s_oneman_talk.png" % prefix)
+	flow.call("_on_encounter_chosen", 0)
+	await _skip_roll(flow)
+	# A fright that takes the last of his nerve.
+	man.nerve = 1
+	solo.hand.assign(["vent", "blade"])
+	solo.airtime = 3
+	flow.call("_on_card_pressed", 0)
+	for frame in range(20):
+		await process_frame
+	await _shoot("%s_oneman_panic.png" % prefix)
+	await _skip_roll(flow)
+	while not flow.episode.is_last_room():
+		flow.call("_on_next_pressed")
+		await _skip_roll(flow)
+		if flow.encounter.visible:
+			flow.call("_on_encounter_chosen", 1)
+			await _skip_roll(flow)
+	man.hp = 1
+	flow.season.warnings = 1
+	flow.season.solo_record["memories"] = ["vat", "back_office"]
+	flow.set("_memories_before", ["vat"])
+	flow.call("_wrap_episode")
+	await _shoot("%s_oneman_results.png" % prefix)
+	flow.overlay.visible = false
+
+
 func _skip_roll(flow: ShowFlow) -> void:
 	for frame in range(240):
 		if not flow.get("_busy"):

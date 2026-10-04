@@ -196,7 +196,10 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 	elif int(results["cancelled_desk"]) != 0:
 		_note("Desk %02d came last and has been cancelled. You are %s of %d." % [int(results["cancelled_desk"]), _ordinal(int(results["rank"])), season.desks_running()], BroadcastTheme.MUTED)
 	if season.state == Season.State.PLAYING:
-		_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
+		if season.is_solo():
+			_note("+$%d budget  ·  he heals %d%% and sleeps off half his nerves  ·  his trust: %d" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0), int(season.solo_record.get("trust", 0))], BroadcastTheme.MUTED)
+		else:
+			_note("+$%d budget  ·  survivors heal %d%%  ·  stars grow defiant" % [int(results["budget_earned"]), roundi(season.heal_between_episodes() * 100.0)], BroadcastTheme.MUTED)
 		_receipt = note
 		_button("TO THE SHOP  ·  $%d ▶" % season.budget, _show_shop)
 	else:
@@ -363,7 +366,7 @@ func _add_shop(note: String) -> void:
 	if not note.is_empty():
 		_note(note, BroadcastTheme.MAGENTA.lightened(0.3))
 	if _season.backstage_event.is_empty():
-		_button("TO THE CASTING CALL ▶", _show_casting)
+		_button(_onward(), _show_casting)
 	else:
 		_button("BACKSTAGE ▶", _show_backstage)
 
@@ -1016,13 +1019,23 @@ func _on_backstage(option: int) -> void:
 	_note("BACKSTAGE  ·  %s" % story["name"], BroadcastTheme.MUTED)
 	_heading(label, 36, BroadcastTheme.GOLD)
 	_note(after, BroadcastTheme.TEXT)
-	_button("TO THE CASTING CALL ▶", _show_casting)
+	_button(_onward(), _show_casting)
 
 
 # --- The casting call --------------------------------------------------------------
 
 ## The second page: who comes back, and who joins.
+## The way on from the shop and backstage: the casting call, or in the
+## One-Man Show, which casts nobody, tonight's episode.
+func _onward() -> String:
+	return "TONIGHT'S EPISODE ▶" if _season.is_solo() else "TO THE CASTING CALL ▶"
+
+
 func _show_casting() -> void:
+	# The One-Man Show has nobody to cast: on to tonight's episode.
+	if _season.is_solo():
+		_show_routes()
+		return
 	_season.shop_pending = false
 	# A page for reading and choosing: the music steps back.
 	SoundBoard.hush_music(true)
@@ -1361,6 +1374,7 @@ func _show_routes() -> void:
 	back.custom_minimum_size = Vector2(260, 54)
 	back.add_theme_font_size_override("font_size", 18)
 	back.pressed.connect(_show_casting)
+	back.visible = not _season.is_solo()
 	foot.add_child(back)
 	var go := Button.new()
 	go.text = "START THE FINALE ▶" if last else "START THE EPISODE ▶"

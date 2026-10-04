@@ -1,6 +1,9 @@
 class_name Content
 extends RefCounted
 
+## The One-Man Show's data (a prototype format).
+const Solo := preload("res://scripts/game/solo.gd")
+
 ## Every card, sponsor, room, perk and number the game runs on, in one place
 ## so tuning means editing this file.
 ##
@@ -16,7 +19,7 @@ const GROUP_SIZE := 5
 const STARTING_GROUP := 3
 ## What the episode targets are multiplied by for a group of each size: the
 ## network expects more of a fuller stage.
-const GROUP_TARGET_SCALE := {3: 0.8, 4: 0.9, 5: 1.0}
+const GROUP_TARGET_SCALE := {1: Solo.TARGET_SCALE, 3: 0.8, 4: 0.9, 5: 1.0}
 const CAST_SIZE := 100
 const EPISODE_TARGETS: Array[int] = [115000, 170000, 230000, 300000, 370000]
 const AIRTIME_PER_ROOM := 3
@@ -357,6 +360,26 @@ const CARDS := {
 	"bigredbutton": {"name": "The Big Red Button", "cost": 3, "brink": 0.8, "target": "all", "text": "Everyone: 80% they are left at exactly 1 HP, 20% they die. Whoever lives gets the gasp.", "rarity": 3, "price": 100, "tier": 4},
 	"ovation": {"name": "Standing Ovation", "cost": 2, "hype": 1.0, "target": "none", "text": "Everyone still alive pays double at the end.", "rarity": 3, "price": 100, "tier": 4},
 	"revive": {"name": "It Was All a Stunt", "cost": 2, "revive": 5, "target": "none", "text": "The last to die tonight gets up at 5 HP.", "rarity": 3, "price": 90, "tier": 4},
+	# The One-Man Show's own cards ("solo": in no other season's pool; see
+	# Solo). "fright_min"/"fright_max" take that much nerve, "settle" gives
+	# nerve back, "his_trust" moves his trust, "laughs" and "heart" earn
+	# spectacle without a scratch, and "will" changes what he means to do
+	# this room (an id in Solo.INTENTS; "" for nothing). "memory" keeps a card
+	# out of the shop until he remembers that.
+	"jumpscare": {"name": "Jump Scare", "cost": 1, "fright_min": 2, "fright_max": 4, "target": "one", "text": "Takes 2-4 nerve.", "rarity": 0, "price": 15, "tier": 0, "solo": true},
+	"vent": {"name": "Something in the Vent", "cost": 0, "fright_min": 1, "fright_max": 1, "target": "one", "text": "Takes 1 nerve. It was a cat. Probably.", "rarity": 0, "price": 15, "tier": 0, "solo": true},
+	"lightsout": {"name": "Lights Out", "cost": 1, "fright_min": 1, "fright_max": 3, "fear": true, "target": "one", "text": "Takes 1-3 nerve. Terrified this room: hits roll lowest or highest.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
+	"obituary": {"name": "Read Him His Obituary", "cost": 2, "fright_min": 3, "fright_max": 6, "target": "one", "text": "Takes 3-6 nerve. It's a good obituary.", "rarity": 1, "price": 35, "tier": 0, "solo": true},
+	"crawlspace": {"name": "The Crawlspace", "cost": 1, "min": 1, "max": 3, "fright_min": 1, "fright_max": 2, "target": "one", "text": "1-3 damage and 1-2 nerve.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
+	"pie": {"name": "Pie in the Face", "cost": 1, "laughs": 6, "his_trust": -1, "target": "one", "text": "A big laugh: 6 spectacle, not a scratch. Trust -1.", "rarity": 0, "price": 15, "tier": 0, "solo": true},
+	"slime": {"name": "Slime Time", "cost": 1, "laughs": 4, "wet": true, "his_trust": -1, "target": "one", "text": "4 spectacle, and he's wet. Trust -1.", "rarity": 1, "price": 25, "tier": 0, "solo": true},
+	"chicken": {"name": "The Chicken Suit", "cost": 2, "spotlight": 1.0, "his_trust": -2, "target": "one", "text": "Everything he earns this room counts double. Trust -2.", "rarity": 2, "price": 45, "tier": 0, "solo": true},
+	"letter": {"name": "A Letter from Home", "cost": 1, "heart": 4, "settle": 2, "his_trust": 1, "target": "one", "text": "4 spectacle (the audience weeps), +2 nerve, trust +1.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
+	"peptalk": {"name": "A Pep Talk in His Ear", "cost": 1, "settle": 3, "his_trust": 1, "will": "steel", "target": "one", "text": "+3 nerve, trust +1, and he steels himself.", "rarity": 0, "price": 20, "tier": 0, "solo": true},
+	"dangle": {"name": "Dangle the Prize", "cost": 1, "will": "showoff", "target": "one", "text": "He plays to the camera: everything he earns this room counts +50%.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
+	"cutmic": {"name": "Cut His Mic", "cost": 0, "will": "none", "his_trust": -1, "target": "one", "text": "Whatever he meant to do this room, he doesn't. Trust -1.", "rarity": 0, "price": 20, "tier": 0, "solo": true},
+	"nearlyover": {"name": "\"It's Nearly Over\"", "cost": 0, "settle": 4, "his_trust": -2, "target": "one", "text": "+4 nerve. It isn't. Trust -2.", "rarity": 1, "price": 25, "tier": 0, "solo": true},
+	"dareyou": {"name": "Dare Him", "cost": 0, "will": "dare", "target": "one", "text": "He dares you back: risk his life this room for trust +2.", "rarity": 1, "price": 25, "tier": 0, "solo": true, "memory": "your_voice"},
 }
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "pit", "laser", "laser", "frost", "bandage", "bandage", "guilt"]
 ## The decks a season can start with. The house deck is there from the
@@ -829,6 +852,8 @@ static var _stitch_count := 0
 
 ## An encounter's data: one drawn for a corridor, or a special one.
 static func encounter(encounter_id: String) -> Dictionary:
+	if Solo.TALKS.has(encounter_id):
+		return Solo.TALKS[encounter_id]
 	return SPECIAL_ENCOUNTERS[encounter_id] if SPECIAL_ENCOUNTERS.has(encounter_id) else ENCOUNTERS[encounter_id]
 
 
@@ -845,6 +870,16 @@ static func kind_of(data: Dictionary) -> String:
 	# A card under a banner keeps the kind it was printed as.
 	if data.has("banner_kind"):
 		return str(data["banner_kind"])
+	# The One-Man Show's: frights, laughs at his expense, kindness, and
+	# cards that change his mind.
+	if data.has("fright_min") and not data.has("min"):
+		return "fright"
+	if data.has("laughs") or data.has("spotlight") and int(data.get("his_trust", 0)) < 0:
+		return "laugh"
+	if data.has("heart") or data.has("settle"):
+		return "heart"
+	if data.has("will"):
+		return "nudge"
 	if data.has("heal_min"):
 		return "heal"
 	if data.has("shock"):
@@ -1085,6 +1120,9 @@ static func restore_stitched(saved: Dictionary) -> void:
 static func available(pool: Dictionary, unlocks: Array[String], everything: bool) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in pool:
+		# The One-Man Show's own content is for its seasons only (Season.pool_ids).
+		if pool[id].has("solo"):
+			continue
 		if everything or int(pool[id]["tier"]) == 0 or unlocks.has(id):
 			ids.append(id)
 	return ids

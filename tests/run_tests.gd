@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -596,7 +596,7 @@ func _test_network_tree() -> void:
 	profile.royalties = 500
 	for node_id: String in ["heal", "cutting", "offers", "wardrobe"]:
 		profile.buy(node_id)
-	_check(profile.formats() == (["standard"] as Array[String]) and profile.buy("celebrity") and profile.formats().has("celebrity"), "a format node adds a format to choose from")
+	_check(profile.formats() == (["standard", Content.Solo.FORMAT] as Array[String]) and profile.buy("celebrity") and profile.formats().has("celebrity"), "a format node adds a format to choose from")
 	_finished = true
 
 
@@ -1120,7 +1120,7 @@ func _test_daily() -> void:
 		return season.casting_call().map(func(contestant: Contestant) -> String: return contestant.display_name)
 	_check(names.call(first) == names.call(again) and names.call(first) != names.call(tomorrow) and first.daily == "2026-10-01", "a day's broadcast has the same cast every time, and tomorrow's is different")
 	_check(first.begin_episode().rooms == again.begin_episode().rooms and first.shop_offers() == again.shop_offers(), "and the same rooms and shop")
-	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.size(), "with everything unlocked and nobody's perks")
+	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.keys().filter(func(card_id: String) -> bool: return not Content.CARDS[card_id].has("solo")).size(), "with everything unlocked (but the One-Man Show's own) and nobody's perks")
 	var profile := Profile.new()
 	profile.royalties = 300
 	profile.buy("budget1")
@@ -2711,3 +2711,76 @@ func _test_sweeps_and_history() -> void:
 	_check(climber.sweeps_cleared == 1 and climber.sweeps_open() == 2, "renewing at a level opens the next")
 	_check(climber.history.size() == 2 and int(climber.history[0]["sweeps"]) == 1 and bool(climber.history[0]["renewed"]), "both seasons are in the history, newest first")
 	_finished = true
+
+
+func _test_one_man_show() -> void:
+	var season := Season.new(5, null, Content.Solo.FORMAT)
+	var man: Contestant = season.group[0]
+	_check(season.is_solo() and season.group_size == 1 and man.display_name == Content.Solo.NAME and man.nerve == Content.Solo.MAX_NERVE and season.departments.is_empty(), "the One-Man Show is one man, with his nerve, and no departments")
+	_check(season.pool_ids(Content.CARDS).has("jumpscare") and season.pool_ids(Content.CARDS).has("blade") and not season.pool_ids(Content.CARDS).has("tesla") and not season.pool_ids(Content.CARDS).has("dareyou"), "his pool is his cards and the ones that suit one man, less what he doesn't remember yet")
+	_check(not Season.new(5).pool_ids(Content.CARDS).has("jumpscare") and Season.new(5).pool_ids(Content.ENCOUNTERS).size() > 0 and season.pool_ids(Content.ENCOUNTERS).is_empty(), "and nobody else's season gets his cards; his gets no group encounters")
+	var episode := season.begin_episode()
+	_check(episode.solo and episode.him() == man and Content.Solo.INTENTS.has(episode.intent) and is_equal_approx(episode.exposure(man), 1.0), "an episode of his has him, an intent, and no overexposure")
+	_check(episode.encounters.is_empty(), "he can't talk to you before he remembers the vat")
+	# Frights: nerve is spectacle, the edge pays, and none left is a panic.
+	var alone := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true})
+	var him := alone.him()
+	alone.hand.assign(["jumpscare", "vent", "obituary", "dangle", "peptalk", "pie"])
+	alone.airtime = 10
+	alone.play(0, 0)
+	_check(him.nerve <= Content.Solo.MAX_NERVE - 2 and him.nerve >= Content.Solo.MAX_NERVE - 4 and him.spectacle > 0.0 and him.hp == him.max_hp, "a jump scare takes 2-4 nerve and earns spectacle without a scratch")
+	him.nerve = 1
+	_check(is_equal_approx(alone.nerve_factor(him), Content.Solo.NERVE_EDGE[1]) and alone.payout(him) > 0, "on his last nerve his payout is multiplied")
+	_check(is_equal_approx(alone.panic_chance("vent", him), 1.0) and is_equal_approx(alone.panic_chance("blade", him), 0.0), "the preview knows a fright that takes all his nerve is a panic")
+	var events := alone.play(0, 0)
+	_check(events.any(func(event: Dictionary) -> bool: return event["kind"] == "panic") and him.nerve == Content.Solo.PANIC_NERVE and alone.panics == 1, "and it is: he does something of his own, and comes back to a little nerve")
+	var spot := him.spotlight
+	alone.play(alone.hand.find("dangle"), 0)
+	_check(alone.intent == "showoff" and is_equal_approx(him.spotlight, spot + 0.5 if not alone.intent_data().is_empty() else spot), "a card can change his mind: now he plays to the camera")
+	var before := alone.his_trust
+	alone.play(alone.hand.find("pie"), 0)
+	_check(alone.his_trust == before - 1, "a pie in the face costs his trust")
+	# He dies, and the vat gives him back, remembering.
+	episode.him().hp = 1
+	episode.hand.assign(["blade"])
+	episode.airtime = 3
+	episode.play(0, 0)
+	_check(not man.is_alive() and episode.is_last_room(), "when he dies the episode is over")
+	season.warnings = 0
+	season.end_episode()
+	_check(season.remembers("vat") and int(season.solo_record["deaths"]) == 1 and int(season.solo_record["clone"]) == 2, "his death is remembered: the vat, and a second of him")
+	season.state = Season.State.PLAYING
+	var next := season.begin_episode()
+	_check(next.him().is_alive() and next.him().hp == Content.Solo.MAX_HP and next.him() != man, "the next episode has a fresh clone of him")
+	_check(next.encounters.get(Content.Solo.TALK_CORRIDOR, "") == "first_words", "and he can talk to you now")
+	while next.room < Content.Solo.TALK_CORRIDOR:
+		next.next_room()
+	var trust_before := next.his_trust
+	next.resolve_encounter(0)
+	_check(next.his_trust == trust_before + 2 and next.bonus_viewers == 20000 and next.talked == "first_words", "telling him the truth wins his trust, and the audience heard it")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(season.to_dict()))
+	var resumed := Season.from_dict(saved, null)
+	_check(resumed.is_solo() and resumed.remembers("vat") and resumed.group[0].nerve == season.group[0].nerve, "a season of his is saved with his record and his nerve")
+	# What he remembers outlasts the season.
+	var profile := Profile.new()
+	var kept := Season.new(6, profile, Content.Solo.FORMAT)
+	kept.solo_record["memories"] = ["vat", "your_voice"]
+	kept.state = Season.State.CANCELLED
+	profile.add_season(kept)
+	var later := Season.new(7, profile, Content.Solo.FORMAT)
+	_check(later.remembers("your_voice") and later.pool_ids(Content.CARDS).has("dareyou"), "what he remembers carries into the next season, and opens what it opens")
+	profile.solo["trust"] = -4
+	_check(int(Season.new(8, profile, Content.Solo.FORMAT).solo_record["trust"]) == -2, "the vat takes half the edge off a grudge between seasons")
+	var runner := _episode([_solo_man()], ["blade"], [], [], 9, {"solo": true, "his_trust": -3})
+	runner.call("_will", "run")
+	runner.hand.assign(["blade"])
+	runner.play(0, 0)
+	_check(not runner.him().running and runner.his_trust == -3 - Content.Solo.CAUGHT_TRUST and runner.intent == "none", "stopping him running costs his trust")
+	_finished = true
+
+
+func _solo_man() -> Contestant:
+	var man := _contestant("plain", Content.Solo.MAX_HP)
+	man.max_nerve = Content.Solo.MAX_NERVE
+	man.nerve = man.max_nerve
+	return man

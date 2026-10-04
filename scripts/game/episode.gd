@@ -9,7 +9,8 @@ extends RefCounted
 ## "heal", "status", "faint", "bonus", "draw", "sabotage", "shield",
 ## "rally", "camera", "joined", "segment", "run", "escaped", "unrest",
 ## "mutiny", "cutin", "plug", "closeup", "sulk", "incite", "revived",
-## "legend", "buzz".
+## "legend", "buzz", and in the One-Man Show "nerve", "panic", "will" and
+## "memory".
 
 ## What the buzz says when each kind of set-up is paid off (%s: who).
 const PAYOFFS := {
@@ -148,6 +149,24 @@ var _dead: Array[Contestant] = []
 ## Nothing Can Go Wrong: for this room a hit that would kill leaves them at
 ## 1 HP.
 var safety_net := false
+## The One-Man Show (Content.Solo): one man, played on his body and his
+## nerve. How far he trusts you (Solo.TRUST_MIN to TRUST_MAX), what he means
+## to do this room (an id in Solo.INTENTS), how often he has panicked
+## tonight, what he remembers, and what he has remembered tonight (for the
+## season to keep). The talk he has for you is in `encounters`.
+var solo := false
+var his_trust := 0
+var intent := ""
+var panics := 0
+var memories: Array[String] = []
+var memories_gained: Array[String] = []
+## The talk he had with you tonight, if any (an id in Solo.TALKS).
+var talked := ""
+## What this room has seen, for his intent: whether he was hurt, whether
+## something that could kill him was played, whether he was settled.
+var _hurt_here := false
+var _dared_here := false
+var _settled_here := false
 var _rng: RandomNumberGenerator
 
 
@@ -172,6 +191,9 @@ var _rng: RandomNumberGenerator
 ## (the route's themes, ids in Content.THEMES; "theme" is one of them).
 func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rng: RandomNumberGenerator, room_ids: Array[String] = [], setup: Dictionary = {}) -> void:
 	contestants = group
+	solo = bool(setup.get("solo", false))
+	his_trust = int(setup.get("his_trust", 0))
+	memories.assign(setup.get("memories", []))
 	sponsors = sponsor_ids
 	_rng = rng
 	order = str(setup.get("order", ""))
@@ -238,12 +260,19 @@ func room_count() -> int:
 
 
 func is_last_room() -> bool:
-	return room >= room_count() - 1
+	# With one man, the episode is over when he is.
+	return room >= room_count() - 1 or (solo and alive().is_empty())
 
 
 ## A room's name, rule text and effects; the current room by default.
 func room_data(index := -1) -> Dictionary:
-	return Content.ROOMS[rooms[room if index < 0 else index]]
+	var id := rooms[room if index < 0 else index]
+	# With one man, the rules read as being about him.
+	if solo and Content.Solo.ROOM_TEXT.has(id):
+		var data: Dictionary = Content.ROOMS[id].duplicate()
+		data["text"] = Content.Solo.ROOM_TEXT[id]
+		return data
+	return Content.ROOMS[id]
 
 
 func alive() -> Array[Contestant]:
@@ -465,9 +494,14 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 			_heals_played += 1
 			# A kindness, however small, takes the edge off.
 			target.defiance = maxi(0, target.defiance - 1)
+		if solo:
+			events.append_array(_sway(target, data))
+			_dared_here = _dared_here or risks[index] > 0.0
 		var rolls := _rolls(data, target)
 		if not rolls.is_empty():
 			events.append_array(_hit(target, rolls[_rng.randi_range(0, rolls.size() - 1)], data))
+		if solo and data.has("fright_min") and target.is_alive():
+			events.append_array(_fright(target, _rng.randi_range(int(data["fright_min"]), int(data["fright_max"]))))
 		if target.is_alive():
 			events.append_array(_afflict(target, data))
 		if data.has("cow"):
@@ -574,6 +608,9 @@ func gasp_chance(card_id: String, target: Contestant) -> float:
 ## What the audience's patience does to `target`'s next hit: 1 for someone
 ## not yet hit in this room, less for each hit they have taken here.
 func exposure(target: Contestant) -> float:
+	# One man can't be overexposed: he's the show.
+	if solo:
+		return 1.0
 	return maxf(Content.OVEREXPOSURE_FLOOR, 1.0 - (Content.OVEREXPOSURE_PER_HIT + twist_sum("exposure")) * target.hits_here)
 
 
@@ -649,6 +686,8 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if is_last_room():
 		return events
+	if solo:
+		events.append_array(_resolve_will())
 	# Anyone who made a run for it and wasn't stopped is gone.
 	for contestant in contestants:
 		if contestant.running and contestant.is_alive():
@@ -855,7 +894,7 @@ func popularity(contestant: Contestant) -> int:
 ## A contestant's chance of being borrowed for a sponsor's segment on the
 ## way into a room: 0 with no sponsor to borrow them.
 func segment_chance(contestant: Contestant) -> float:
-	if sponsors.is_empty():
+	if sponsors.is_empty() or solo:
 		return 0.0
 	return minf(Content.MAX_SEGMENT_CHANCE, Content.SEGMENT_CHANCE * popularity(contestant))
 
@@ -926,9 +965,11 @@ func results() -> Dictionary:
 		elif contestant.is_alive():
 			multiplier = Content.close_call_multiplier(contestant.hp, contestant.max_hp, sponsors, nailbiter(contestant))
 			label = Content.close_call_label(multiplier) if contestant.hp != 1 or nailbiter(contestant) else "SAFELY AT 1 HP"
+		if solo and contestant.is_alive() and nerve_factor(contestant) > 1.0:
+			label += "  ·  ON HIS LAST NERVE x%s" % VitalsPanel.number(nerve_factor(contestant))
 		var viewers := payout(contestant)
 		total += viewers
-		rows.append({"contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "hype": contestant.hype if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
+		rows.append({"nerve": nerve_factor(contestant), "contestant": contestant, "brink": brink_factor(contestant), "spectacle": contestant.spectacle, "multiplier": multiplier, "gasp": contestant.gasp if contestant.is_alive() else 0.0, "hype": contestant.hype if contestant.is_alive() else 0.0, "label": label, "viewers": viewers})
 	var bonus := 0
 	if sponsors.has("packed") and deaths_here == 0 and alive().size() == contestants.size():
 		bonus = roundi(total * 0.25)
@@ -999,7 +1040,13 @@ func payout(contestant: Contestant) -> int:
 	if contestant.escaped:
 		return roundi(contestant.spectacle * _escape_pay * Content.VIEWERS_PER_SPECTACLE)
 	var viewers := Content.payout(contestant.hp, contestant.max_hp, contestant.spectacle, contestant.gasp + contestant.hype, sponsors, contestant.shock_scale, nailbiter(contestant))
-	return roundi(viewers * brink_factor(contestant))
+	return roundi(viewers * brink_factor(contestant) * nerve_factor(contestant))
+
+
+## What his nerve's edge multiplies his payout by: 1 for anyone not in the
+## One-Man Show, or not alive.
+func nerve_factor(contestant: Contestant) -> float:
+	return Content.Solo.nerve_edge(contestant.nerve) if solo and contestant.is_alive() else 1.0
 
 
 ## Whether `contestant` at 1 HP pays the full jackpot: after a scare
@@ -1047,6 +1094,12 @@ func _enter_room() -> Array[Dictionary]:
 		contestant.fainted = false
 		contestant.hidden = false
 		contestant.on_segment = false
+	if solo:
+		_hurt_here = false
+		_dared_here = false
+		_settled_here = false
+		intent = ""
+		_will(_choose_intent())
 	for promised: Contestant in _next_spotlight:
 		if promised.is_alive():
 			promised.spotlight += float(_next_spotlight[promised])
@@ -1069,6 +1122,8 @@ func _enter_room() -> Array[Dictionary]:
 			contestant.wet = true
 		if rule.has("enter_fear") or twist_has("fear"):
 			contestant.fear = true
+			if solo and rule.has("enter_fear"):
+				events.append_array(_fright(contestant, Content.Solo.DARK_NERVE))
 		if rule.has("enter_chill"):
 			contestant.chill += int(rule["enter_chill"])
 		if rule.has("enter_calm"):
@@ -1275,6 +1330,7 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		target.hits_here += 1
 	target.hp -= damage
 	_hurt[target] = true
+	_hurt_here = true
 	if kind == "hit":
 		_biggest_hit = maxi(_biggest_hit, damage)
 	var wounded := {"kind": kind, "who": target, "amount": damage, "text": "-%d" % damage}
@@ -1304,6 +1360,10 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 	if target.running:
 		target.running = false
 		events.append({"kind": "status", "who": target, "amount": 0, "text": "CAUGHT"})
+		# He knows who stopped him.
+		if solo:
+			intent = "none"
+			events.append_array(_move_trust(-Content.Solo.CAUGHT_TRUST))
 	if target.hp == 1 and sponsors.has("ruler"):
 		_draw(1)
 		events.append({"kind": "draw", "who": null, "amount": 1, "text": "Measure Twice Tape Co.: drew a card"})
@@ -1523,6 +1583,8 @@ func resolve_encounter(option_index: int) -> Array[Dictionary]:
 		return []
 	var effects: Dictionary = Content.encounter(pending_encounter())["options"][option_index]
 	var subject := encounter_subject()
+	if Content.Solo.TALKS.has(pending_encounter()):
+		talked = pending_encounter()
 	_encounter_done = true
 	_doomed = {}
 	return _apply_effects(effects, subject)
@@ -1536,6 +1598,8 @@ func _apply_effects(effects: Dictionary, subject: Contestant = null) -> Array[Di
 		var sides: Array = effects["coin"]
 		return _apply_effects(sides[_rng.randi_range(0, sides.size() - 1)], subject)
 	trust += int(effects.get("trust", 0))
+	if solo:
+		events.append_array(_solo_effects(effects))
 	if effects.has("viewers"):
 		bonus_viewers += int(effects["viewers"])
 		events.append({"kind": "bonus", "who": null, "amount": int(effects["viewers"]), "text": "+%d viewers" % int(effects["viewers"])})
@@ -1611,3 +1675,240 @@ func _shuffle(cards: Array[String]) -> void:
 		var held := cards[index]
 		cards[index] = cards[swap]
 		cards[swap] = held
+
+
+# --- The One-Man Show ---------------------------------------------------------------
+
+## Him: the one contestant, or null in an episode with nobody in it.
+func him() -> Contestant:
+	return contestants[0] if not contestants.is_empty() else null
+
+
+## What he picks to do on entering a room, from the intents his nerve,
+## health and trust allow (Solo.INTENTS). In a finale, once he knows about
+## the loading bay (and until he has been outside), he runs on the way to
+## the last room.
+func _choose_intent() -> String:
+	var man := him()
+	if man == null or not man.is_alive():
+		return "none"
+	# Once: after he has been outside, he knows the vat is waiting there too.
+	if showdown and memories.has("loading_bay") and not memories.has("outside") and room == room_count() - 2:
+		return "run"
+	var ids: Array[String] = []
+	var weights: Array[float] = []
+	var total := 0.0
+	for id: String in Content.Solo.INTENTS:
+		var data: Dictionary = Content.Solo.INTENTS[id]
+		if data.has("nerve_at_most") and man.nerve > int(data["nerve_at_most"]):
+			continue
+		if data.has("hp_share_at_most") and man.hp > man.max_hp * float(data["hp_share_at_most"]):
+			continue
+		if data.has("trust_at_least") and his_trust < int(data["trust_at_least"]):
+			continue
+		if data.has("trust_at_most") and his_trust > int(data["trust_at_most"]):
+			continue
+		# Running out of the last room would be running into the car park.
+		if id == "run" and is_last_room():
+			continue
+		ids.append(id)
+		weights.append(float(data["weight"]))
+		total += float(data["weight"])
+	var roll := _rng.randf() * total
+	for index in range(ids.size()):
+		roll -= weights[index]
+		if roll <= 0.0:
+			return ids[index]
+	return "none"
+
+
+## Sets what he means to do this room, undoing what the last intent did on
+## the way in and doing what the new one does.
+func _will(intent_id: String) -> void:
+	var man := him()
+	if man == null:
+		return
+	match intent:
+		"showoff":
+			man.spotlight -= 0.5
+		"sulk":
+			man.spotlight += 0.5
+		"run":
+			man.running = false
+	intent = intent_id
+	match intent:
+		"showoff":
+			man.spotlight += 0.5
+		"sulk":
+			man.spotlight -= 0.5
+		"run":
+			man.running = true
+
+
+## How he is, for the other desks to say something about (Solo.DESKS):
+## "brink", "edge", "hurt", "wary", "trusts", "back" (a clone who has died
+## before) or "calm".
+func desk_mood(clone := 1) -> String:
+	var man := him()
+	if man == null or not man.is_alive():
+		return "calm"
+	if man.hp <= 3:
+		return "brink"
+	if man.nerve <= 2:
+		return "edge"
+	if man.hp < man.max_hp * 0.5:
+		return "hurt"
+	if his_trust < 0:
+		return "wary"
+	if his_trust >= 3:
+		return "trusts"
+	return "back" if clone > 1 else "calm"
+
+
+## The intent's name and what it does, for his monitor: {} for none.
+func intent_data() -> Dictionary:
+	return Content.Solo.INTENTS.get(intent, {})
+
+
+## What one card does to him besides the hit: his will, his nerve, his
+## trust, and what the audience gets out of a laugh or a tear.
+func _sway(target: Contestant, data: Dictionary) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if data.has("will"):
+		_will(str(data["will"]))
+		events.append({"kind": "will", "who": target, "amount": 0, "text": "%s: %s" % [target.display_name, intent_data().get("name", "")]})
+	if data.has("settle"):
+		var settled := mini(int(data["settle"]), target.max_nerve - target.nerve)
+		target.nerve += settled
+		_settled_here = true
+		events.append({"kind": "nerve", "who": target, "amount": settled, "text": "+%d NERVE" % settled})
+	if data.has("his_trust"):
+		events.append_array(_move_trust(int(data["his_trust"])))
+	for key: String in ["laughs", "heart"]:
+		if data.has(key):
+			target.spectacle += float(data[key]) * spectacle_weight(target)
+			events.append({"kind": "bonus", "who": target, "amount": 0, "text": "%s: the audience %s" % [data["name"], "roars" if key == "laughs" else "is in tears"]})
+	return events
+
+
+## Moves his trust by `amount`, within Solo's bounds. Winning him back ends
+## a sulk.
+func _move_trust(amount: int) -> Array[Dictionary]:
+	var before := his_trust
+	his_trust = clampi(his_trust + amount, Content.Solo.TRUST_MIN, Content.Solo.TRUST_MAX)
+	if his_trust == before:
+		return []
+	if amount > 0 and intent == "sulk":
+		_will("none")
+	return [{"kind": "will", "who": him(), "amount": his_trust - before, "text": "TRUST %s%d" % ["+" if his_trust > before else "", his_trust - before]}]
+
+
+## A fright lands: it takes `amount` of his nerve, and what it took is
+## spectacle. With none left, he panics; on his last nerve, the first time,
+## the buzz goes up as it does for the 1 HP jackpot.
+func _fright(target: Contestant, amount: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var lost := mini(amount, target.nerve)
+	target.nerve -= lost
+	target.spectacle += lost * Content.Solo.FRIGHT_SPECTACLE * spectacle_weight(target)
+	events.append({"kind": "nerve", "who": target, "amount": -lost, "text": "-%d NERVE" % lost})
+	if target.nerve <= 0:
+		events.append_array(_panic(target))
+	elif target.nerve == 1 and not target.edge_buzzed:
+		target.edge_buzzed = true
+		events.append(_add_buzz("jackpot", target, "%s on his last nerve" % target.display_name))
+	return events
+
+
+## His nerve has gone: he does something of his own (Solo.PANICS), and comes
+## back to a little nerve.
+func _panic(target: Contestant) -> Array[Dictionary]:
+	panics += 1
+	var ids: Array = Content.Solo.PANICS.keys()
+	var act := str(ids[_rng.randi_range(0, ids.size() - 1)])
+	var data: Dictionary = Content.Solo.PANICS[act]
+	var text := str(data["text"])
+	match act:
+		"bolt":
+			airtime = 0
+		"sob":
+			target.spectacle += Content.Solo.BREAKDOWN_SPECTACLE * spectacle_weight(target)
+			text = text % roundi(Content.Solo.BREAKDOWN_SPECTACLE)
+			_move_trust(-1)
+		"lash":
+			for torn in range(mini(2, hand.size())):
+				discard_pile.append(hand.pop_at(_rng.randi_range(0, hand.size() - 1)))
+		"freeze":
+			target.fainted = true
+	target.nerve = mini(target.max_nerve, Content.Solo.PANIC_NERVE)
+	return [{"kind": "panic", "who": target, "amount": 0, "text": "%s: %s" % [data["name"], text]}]
+
+
+## The chance (0 to 1) that `card_id` panics him now: that its fright takes
+## all the nerve he has left.
+func panic_chance(card_id: String, target: Contestant) -> float:
+	var data := _card(card_id)
+	if not solo or not data.has("fright_min") or not target.is_alive():
+		return 0.0
+	var low := int(data["fright_min"])
+	var high := int(data["fright_max"])
+	var panicking := 0
+	for amount in range(low, high + 1):
+		if amount >= target.nerve:
+			panicking += 1
+	return panicking / float(high - low + 1)
+
+
+## What his intent does as he leaves the room.
+func _resolve_will() -> Array[Dictionary]:
+	var man := him()
+	var events: Array[Dictionary] = []
+	if man == null or not man.is_alive():
+		return events
+	match intent:
+		"steel":
+			var steeled := mini(3, man.max_nerve - man.nerve)
+			man.nerve += steeled
+			events.append({"kind": "nerve", "who": man, "amount": steeled, "text": "He steels himself: +%d NERVE" % steeled})
+		"freeze":
+			if not _settled_here:
+				var lost := mini(2, man.nerve)
+				man.nerve -= lost
+				events.append({"kind": "nerve", "who": man, "amount": -lost, "text": "He froze up: -%d NERVE" % lost})
+				if man.nerve <= 0:
+					events.append_array(_panic(man))
+		"patch":
+			if not _hurt_here:
+				events.append_array(_heal(man, 4))
+				events.append({"kind": "will", "who": man, "amount": 0, "text": "He patched himself up"})
+		"talk":
+			events.append_array(_move_trust(-1 if _hurt_here else 1))
+		"dare":
+			events.append_array(_move_trust(2 if _dared_here else -1))
+		"pocket":
+			if not hand.is_empty():
+				var taken: String = hand.pop_at(_rng.randi_range(0, hand.size() - 1))
+				events.append({"kind": "will", "who": man, "amount": 0, "text": "He pocketed %s" % Content.card(taken)["name"]})
+	return events
+
+
+## What a talk's answer does to him: his trust, his nerve, and anything he
+## remembers because of it.
+func _solo_effects(effects: Dictionary) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var man := him()
+	if man == null:
+		return events
+	if effects.has("his_trust"):
+		events.append_array(_move_trust(int(effects["his_trust"])))
+	if effects.has("nerve") and man.is_alive():
+		var change := clampi(int(effects["nerve"]), -man.nerve, man.max_nerve - man.nerve)
+		man.nerve += change
+		events.append({"kind": "nerve", "who": man, "amount": change, "text": "%s%d NERVE" % ["+" if change >= 0 else "", change]})
+		if man.nerve <= 0:
+			events.append_array(_panic(man))
+	if effects.has("memory") and not memories.has(str(effects["memory"])):
+		memories.append(str(effects["memory"]))
+		memories_gained.append(str(effects["memory"]))
+		events.append({"kind": "memory", "who": man, "amount": 0, "text": "HE REMEMBERS: %s" % Content.Solo.MEMORIES[str(effects["memory"])]["name"]})
+	return events

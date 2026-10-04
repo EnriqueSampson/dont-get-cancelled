@@ -29,6 +29,21 @@ You're the loyal showrunner of a deadly game show, working for the System. Each 
 - **The art direction** (decided October 3, 2026): two worlds and a cost. **Backstage** is an evil game show's control room, dark and gloomy, full of old CRT sets: grain, vignettes, scanlines, tearing. **The show** on those sets is bright and pops like a Japanese variety show: fantastical, funny, cartoonish and outlandish, with sunbursts, halftone dots, speed lines and hard cuts. **The cost** is never hidden: the contestants are scared and dying, and the showrunner is why, so backstage feels it (the room's edges pulse red while a lethal roll is held, and a death drains the colour from the room and tears the monitors). The more the show pops, the worse the room should feel. Shaders and where to get them: `docs/research/SHADERS.md`.
 - **Naming:** contestants are "contestants", never "crawlers". Sponsors and copy are invented: no real brands, and nothing from *Dungeon Crawler Carl* (whose main plot is also stars breaking a game show from inside, so keep our own spin: the producer as protagonist and the keep-them-barely-alive mechanic).
 
+## Proposed: the One-Man Show (October 3, 2026)
+
+The developer's idea, after the core loop pass: the wall had become visually messy, so drop the group and make the game about **one contestant**, a protagonist with a name and a story. The show still has a hundred contestants and every desk runs one; ours is the same man every season, because when he dies the network makes another. He starts to realise it, and asks for our help. The aim: more personality, less clutter, a contestant you care about, and a story that grows as you play (Hades: death moves the story on).
+
+What it keeps: the hook (push him to the brink, ideally 1 HP), the cards, the roll, the shop, the season and its targets. What it adds, from the conversation that shaped it:
+
+- **Meters to balance.** His body (health, the 1 HP jackpot) and his nerve (frights take it; at 0 he panics). The edge of each pays, and they multiply.
+- **A will of his own,** to read and to manipulate: each room he means to do something, shown before it happens; cards change his mind; how far he trusts you decides what he wants.
+- **Clones and memories.** Death ends the episode, not the man. Each clone remembers a little more, and what he remembers opens parts of the game (the example: he finds the back office, and that's how stitching is unlocked).
+- **Talking to him,** early on, between rooms, with the audience listening: multiple-choice conversations that move his trust, his nerve and the story.
+- **The two desks beside yours:** Wendell (Desk 02), on the contestants' side, and Dana (Desk 05), all business.
+- Later, if it works: branching paths in the gauntlet that he learns across runs (Zelda, Hades), and rooms shared with another desk's contestant on one meter (a duel).
+
+It is built as a prototype format beside the standard season, so the two can be played against each other. The question: **is one man as fun as a group, more, or less?** `ROADMAP.md` has what was built and what to look for.
+
 ## The frame (decided September 30, 2026)
 
 You sit at a desk in a 3D control room, watching a wall of TVs: CCTV feeds of the gauntlet rooms, a vitals monitor per contestant, a ratings monitor, a sponsor monitor, and the cards on the desk in front of you. The interface is the fiction, as in Inscryption's table. Rooms have effects, and you see them on the feeds.
