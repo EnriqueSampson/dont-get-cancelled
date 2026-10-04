@@ -2718,6 +2718,7 @@ func _test_one_man_show() -> void:
 	var man: Contestant = season.group[0]
 	_check(season.is_solo() and season.group_size == 1 and man.display_name == Content.Solo.NAME and man.nerve == Content.Solo.MAX_NERVE and season.departments.is_empty(), "the One-Man Show is one man, with his nerve, and no departments")
 	_check(season.pool_ids(Content.CARDS).has("jumpscare") and season.pool_ids(Content.CARDS).has("blade") and not season.pool_ids(Content.CARDS).has("tesla") and not season.pool_ids(Content.CARDS).has("dareyou"), "his pool is his cards and the ones that suit one man, less what he doesn't remember yet")
+	_check(not season.pool_ids(Content.SPONSORS).has("ppv") and Season.new(5).pool_ids(Content.SPONSORS).has("ppv"), "sponsors that need a group stay out of his seasons")
 	_check(not Season.new(5).pool_ids(Content.CARDS).has("jumpscare") and Season.new(5).pool_ids(Content.ENCOUNTERS).size() > 0 and season.pool_ids(Content.ENCOUNTERS).is_empty(), "and nobody else's season gets his cards; his gets no group encounters")
 	var episode := season.begin_episode()
 	_check(episode.solo and episode.him() == man and Content.Solo.INTENTS.has(episode.intent) and is_equal_approx(episode.exposure(man), 1.0), "an episode of his has him, an intent, and no overexposure")

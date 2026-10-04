@@ -151,6 +151,7 @@ func start() -> void:
 	# What a node puts in the room turns up as soon as it is bought.
 	network.bought.connect(func(_node_id: String) -> void: profile_changed.emit())
 	menu.slot_chosen.connect(_on_slot_chosen)
+	menu.show_chosen.connect(_on_show_chosen)
 	menu.title_requested.connect(_open_title)
 	menu.handbook_requested.connect(func() -> void: handbook.toggle())
 	menu.quit_requested.connect(_quit)
@@ -200,11 +201,26 @@ func _on_slot_chosen(slot: int) -> void:
 	season = null
 	episode = null
 	menu.visible = false
-	# A brand new showrunner is on air before they have seen the Network.
-	if _first_day_due():
-		_begin_first_day()
+	# A brand new showrunner picks a show and is on air before they have
+	# seen the Network. A first day left halfway starts again from the top.
+	if profile.seasons_played == 0 and _first_day_due() and _solo_first_day_due():
+		match str(profile.season_in_progress.get("format", "")):
+			"":
+				menu.ask_show()
+			Content.Solo.FORMAT:
+				_begin_solo_first_day()
+			_:
+				_begin_first_day()
 	else:
 		_open_network({})
+
+
+## A new game's show was picked: its first day.
+func _on_show_chosen(format_id: String) -> void:
+	if format_id == Content.Solo.FORMAT:
+		_begin_solo_first_day()
+	else:
+		_begin_first_day()
 
 
 ## Opens the pause menu, saying what leaving now would cost.
@@ -322,6 +338,13 @@ func _on_channel_closed() -> void:
 ## A season opens on its first casting call; the episode starts once the
 ## player has picked their group.
 func _new_season(format_id: String, deck_id := "house", sweeps := 0) -> void:
+	# Each show teaches itself the first time it's made.
+	if format_id == Content.Solo.FORMAT and _solo_first_day_due():
+		_begin_solo_first_day()
+		return
+	if format_id == "standard" and _first_day_due():
+		_begin_first_day()
+		return
 	network.visible = false
 	season = Season.new(0 if test_seed == 0 else maxi(1, _rng.randi()), profile, format_id, deck_id)
 	season.apply_sweeps(mini(sweeps, profile.sweeps_open()) if profile != null else 0)
@@ -376,7 +399,11 @@ func _start_episode(announce := true, picks: Array[Contestant] = []) -> void:
 	profile.save()
 	# A new showrunner's first episode is their first day: their producer
 	# talks them through it.
-	_orientation = Tutor.new() if season.first_day and season.episode_index == 0 and _first_day_due() else null
+	_orientation = null
+	if season.first_day and season.episode_index == 0 and _first_day_due():
+		_orientation = Tutor.new()
+	elif season.solo_first_day and season.episode_index == 0 and _solo_first_day_due():
+		_orientation = Tutor.new(true)
 	overlay.producer_notes = {}
 	episode = season.begin_episode(picks)
 	_selected_card = -1
@@ -581,11 +608,12 @@ func _wrap_episode() -> void:
 	# Getting through the episode is the end of the first day. Dot has a word
 	# on the pages that follow, and that is the last of her.
 	var first_day := _orientation != null
+	var notes: Dictionary = _orientation.notes if first_day else {}
 	if first_day:
 		_finish_orientation()
 		_coach()
 	var results := season.end_episode()
-	overlay.producer_notes = Tutor.NOTES if first_day else {}
+	overlay.producer_notes = notes
 	var total := int(results["total"])
 	match season.state:
 		Season.State.CANCELLED:
@@ -1112,7 +1140,28 @@ func _refresh_desk() -> void:
 func _first_day_due() -> bool:
 	if coach == null or profile == null or (save_dir.is_empty() and not force_orientation):
 		return false
-	return profile.seasons_played == 0 and not profile.seen.has(ORIENTATION_SEEN)
+	# Seasons of the One-Man Show don't count: this is the group's first day.
+	return profile.seasons_played - int(profile.solo.get("seasons", 0)) == 0 and not profile.seen.has(ORIENTATION_SEEN)
+
+
+## Whether the One-Man Show's first day is still to come: none of his
+## seasons aired, and Dot hasn't been through his first episode.
+func _solo_first_day_due() -> bool:
+	if coach == null or profile == null or (save_dir.is_empty() and not force_orientation):
+		return false
+	return int(profile.solo.get("seasons", 0)) == 0 and not profile.seen.has(Tutor.SOLO_SEEN)
+
+
+## His first day: straight to the desk, on a season of his, with the hand
+## Dot names; she talks the player through the episode.
+func _begin_solo_first_day() -> void:
+	network.visible = false
+	overlay.visible = false
+	season = Season.new(Content.FIRST_DAY_SEED, profile, Content.Solo.FORMAT)
+	season.solo_first_day = true
+	season.first_hand.assign(Content.Solo.FIRST_DAY_HAND)
+	season_changed.emit()
+	_start_episode(false)
 
 
 ## A new showrunner goes straight to the desk: no Network, no casting call.
@@ -1175,7 +1224,7 @@ func _coach() -> void:
 			doing = "▶ PRESS NEXT ROOM"
 		"choice":
 			doing = "▶ YOUR CALL"
-	coach.show_step(_orientation.text(episode, season.target()), "%d / %d" % [_orientation.index + 1, Tutor.STEPS.size()], _orientation.button(), doing)
+	coach.show_step(_orientation.text(episode, season.target()), "%d / %d" % [_orientation.index + 1, _orientation.steps.size()], _orientation.button(), doing)
 
 
 ## The button on the coach panel: the step was something to read.
@@ -1189,9 +1238,10 @@ func _on_coach_ok() -> void:
 ## The first day is over, by getting through the episode or by sending Dot
 ## away: the profile remembers, so she doesn't come back.
 func _finish_orientation() -> void:
+	var flag: String = _orientation.seen if _orientation != null else ORIENTATION_SEEN
 	_orientation = null
-	if not profile.seen.has(ORIENTATION_SEEN):
-		profile.seen.append(ORIENTATION_SEEN)
+	if not profile.seen.has(flag):
+		profile.seen.append(flag)
 		profile.save()
 
 

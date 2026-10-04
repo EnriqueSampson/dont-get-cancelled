@@ -992,7 +992,7 @@ func _draw_actor(slot: int) -> void:
 		grey = 0.45
 	var shade := func(base: Color) -> Color: return _tint(actor, base, grey)
 	var stride := sin(_time * 11.0 + actor.phase) * 5.0 if walking else 0.0
-	WardrobeArt.paint_figure(self, actor.look, _face(actor), str(slot + 1), BroadcastTheme.HEADLINE_FONT, legs, stride, actor.braced or actor.knock > 0.2, shade, _anim(slot))
+	WardrobeArt.paint_figure(self, actor.look, _face(actor), str(Content.Solo.NUMBER) if _alone() else str(slot + 1), BroadcastTheme.HEADLINE_FONT, legs, stride, actor.braced or actor.knock > 0.2, shade, _anim(slot))
 	var waist := -legs
 	if actor.shielded and alive:
 		draw_arc(Vector2(0.0, waist - 30.0), 44.0, PI * 1.1, PI * 1.9, 20, Color(BroadcastTheme.CYAN, 0.8), 2.5)

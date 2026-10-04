@@ -30,6 +30,8 @@ func _run_all() -> void:
 		await _run_first_day(path)
 	for path in SCENES:
 		await _run_one_man(path)
+	for path in SCENES:
+		await _run_solo_first_day(path)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
 
@@ -68,7 +70,9 @@ func _run_menu(path: String) -> void:
 	_flow.menu.call("_show_page", "new")
 	_check(_has_button(_flow.menu, "START HERE ▶"), "new game leads to the save slots, and an empty one says start here")
 	_flow.menu.slot_chosen.emit(2)
-	_check(not _flow.menu.visible and not _flow.network.visible and _flow.episode != null and _flow.coach.visible and _flow.profile.path == Profile.slot_path(folder, 2) and ShowFlow.GameSettings.last_slot == 2, "picking an empty slot starts a new game there: straight to the desk, on its first day")
+	_check(_flow.menu.visible and str(_flow.menu.get("_page")) == "show" and _has_button(_flow.menu, "THE ONE-MAN SHOW  ▶"), "picking an empty slot asks which show to make first")
+	_flow.menu.show_chosen.emit("standard")
+	_check(not _flow.network.visible and _flow.episode != null and _flow.coach.visible and _flow.profile.path == Profile.slot_path(folder, 2) and ShowFlow.GameSettings.last_slot == 2, "the standard season goes straight to the desk, on its first day")
 	_flow.coach.emit_signal("ok_pressed")
 	_flow.menu.title_requested.emit()
 	await process_frame
@@ -734,6 +738,55 @@ func _run_one_man(path: String) -> void:
 	if _scene == "ControlRoom":
 		var group_wall: Array = screen.get("_group_wall")
 		_check(not bool(screen.get("_solo")) and (group_wall[0] as Monitor).visible and _flow.vitals[0].get_parent().get_parent().get_parent() == (screen.get("_vitals_monitors") as Array)[0], "a standard season puts the group's wall back, every panel where it was")
+	screen.free()
+	await process_frame
+
+
+## His first day: Dot again, the first time the One-Man Show is made, taken
+## a step at a time.
+func _run_solo_first_day(path: String) -> void:
+	_scene = path.get_file().get_basename()
+	ShowFlow.save_dir = ""
+	ShowFlow.GameSettings.path = ""
+	ShowFlow.force_orientation = true
+	var scene: PackedScene = load(path)
+	var screen := scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	_flow = screen.get("flow")
+	_flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
+	var tutor: RefCounted = _flow.get("_orientation")
+	_check(tutor != null and _flow.coach.visible and _flow.season.is_solo() and _flow.episode.hand.has("jumpscare") and (tutor.get("steps") as Array).size() == ShowFlow.Tutor.SOLO_STEPS.size(), "the first One-Man Show is his first day: Dot, and the cards she names")
+	var guard := 0
+	while _flow.get("_orientation") != null and guard < 60:
+		guard += 1
+		var step: RefCounted = _flow.get("_orientation")
+		# A step waiting for its room: walk on to it.
+		var wants := str(step.call("wants")) if _flow.coach.visible else "next"
+		match wants:
+			"ok":
+				_flow.coach.emit_signal("ok_pressed")
+			"play":
+				_flow.call("_on_card_pressed", _flow.episode.hand.find(str(step.call("card"))))
+				await _settle()
+			_:
+				if _flow.episode.is_last_room():
+					break
+				_flow.call("_on_next_pressed")
+				await _settle()
+				if _flow.encounter.visible:
+					_flow.call("_on_encounter_chosen", 0)
+					await _settle()
+		await process_frame
+	_check(_flow.episode.is_last_room() and (_flow.get("_orientation") == null or (_flow.get("_orientation") as RefCounted).call("done")), "her steps are done by the last room")
+	while not _flow.episode.is_last_room():
+		_flow.call("_on_next_pressed")
+		await _settle()
+	_flow.call("_on_next_pressed")
+	await process_frame
+	_check(_flow.overlay.visible and _flow.profile.seen.has(ShowFlow.Tutor.SOLO_SEEN) and _flow.overlay.producer_notes == ShowFlow.Tutor.SOLO_NOTES, "wrapping it ends his first day, with her notes for his pages")
+	_check(not _flow.call("_solo_first_day_due") and _flow.call("_first_day_due"), "and the standard season's first day is still to come")
+	ShowFlow.force_orientation = false
 	screen.free()
 	await process_frame
 

@@ -54,6 +54,10 @@ var group_size := Content.GROUP_SIZE
 ## A new showrunner's first day: three contestants are waiting, and the
 ## first episode is laid out for their producer to talk them through.
 var first_day := false
+## The One-Man Show's first day: his first episode, with the hand Dot names
+## (Content.Solo.FIRST_DAY_HAND). Not saved: a first day left halfway
+## starts again.
+var solo_first_day := false
 ## The tier the last episode's ratings reached (an id in
 ## Content.RATINGS_TIERS, or ""): what the shop after it gives for free.
 var tier := ""
@@ -722,6 +726,9 @@ func _solo_pool(pool: Dictionary) -> Array[String]:
 		return ids
 	if is_same(pool, Content.ENCOUNTERS) or is_same(pool, Content.BACKSTAGE):
 		return ids
+	if is_same(pool, Content.SPONSORS):
+		ids.assign(Content.available(pool, unlocks, everything).filter(func(sponsor_id: String) -> bool: return not Content.Solo.GROUP_ONLY_SPONSORS.has(sponsor_id)))
+		return ids
 	return Content.available(pool, unlocks, everything)
 
 
@@ -881,7 +888,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 		spares.append(cast.pop_back())
 	var rules: Dictionary = Network.FORMATS[format]
 	# One of your sponsors, if you have any, wants something this episode.
-	var demands: Array = Content.DEMANDS.keys()
+	var demands: Array = Content.DEMANDS.keys().filter(func(demand_id: String) -> bool: return not (is_solo() and Content.Solo.GROUP_ONLY_DEMANDS.has(demand_id)))
 	var demand := str(demands[rng.randi_range(0, demands.size() - 1)]) if not sponsors.is_empty() else ""
 	var asking := str(Content.SPONSORS[sponsors[rng.randi_range(0, sponsors.size() - 1)]]["name"]) if not sponsors.is_empty() else ""
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]

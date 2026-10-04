@@ -46,6 +46,18 @@ const TARGET_SCALE := 0.45
 ## "look", laid over this), not with the dice.
 const LOOK := {"type": "anyone", "egg": "", "suit": 6, "skin": 1, "hair": 5, "cut": "flat", "beard": "", "hat": "", "hat_c": 0, "glasses": "", "top": "tee", "top_c": 0, "bottom": "trousers", "bottom_c": 2, "jacket": "", "jacket_c": 0, "extra": "", "extra_c": 0, "shoes": 2}
 
+## What only makes sense with a group, kept out of his seasons: sponsors
+## that pay for hit-everyone cards, unrest, defiance, mutinies or the
+## audience's favourite, and demands to hurt everyone or avoid a mutiny.
+const GROUP_ONLY_SPONSORS: Array[String] = ["megaphone", "riot", "goodcop", "ppv", "tabloid"]
+const GROUP_ONLY_DEMANDS: Array[String] = ["everyone", "calm"]
+## The number on his bib.
+const NUMBER := 47
+
+## His first day (ShowFlow's tutorial for the One-Man Show): the hand the
+## first episode opens with, so the cards Dot names are there.
+const FIRST_DAY_HAND: Array[String] = ["blade", "jumpscare", "pie", "peptalk", "vent"]
+
 ## What a season of his starts with.
 const STARTING_DECK: Array[String] = ["blade", "blade", "pit", "laser", "jumpscare", "jumpscare", "vent", "peptalk", "pie", "bandage"]
 ## The standard cards that also make sense with one man (the rest of his

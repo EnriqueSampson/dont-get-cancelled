@@ -2,6 +2,30 @@
 
 **Updated:** October 4, 2026
 
+## The One-Man Show: his wall, his file, and his first day (October 4, 2026, on `one-man-show`)
+
+Steps 2 and 3 of `ONE_MAN_SHOW.md`'s order, built overnight while the developer slept.
+
+- **His wall** (the layout the developer picked, mockup B). A season of his puts up a wall of its own in the control room, built the first time it's needed:
+  - **Left:** his set, with the ratings over his monitor.
+  - **Middle:** the show, much bigger than the group's programme monitor.
+  - **Right:** next door, with the room ahead and the rest of the night, and the sponsors and the System under it.
+  - **Above:** an LED ticker of the night's numbers and what Wendell and Dana say about him.
+
+  The panels are the same ones the group's wall uses, borrowed and given back (`Monitor.hold`), so a standard season puts every panel back where it was. The flat screen keeps the earlier one-man layout (his monitor and four notes).
+- **His file.** Click him on either screen, or his set in the control room. It's a manila spread in a typewriter face (Special Elite, Apache 2.0):
+  - **The left page:** his face, what he wears, his record, and his three meters with what each level means and his odds of rising.
+  - **The right page:** his quirks, stamped JUST IN until the file has been opened, and what he remembers.
+
+  His monitor says "CLICK HIM FOR HIS FILE · 1 NEW" when something's new. Esc puts it back.
+- **Two first days.** A new save asks WHICH SHOW? (a page of the title menu), and each show teaches itself the first time it's made, from the new save or later from the Network:
+  - **Dot's first day** for the standard season, as before.
+  - **His**, with Dot again, in eleven steps on his wall: the two meters, a hit and a fright, his will, trust, the room ahead, his breaking point, his file (`Tutor.SOLO_STEPS`).
+
+  Each has its own "seen" flag, and a first day left halfway starts again from the top.
+- **Group leftovers out of his seasons:** five sponsors that need a group (Megaphone, Riot Gear, Good Cop, Pay-Per-View, The Daily Gawp) and the demands "hurt everyone" and "no mutiny". His bib says 47.
+- **Tests:** 902 rule checks, 309 smoke checks (his wall going up and coming down, his file, the choice of show, his whole first day), fuzz. Shots: `*_oneman_wall.png`, `*_oneman_file.png`, `*_oneman_first_day.png`, `title_show.png`.
+
 ## The One-Man Show: quirks and his breaking point (October 4, 2026, on `one-man-show`)
 
 Step 1 of `ONE_MAN_SHOW.md`'s order, with the developer's answers built in.

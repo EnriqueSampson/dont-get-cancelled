@@ -76,17 +76,53 @@ const NOTES := {
 	"routes": "Last thing, and then I'm off. You choose what kind of night it is: a harder one starts with viewers already watching, and it earns them. The line under the board is the season finale's rule, so you've four episodes to get ready for it. You don't need me any more.",
 }
 
+## His first day, in the One-Man Show: Dot again, the first time you play
+## it. Same rules as STEPS. {intent} is what he means to do in this room.
+const SOLO_STEPS: Array[Dictionary] = [
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Welcome to the One-Man Show. I'm Dot; I'm on this one too.\n\nOne contestant: him. Same man every season. The network wants {target} viewers tonight, and everything you play, you play on him."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Two meters. BODY is his health: exactly 1 HP when you wrap pays the most, as ever, and 0 is the end of him.\n\nNERVE is the second. Frights take it, and the lower it goes the more he's worth: x2.5 on his last nerve. Ride both edges and he's the best thing on television."},
+	{"wants": "play", "card": "blade", "on": "any", "text": "Let's start. Click SWINGING BLADE. No aiming needed: there's only him."},
+	{"wants": "play", "card": "jumpscare", "on": "any", "point": "vitals", "text": "Now a fright. JUMP SCARE takes nerve, not health, and the nerve it takes is spectacle too.\n\nPoint at a card first: his monitor says what it would do."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "See what he's saying? He has a will of his own. In this room he means to be {intent}: his monitor says what that does, and most of it happens as he leaves the room.\n\nWork with it, or against it. Some cards change his mind."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "What he wants depends on how he feels about you: his TRUST. Laughs at his expense, like PIE IN THE FACE, cost it. Kindness, like A PEP TALK, earns it.\n\nLow, he sulks, steals your cards and runs. High, he plays to the camera and dares you."},
+	{"wants": "next", "text": "That's this room. Press NEXT ROOM. The room ahead is always on the plan, so you can see what's coming for him."},
+	{"wants": "ok", "button": "GO ON", "after": "room", "text": "If a fright takes the last of his nerve, he reaches his breaking point. Usually he breaks: bolts, sobs, smashes the props. Now and then he rises to it, and that's the best television there is.\n\nThe preview tells you the odds before you play."},
+	{"wants": "ok", "button": "GO ON", "point": "vitals", "text": "Click him, any time, for his FILE. What happens to him leaves QUIRKS, good and bad, and they stay with him.\n\nAnd when he dies, the network makes another one. He remembers a little more each time. Try not to find out tonight."},
+	{"wants": "ok", "button": "TAKE THE DESK", "text": "Your show. Bring him in low on both meters, and alive.\n\nI'll be right here. Pretend I'm not."},
+	{"wants": "ok", "button": "UNDERSTOOD", "after": "last", "point": "vitals", "text": "Last room. Whatever he's at when you press WRAP EPISODE is what counts. Exactly 1 HP on his last nerve is the dream.\n\nGone too far? BANDAGE DRONE and A PEP TALK buy a little back."},
+]
+## What she says on the pages after his first episode.
+const SOLO_NOTES := {
+	"results": "And we're clear. Spend it in the shop, next: the writers get there first with something free. His trust and his nerve carry into next week; his health mostly comes back overnight.",
+	"cancelled": "Ah. Well. The network will make another one of him, and another season. Every season you air earns royalties as reruns.",
+	"routes": "Last thing. You choose what kind of night it is: a harder one starts with viewers already watching. The line under the board is the finale's rule. You don't need me any more.",
+}
+## The profile's record that each first day has been had (Profile.seen).
+const SEEN := "orientation"
+const SOLO_SEEN := "solo_orientation"
+
 var index := 0
 ## The contestant the first card was played on (a slot), or -1.
 var first_slot := -1
+## The first day being run: Dot's for the group (STEPS) or his (SOLO_STEPS).
+var steps: Array[Dictionary] = STEPS
+var notes: Dictionary = NOTES
+var seen := SEEN
+
+
+func _init(solo := false) -> void:
+	if solo:
+		steps = SOLO_STEPS
+		notes = SOLO_NOTES
+		seen = SOLO_SEEN
 
 
 func done() -> bool:
-	return index >= STEPS.size()
+	return index >= steps.size()
 
 
 func step() -> Dictionary:
-	return STEPS[index] if not done() else {}
+	return steps[index] if not done() else {}
 
 
 ## What ends the step on show: "ok", "play", "next", "choice", or "" when
@@ -217,4 +253,5 @@ func text(episode: Episode, target: int) -> String:
 		"rule": str(episode.room_data()["text"]),
 		"grudge": _grudge(episode).display_name.to_upper() if _grudge(episode) != null else "someone",
 		"tier": str(Content.defiance_tier(_grudge(episode).defiance if _grudge(episode) != null else 1).get("name", "DEFIANCE")),
+		"intent": str(episode.intent_data().get("name", "getting through it")).to_lower(),
 	})

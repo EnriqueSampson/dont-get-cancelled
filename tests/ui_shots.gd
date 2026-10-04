@@ -61,7 +61,7 @@ func _run() -> void:
 	var title_viewport := _viewport(SIZE, title)
 	title.show_title(saves, 1)
 	await _save_and_keep(title_viewport, "%s/title.png" % folder)
-	for page: String in ["new", "load", "settings", "credits"]:
+	for page: String in ["new", "load", "settings", "credits", "show"]:
 		title.call("_show_page", page)
 		await _save_and_keep(title_viewport, "%s/title_%s.png" % [folder, page])
 	title_viewport.queue_free()
@@ -610,6 +610,14 @@ func _shoot_corner(screen: Node, flow: ShowFlow, path: String) -> void:
 func _shoot_one_man(flow: ShowFlow, prefix: String) -> void:
 	flow.overlay.visible = false
 	flow.story.visible = false
+	# His first day: Dot again, on his wall.
+	ShowFlow.force_orientation = true
+	flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
+	flow.coach.emit_signal("ok_pressed")
+	await _shoot("%s_oneman_first_day.png" % prefix)
+	flow.coach.emit_signal("skip_pressed")
+	ShowFlow.force_orientation = false
+	flow.profile.solo["seasons"] = 1
 	flow.network.start_season.emit(Content.Solo.FORMAT, "house", 0)
 	await _shoot("%s_oneman_routes.png" % prefix)
 	flow.call("_start_episode")

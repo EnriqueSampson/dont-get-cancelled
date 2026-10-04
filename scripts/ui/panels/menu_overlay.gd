@@ -19,6 +19,9 @@ const SoundOverlay := preload("res://scripts/ui/panels/sound_overlay.gd")
 
 ## The player picked a save slot: continue it, or start a new game in it.
 signal slot_chosen(slot: int)
+## A new game's choice of show: "standard" (the group) or the One-Man
+## Show's format (Content.Solo.FORMAT).
+signal show_chosen(format_id: String)
 ## The pause menu was closed.
 signal resumed
 ## The player wants the title screen back.
@@ -149,6 +152,8 @@ func _build_title() -> void:
 			_build_credits()
 		"controls":
 			_build_controls()
+		"show":
+			_build_show_choice()
 		_:
 			_build_front()
 
@@ -203,6 +208,40 @@ func _build_front() -> void:
 	version.add_theme_font_size_override("font_size", 12)
 	version.add_theme_color_override("font_color", BroadcastTheme.MUTED.darkened(0.2))
 	_box.add_child(version)
+
+
+## A new game asks which show to make first: both are in the build, so a
+## playtester can try either. Each teaches itself the first time.
+func ask_show() -> void:
+	title = true
+	_page = "show"
+	_build_title()
+	_open()
+
+
+func _build_show_choice() -> void:
+	_page_heading("WHICH SHOW?", "Two shows are on the air. You can make the other one later, from the Network.")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_box.add_child(row)
+	for entry: Array in [["standard", "THE STANDARD SEASON", "A hundred contestants, three of them yours. Hurt them for ratings; keep them alive for next week."], [Content.Solo.FORMAT, "THE ONE-MAN SHOW", "One contestant, the same man every season, played on his body and his nerve. He has a will of his own, and he remembers. (A prototype.)"]]:
+		var card := VBoxContainer.new()
+		card.custom_minimum_size.x = 360
+		card.add_theme_constant_override("separation", 8)
+		row.add_child(card)
+		var pick := _button(str(entry[1]) + "  ▶", 24, func() -> void:
+			visible = false
+			show_chosen.emit(str(entry[0])))
+		pick.custom_minimum_size.y = 70
+		card.add_child(pick)
+		var about := Label.new()
+		about.text = str(entry[2])
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		about.add_theme_font_size_override("font_size", 15)
+		about.add_theme_color_override("font_color", BroadcastTheme.TEXT.darkened(0.15))
+		card.add_child(about)
 
 
 ## A page's name across the top, and under it what the page is for.
