@@ -51,4 +51,4 @@ butler push builds/dont-get-cancelled-0.3.0-linux.zip   <user>/dont-get-cancelle
 - **The builds aren't signed.** Windows shows "Windows protected your PC" (More info, then Run anyway). macOS refuses a double-click the first time (right-click, Open), and on recent versions may call the app damaged: `xattr -cr "Don't Get Cancelled.app"` clears that. Signing and notarising for Mac needs an Apple Developer account ($99 a year).
 - **Saves** are per machine, under the user's Godot data folder (`app_userdata/Don't Get Cancelled/saves/`). A new build reads the old saves.
 - **Sound** is a first pass, picked by the developer on the sound desk. The pause menu can turn it down or off.
-- **A new save starts on the first day:** straight to the desk with Dot, the producer. A save from an earlier build that has aired a season doesn't get it.
+- **A new save asks which show to make first** (since 0.4.0: the standard season or the One-Man Show), and each show's first day with Dot runs the first time that show is made. A save from an earlier build that has aired a season goes to the Network; the One-Man Show's first day still runs the first time it's picked there.

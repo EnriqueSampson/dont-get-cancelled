@@ -2,6 +2,17 @@
 
 **Updated:** October 4, 2026
 
+## Version 0.4.0 (October 4, 2026)
+
+Everything since 0.3.0, packaged from the branch `one-man-show`, with **both shows in one build** for playtesters to compare:
+
+- **The standard season:** risk that pays (the scare jackpot, legends, a warning), the buzz, departments and banners, the sweeps ladder, the season log, production tools, defiance you can see coming, crowd shots, and hazards on the stage.
+- **The One-Man Show:** his wall, his file, his first day, quirks and his breaking point, his will, his wardrobe and his story.
+
+A new save asks WHICH SHOW?, and each show teaches itself the first time it's played. The players' README asks the question the build is for: which show would you rather keep playing?
+
+Checked before packaging: 940 rule checks, 309 smoke checks, `ui_fuzz.gd -- 30 1`, and the Mac build starting headless with no errors. Nobody has played it yet in a window.
+
 ## Both games: production tools, defiance you can see coming, early episodes that matter, and crowd shots (October 4, 2026, on `one-man-show`)
 
 Three of the loop review's "what to do next" (`research/LOOP_REVIEW.md`), for both games.

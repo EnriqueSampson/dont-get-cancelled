@@ -3,7 +3,17 @@ A prototype. Thank you for trying it.
 
 You are the showrunner of a deadly game show. Play hazard cards on your
 contestants for ratings, and keep them alive for next week: a contestant
-left at exactly 1 HP is worth ten times one who is merely bruised.
+left at exactly 1 HP after a real scare is worth ten times one who is
+merely bruised.
+
+THIS BUILD HAS TWO SHOWS
+  THE STANDARD SEASON   A hundred contestants, three of them yours.
+  THE ONE-MAN SHOW      One contestant, the same man every season, played
+                        on his body and his nerve. He has a will of his
+                        own, and he remembers. (A new prototype.)
+  A new save asks which to make first; the other is on the Network, the
+  screen between seasons. Please try both: which one you'd rather keep
+  playing is the question this build is asking.
 
 STARTING IT
   Windows   Run DontGetCancelled.exe. Windows may say it "protected your
@@ -17,10 +27,12 @@ STARTING IT
   Linux     Make DontGetCancelled.x86_64 executable and run it.
 
 PLAYING
-  A new save starts on your first day: Dot, your producer, talks you
+  Each show starts with a first day: Dot, your producer, talks you
   through the first episode. "I've done this before" sends her away.
 
-  Click a card, then a contestant (their monitor or their figure).
+  Click a card, then a contestant (their monitor or their figure). In
+  the One-Man Show a card goes straight to him, and clicking him opens
+  his file.
   Right-click puts a card back.
   H         the handbook: every rule, and the credits
   Esc       the menu: sound, full screen, save and quit. SOUND DESK there
@@ -39,6 +51,8 @@ KNOWN ROUGH EDGES
   money is meant to be tight.
 
 WHAT WOULD HELP MOST
+  Which show would you rather keep playing, and why?
+  Did you care about him? Did you read his file?
   Where did you stop understanding what was happening?
   Did you ever pick the risky or the dangerous episode, and was it
   worth it?
