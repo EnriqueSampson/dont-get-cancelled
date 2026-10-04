@@ -71,6 +71,8 @@ var _pitch_result := ""
 ## The prop on offer has been bought, and the prop the player is choosing
 ## someone for ("" when they aren't).
 var _gear_bought := false
+## The shop's tool has been bought on this visit.
+var _tool_bought := false
 var _gear_pick := ""
 
 
@@ -185,6 +187,8 @@ func show_results(season: Season, results: Dictionary, report: Dictionary = {}, 
 	_heading("%s VIEWERS  ·  TARGET %s%s" % [LiveBadge.format_count(int(results["total"])), LiveBadge.format_count(target), "  ·  %s!" % tier["name"] if not tier.is_empty() else ""], 26, BroadcastTheme.SAFE if results["passed"] else BroadcastTheme.DANGER)
 	if not tier.is_empty() and season.state == Season.State.PLAYING:
 		_note("%s: %s the target. The network sends its thanks: %s." % [tier["name"], "double" if float(tier["at"]) >= 2.0 else "half as much again as", tier["text"]], BroadcastTheme.GOLD)
+		if not str(results.get("tool_gift", "")).is_empty():
+			_note("In your kit now: %s. %s" % [str(Content.CARDS[str(results["tool_gift"])]["name"]).to_upper(), Content.CARDS[str(results["tool_gift"])]["text"]], BroadcastTheme.GOLD.darkened(0.15))
 	if results.get("warning", false):
 		_note("Short of the target. The network lets it go, once: this is your warning. The next episode's target is %d%% higher, and the next miss is the end." % roundi(Content.WARNING_TARGET_RISE * 100.0), BroadcastTheme.DANGER.lightened(0.2))
 	if results.get("stay", false):
@@ -452,6 +456,7 @@ func _roll_offers() -> void:
 	_bought.clear()
 	_gear_bought = false
 	_gear_pick = ""
+	_tool_bought = false
 
 
 func _build_shop() -> void:
@@ -532,6 +537,23 @@ func _build_shop() -> void:
 		button.pressed.connect(func() -> void:
 			_gear_pick = "" if _gear_pick == gear_id else gear_id
 			_build_shop())
+	# A production tool for the kit: one use, dealt into every first hand.
+	var tool_id := str(_offers.get("tool", ""))
+	if not tool_id.is_empty():
+		var full := _season.kit.size() >= Content.KIT_SIZE
+		var tool := _tile(row, "TOOL: %s  $%d\n%s\nYour kit: %d of %d." % [str(Content.CARDS[tool_id]["name"]).to_upper(), _season.card_price(tool_id), str(Content.CARDS[tool_id]["text"]).trim_prefix("Tool, one use: "), _season.kit.size(), Content.KIT_SIZE], Vector2(176, DeskPanel.CARD_SIZE.y * 1.15))
+		tool.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		tool.tooltip_text = "A tool is used once. It isn't shuffled into the deck: it's dealt into the first hand of every episode until you use it."
+		tool.disabled = full or _season.budget < _season.card_price(tool_id) or _tool_bought
+		if _tool_bought:
+			tool.text = "IN YOUR KIT\n%s" % Content.CARDS[tool_id]["name"]
+		elif full:
+			tool.text = "TOOL: %s\nYOUR KIT IS FULL: %d OF %d." % [str(Content.CARDS[tool_id]["name"]).to_upper(), _season.kit.size(), Content.KIT_SIZE]
+		tool.pressed.connect(func() -> void:
+			if _season.buy_tool(tool_id):
+				_tool_bought = true
+				SoundBoard.cue("buy")
+				_build_shop())
 	# The One-Man Show's wardrobe: something for his look.
 	var piece_id := str(_offers.get("wardrobe", ""))
 	if not piece_id.is_empty():

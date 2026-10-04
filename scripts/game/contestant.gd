@@ -86,6 +86,10 @@ var edge_buzzed := false
 ## He rose to his breaking point and got lucky: the next hit that would kill
 ## him leaves him at 1 HP.
 var lucky_save := false
+## What they mean to do against the show on the way into the next room (an
+## act from Content.DEFIANCE_TIERS), or "": planned as each room opens,
+## shown on their monitor, and called off if their defiance falls too low.
+var plan := ""
 
 
 ## Still in the show: not dead, and not escaped.
@@ -172,6 +176,7 @@ func reset_for_episode() -> void:
 	jackpot_buzzed = false
 	edge_buzzed = false
 	lucky_save = false
+	plan = ""
 	if has_trait("hothead"):
 		defiance += 1
 

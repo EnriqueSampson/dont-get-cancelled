@@ -73,6 +73,9 @@ var trust := 0
 ## What the resistance has arranged (see Network's resistance nodes).
 var friendly_acts := false
 var bonus_cards: Array[String] = []
+## Production tools held for the season (Content.KIT_SIZE at most): dealt
+## into every episode's first hand, gone once used.
+var kit: Array[String] = []
 var calm := 0
 var escape_pay := 1.0
 var order_penalty := 1.0
@@ -662,7 +665,7 @@ func to_dict() -> Dictionary:
 		"format": format, "daily": daily, "episode_index": episode_index, "budget": budget, "total_viewers": total_viewers,
 		"deaths": deaths, "trust": trust, "plugs_pulled": plugs_pulled, "spared": spared, "moments": moments, "deck": deck, "sponsors": sponsors, "alumni_pool": alumni_pool, "alumni_called": alumni_called, "got_out": got_out, "alumni_lost": alumni_lost,
 		"stays_left": stays_left, "warnings": warnings, "sweeps": sweeps, "log": log, "backstage_seen": backstage_seen, "backstage_event": backstage_event, "shop_pending": shop_pending, "head_start": head_start, "target_bonus": target_bonus, "buzz": buzz, "legends_made": legends_made, "departments": departments, "tier": tier, "finale": finale, "free_cuts": free_cuts,
-		"deck_kit": deck_kit, "pitch": pitch, "spiked": spiked, "held": held, "solo_record": solo_record,
+		"deck_kit": deck_kit, "kit": kit, "pitch": pitch, "spiked": spiked, "held": held, "solo_record": solo_record,
 		"stitched": _stitched_in_deck(),
 		"rivals": rivals, "cast": people.call(cast), "group": people.call(group), "candidates": people.call(candidates),
 		# As text: a save file's numbers can't hold all of a 64-bit state.
@@ -708,6 +711,7 @@ static func from_dict(data: Dictionary, profile: Profile) -> Season:
 	season.apply_sweeps(int(data.get("sweeps", 0)))
 	season.warnings = int(data.get("warnings", season.warnings))
 	season.log.assign(data.get("log", []))
+	season.kit.assign((data.get("kit", []) as Array).filter(func(card_id: Variant) -> bool: return Content.CARDS.has(str(card_id))))
 	if season.is_solo() and data.has("solo_record"):
 		season.solo_record = (data["solo_record"] as Dictionary).duplicate(true)
 		season.can_stitch = season.remembers("back_office")
@@ -813,7 +817,7 @@ func _solo_pool(pool: Dictionary) -> Array[String]:
 	if is_same(pool, Content.CARDS):
 		for card_id: String in Content.CARDS:
 			var data: Dictionary = Content.CARDS[card_id]
-			if Content.Solo.SHARED_CARDS.has(card_id) or (data.has("solo") and not data.has("token") and (not data.has("memory") or remembers(str(data["memory"])))):
+			if Content.Solo.SHARED_CARDS.has(card_id) or (data.has("solo") and not data.has("token") and not data.has("tool") and (not data.has("memory") or remembers(str(data["memory"])))):
 				ids.append(card_id)
 		return ids
 	if is_same(pool, Content.ENCOUNTERS) or is_same(pool, Content.BACKSTAGE):
@@ -986,7 +990,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
 	head_start += int(night["head_start"])
-	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule(), "departments": departments}
+	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards + kit, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule(), "departments": departments}
 	first_hand.clear()
 	var rooms: Array[String] = []
 	rooms.assign(night["rooms"])
@@ -1094,6 +1098,16 @@ func end_episode() -> Dictionary:
 	var reached := Content.ratings_tier(viewers, target()) if results["passed"] and not results["stay"] else {}
 	tier = str(reached.get("id", ""))
 	results["tier"] = reached
+	# Tools used tonight are gone; a smash puts a new one in the kit.
+	for tool_id in episode.tools_used:
+		kit.erase(tool_id)
+	results["tool_gift"] = ""
+	if reached.has("tool") and kit.size() < Content.KIT_SIZE:
+		var tools := tool_pool()
+		if not tools.is_empty():
+			var gift := tools[_dice("tool gift %d" % episode_index).randi_range(0, tools.size() - 1)]
+			kit.append(gift)
+			results["tool_gift"] = gift
 	cast.append_array(episode.spares)
 	episode.spares.clear()
 	results["outranked"] = false
@@ -1324,6 +1338,7 @@ func _backstage_text(text: String, effects: Dictionary = {}) -> String:
 ## "held" are the cards put on hold in an earlier visit, offered again.
 func shop_offers() -> Dictionary:
 	var extra := {"wardrobe": wardrobe_offer()} if is_solo() else {}
+	extra["tool"] = tool_offer()
 	var offers := _shop_offers()
 	offers.merge(extra)
 	return offers
@@ -1524,6 +1539,36 @@ func tier_data() -> Dictionary:
 
 ## What the shop charges for a card or a sponsor: the listed price, less
 ## any trade discount.
+## The production tools this season's shop can sell (Content.CARDS'
+## "tool"): all but the One-Man Show's in a group's season, all but the
+## group's in his.
+func tool_pool() -> Array[String]:
+	var ids: Array[String] = []
+	for card_id: String in Content.CARDS:
+		var data: Dictionary = Content.CARDS[card_id]
+		if data.has("tool") and not (data.has("solo") and not is_solo()) and not (data.has("group") and is_solo()):
+			ids.append(card_id)
+	return ids
+
+
+## The tool the shop has this visit, or "".
+func tool_offer() -> String:
+	var tools := tool_pool()
+	if tools.is_empty():
+		return ""
+	return tools[_dice("tool %d/%d" % [episode_index, _rerolls]).randi_range(0, tools.size() - 1)]
+
+
+## Buys a tool for the kit. Returns whether it was bought.
+func buy_tool(tool_id: String) -> bool:
+	if kit.size() >= Content.KIT_SIZE or budget < card_price(tool_id):
+		return false
+	budget -= card_price(tool_id)
+	kit.append(tool_id)
+	_note("tool", {"card": str(Content.CARDS[tool_id]["name"])})
+	return true
+
+
 func card_price(card_id: String) -> int:
 	var bulk := first_card_discount if _cards_bought == 0 else 0.0
 	return roundi(int(Content.CARDS[card_id]["price"]) * (1.0 - shop_discount) * (1.0 - bulk) * (1.0 + price_markup))

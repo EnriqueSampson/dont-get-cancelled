@@ -218,7 +218,11 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 	# A defiant contestant's grudge matters more than what they do for a living.
 	var restless := contestant.defiance > 0 and contestant.is_alive()
 	# How defiant, by name and in dots: the name says what kind of trouble.
-	_quirk.text = "%s %s%s" % [str(Content.defiance_tier(contestant.defiance).get("name", "DEFIANCE")), "●".repeat(mini(contestant.defiance, 8)), "  ·  %d%% TO ACT" % roundi(episode.act_chance(contestant) * 100.0) if episode.act_chance(contestant) > 0.0 else ""] if restless else contestant.quirk
+	# What they're planning for the next room, if anything: the threat, shown.
+	var planning := ""
+	if episode.act_chance(contestant) > 0.0:
+		planning = "  ·  NEXT ROOM: %s" % Content.ACT_WORDS.get(contestant.plan, "") if not contestant.plan.is_empty() else "  ·  QUIET FOR NOW"
+	_quirk.text = "%s %s%s" % [str(Content.defiance_tier(contestant.defiance).get("name", "DEFIANCE")), "●".repeat(mini(contestant.defiance, 8)), planning] if restless else contestant.quirk
 	_quirk.add_theme_color_override("font_color", BroadcastTheme.MAGENTA.lightened(0.25) if restless else BroadcastTheme.MUTED)
 	var prop := str(Content.GEAR[contestant.gear]["name"]) if not contestant.gear.is_empty() else ""
 	_perk.text = "  ·  ".join(PackedStringArray([contestant.perk_name(), prop]).duplicate() if contestant.perk != "plain" and not prop.is_empty() else PackedStringArray([contestant.perk_name() if contestant.perk != "plain" else prop]))
@@ -394,6 +398,8 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 	if contestant.defiance > 0:
 		var tier := Content.defiance_tier(contestant.defiance)
 		lines.append("%s (DEFIANCE %d).  A %d%% chance on entering each room that they %s." % [tier["name"], contestant.defiance, roundi(episode.act_chance(contestant) * 100.0), tier["text"]])
+		if not contestant.plan.is_empty():
+			lines.append("PLANNING TO %s on the way into the next room. Bring their defiance down below %d first and they'll think better of it." % [Content.ACT_WORDS[contestant.plan], Content.DEFIANCE_TO_ACT])
 	if contestant.hits_here > 0:
 		lines.append("OVEREXPOSED.  Hit %d time%s in this room: the audience has seen it, so their next hit here counts x%s. Hit someone else, or wait for the next room." % [contestant.hits_here, "" if contestant.hits_here == 1 else "s", number(snappedf(episode.exposure(contestant), 0.01))])
 	if contestant.on_segment:
@@ -438,6 +444,9 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 		return
 	if no_signal:
 		_set_preview("NO SIGNAL  ·  YOU'D BE ROLLING BLIND", BroadcastTheme.MUTED)
+		return
+	if data.has("stunt"):
+		_set_preview("STUNT DOUBLE: THE NEXT KILLING HIT LEAVES THEM AT 1 HP" if not _contestant.lucky_save else "ALREADY HAS A STUNT DOUBLE", BroadcastTheme.CYAN if not _contestant.lucky_save else BroadcastTheme.MUTED)
 		return
 	if episode.solo and not data.has("min") and not data.has("heal_min") and not data.has("finish") and not data.has("half") and not data.has("coin"):
 		_set_preview(solo_preview(episode, card_id, _contestant), BroadcastTheme.MAGENTA.lightened(0.35))

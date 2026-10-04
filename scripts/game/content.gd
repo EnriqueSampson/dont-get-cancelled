@@ -62,6 +62,11 @@ const DEFIANCE_TIERS: Array[Dictionary] = [
 	{"from": 4, "name": "MUTINOUS", "acts": ["run", "incite", "wreck"], "text": "make a run for it, stir up the others (everyone else's defiance rises by 1) or wreck two of your cards"},
 ]
 const SULK_PENALTY := 0.25
+## A defiant act in a few words, for the monitor of someone planning it.
+const ACT_WORDS := {
+	"sulk": "SULK", "rally": "RALLY THE GROUP", "sabotage": "SABOTAGE A CARD", "shield": "SHIELD SOMEONE", "mic": "STEAL THE MIC",
+	"camera": "COVER A CAMERA", "run": "RUN FOR IT", "incite": "STIR UP THE OTHERS", "wreck": "WRECK TWO CARDS",
+}
 ## A sponsor may borrow a popular contestant for a segment: on the way into
 ## a room (never the last), one contestant at most is taken off the floor
 ## and can't be targeted there, and the sponsor pays SEGMENT_PAY for the
@@ -179,9 +184,11 @@ const CLOSEUP_BONUS := 0.5
 ## Beating an episode's target by a lot has a name and a reward in the shop
 ## that follows: free rerolls and extra cards on offer. "at" is viewers as
 ## a share of the target; the best tier reached is the one that counts.
+## The kit of production tools a season can hold (Season.kit).
+const KIT_SIZE := 3
 const RATINGS_TIERS: Array[Dictionary] = [
 	{"id": "hit", "name": "A HIT", "at": 1.5, "rerolls": 1, "cards": 0, "text": "one free reroll in the shop"},
-	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "text": "one free reroll, and one more card on offer"},
+	{"id": "smash", "name": "A SMASH", "at": 2.0, "rerolls": 1, "cards": 1, "tool": true, "text": "one free reroll, one more card on offer, and a tool for your kit"},
 ]
 ## A new showrunner's first day (Season.first_day): the hand their first
 ## room is dealt, the three contestants waiting for them (one Lucky, to
@@ -379,6 +386,18 @@ const CARDS := {
 	"dangle": {"name": "Dangle the Prize", "cost": 1, "will": "showoff", "target": "one", "text": "He plays to the camera: everything he earns this room counts +50%.", "rarity": 1, "price": 30, "tier": 0, "solo": true},
 	"cutmic": {"name": "Cut His Mic", "cost": 0, "will": "none", "his_trust": -1, "target": "one", "text": "Whatever he meant to do this room, he doesn't. Trust -1.", "rarity": 0, "price": 20, "tier": 0, "solo": true},
 	"nearlyover": {"name": "\"It's Nearly Over\"", "cost": 0, "settle": 4, "his_trust": -2, "target": "one", "text": "+4 nerve. It isn't. Trust -2.", "rarity": 1, "price": 25, "tier": 0, "solo": true},
+	# Production tools ("tool": kept in the season's kit, not the deck, and
+	# dealt into every episode's first hand until used; "once": played, it's
+	# gone for the season). Season.kit, KIT_SIZE. "stunt" saves the next
+	# killing hit at 1 HP, "adbreak" carries the room's unspent airtime into
+	# the next room, "rewrite" redraws the hand. "solo" ones are the One-Man
+	# Show's; "group" ones only make sense with a group.
+	"stunt": {"name": "The Stunt Double", "cost": 0, "stunt": true, "target": "one", "text": "Tool, one use: the next hit that would kill them leaves them at 1 HP.", "rarity": 2, "price": 30, "tier": 0, "tool": true, "once": true},
+	"adbreak": {"name": "Commercial Break", "cost": 0, "adbreak": true, "target": "none", "text": "Tool, one use: this room ends now, and the airtime you didn't spend comes with you.", "rarity": 1, "price": 25, "tier": 0, "tool": true, "once": true},
+	"rewrite": {"name": "The Rewrite", "cost": 0, "rewrite": true, "target": "none", "text": "Tool, one use: put your hand back and draw as many fresh cards.", "rarity": 1, "price": 20, "tier": 0, "tool": true, "once": true},
+	"applause": {"name": "The Applause Sign", "cost": 0, "warmup": 0.15, "target": "none", "text": "Tool, one use: the crowd goes up a notch. Buzz +15%.", "rarity": 1, "price": 25, "tier": 0, "tool": true, "once": true},
+	"quietword": {"name": "A Quiet Word", "cost": 0, "calm": 3, "target": "one", "text": "Tool, one use: their defiance falls by 3.", "rarity": 1, "price": 20, "tier": 0, "tool": true, "once": true, "group": true},
+	"salts": {"name": "Smelling Salts", "cost": 0, "settle": 4, "target": "one", "text": "Tool, one use: +4 nerve.", "rarity": 1, "price": 20, "tier": 0, "tool": true, "once": true, "solo": true},
 	# Return to Monkey's: his banana leaves you this, for the rest of the
 	# episode ("token": never in a shop or a deck).
 	"peel": {"name": "Banana Peel", "cost": 0, "min": 1, "max": 1, "laughs": 3, "target": "one", "text": "He steps on it: 1 damage, and the audience roars (3 spectacle).", "rarity": 0, "price": 0, "tier": 0, "solo": true, "token": true},
@@ -873,6 +892,8 @@ static func kind_of(data: Dictionary) -> String:
 	# A card under a banner keeps the kind it was printed as.
 	if data.has("banner_kind"):
 		return str(data["banner_kind"])
+	if data.has("tool"):
+		return "tool"
 	# The One-Man Show's: frights, laughs at his expense, kindness, and
 	# cards that change his mind.
 	if data.has("fright_min") and not data.has("min"):
@@ -1123,8 +1144,9 @@ static func restore_stitched(saved: Dictionary) -> void:
 static func available(pool: Dictionary, unlocks: Array[String], everything: bool) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in pool:
-		# The One-Man Show's own content is for its seasons only (Season.pool_ids).
-		if pool[id].has("solo"):
+		# The One-Man Show's own content is for its seasons only (Season.pool_ids),
+		# and tools are bought for the kit, not the deck (Season.tool_pool).
+		if pool[id].has("solo") or pool[id].has("tool"):
 			continue
 		if everything or int(pool[id]["tier"]) == 0 or unlocks.has(id):
 			ids.append(id)

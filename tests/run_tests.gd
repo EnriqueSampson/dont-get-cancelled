@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -365,6 +365,7 @@ func _test_star_acts() -> void:
 			var episode := _episode([rebel, other], ["laser", "laser", "laser"], [], [], seed_value)
 			rebel.defiance = level
 			other.hp = 10
+			episode._plan_acts()
 			for event in episode.next_room():
 				var text := str(event["text"])
 				var act := ""
@@ -406,6 +407,20 @@ func _test_star_acts() -> void:
 	for tier in Content.DEFIANCE_TIERS:
 		every += (tier["acts"] as Array).size()
 	_check(seen.size() == every and seen.values().all(func(worked: bool) -> bool: return worked), "a sullen contestant sulks or rallies; a defiant one sabotages, shields, steals the mic or covers a camera; a mutinous one runs, stirs up the others or wrecks two cards (%s)" % str(seen))
+	# The act is planned as a room opens and shown: calm them first and it's off.
+	var planned := 0
+	var called_off := true
+	for seed_value in range(1, 60):
+		var plotter := _contestant("plain", 20)
+		var plotting := _episode([plotter, _contestant("plain", 20)], ["laser"], [], [], seed_value)
+		plotter.defiance = 3
+		plotting._plan_acts()
+		if plotter.plan.is_empty():
+			continue
+		planned += 1
+		plotter.defiance = 0
+		called_off = called_off and not plotting.next_room().any(func(event: Dictionary) -> bool: return ["sabotage", "shield", "camera", "sulk", "rally"].has(str(event["kind"])))
+	_check(planned > 10 and called_off, "a defiant contestant plans their act a room ahead, and talked down, they think better of it")
 	_check(str(Content.defiance_tier(1)["name"]) == "SULLEN" and str(Content.defiance_tier(3)["name"]) == "DEFIANT" and str(Content.defiance_tier(9)["name"]) == "MUTINOUS" and Content.defiance_tier(0).is_empty(), "and each tier has a name")
 	_finished = true
 
@@ -1120,7 +1135,7 @@ func _test_daily() -> void:
 		return season.casting_call().map(func(contestant: Contestant) -> String: return contestant.display_name)
 	_check(names.call(first) == names.call(again) and names.call(first) != names.call(tomorrow) and first.daily == "2026-10-01", "a day's broadcast has the same cast every time, and tomorrow's is different")
 	_check(first.begin_episode().rooms == again.begin_episode().rooms and first.shop_offers() == again.shop_offers(), "and the same rooms and shop")
-	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.keys().filter(func(card_id: String) -> bool: return not Content.CARDS[card_id].has("solo")).size(), "with everything unlocked (but the One-Man Show's own) and nobody's perks")
+	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.keys().filter(func(card_id: String) -> bool: return not Content.CARDS[card_id].has("solo") and not Content.CARDS[card_id].has("tool")).size(), "with everything unlocked (but the One-Man Show's own, and tools) and nobody's perks")
 	var profile := Profile.new()
 	profile.royalties = 300
 	profile.buy("budget1")
@@ -2974,6 +2989,42 @@ func _test_his_story() -> void:
 	_check(finale.him().escaped and finale.is_last_room(), "left unhurt, he cuts it, and he's gone")
 	free.end_episode()
 	_check(str(free.solo_record.get("ending", "")) == "free", "and that is the end of his story")
+	_finished = true
+
+
+func _test_tools() -> void:
+	var season := Season.new(12)
+	_check(not season.pool_ids(Content.CARDS).has("stunt") and season.tool_pool().has("stunt") and season.tool_pool().has("quietword") and not season.tool_pool().has("salts"), "tools are bought for the kit, not the deck; the group's season has the group's")
+	_check(Season.new(12, null, Content.Solo.FORMAT).tool_pool().has("salts") and not Season.new(12, null, Content.Solo.FORMAT).tool_pool().has("quietword"), "and his has his")
+	season.budget = 200
+	var offer := season.tool_offer()
+	_check(not offer.is_empty() and season.buy_tool(offer) and season.kit == ([offer] as Array[String]), "the shop sells a tool into the kit")
+	season.kit.assign(["stunt", "adbreak", "rewrite"])
+	_check(not season.buy_tool("applause"), "the kit holds three")
+	var episode := season.begin_episode()
+	_check(episode.hand.has("stunt") and episode.hand.has("adbreak") and episode.hand.has("rewrite"), "every tool in the kit is dealt into the first hand")
+	# The stunt double: the next killing hit leaves them at 1 HP.
+	var target := episode.contestants[0]
+	episode.airtime = 10
+	episode.play(episode.hand.find("stunt"), 0)
+	target.hp = 2
+	episode.hand.append("wrecking")
+	episode.play(episode.hand.find("wrecking"), 0)
+	_check(target.hp == 1 and target.is_alive() and not episode.discard_pile.has("stunt"), "the stunt double takes the killing hit: left at 1 HP, and the tool is used up")
+	# A commercial break saves the room's airtime for the next.
+	episode.airtime = 2
+	episode.play(episode.hand.find("adbreak"), -1)
+	var before := episode.airtime
+	episode.next_room()
+	_check(before == 0 and episode.airtime >= Content.AIRTIME_PER_ROOM + 2, "a commercial break ends the room and carries its airtime over")
+	var size := episode.hand.size()
+	episode.play(episode.hand.find("rewrite"), -1)
+	_check(episode.hand.size() == size - 1 and not episode.hand.has("rewrite"), "the rewrite trades the hand for a fresh one")
+	for contestant in episode.contestants:
+		contestant.spectacle = 40.0
+	var results := season.end_episode()
+	_check(not season.kit.has("stunt") and not season.kit.has("adbreak") and not season.kit.has("rewrite"), "used tools are gone from the kit")
+	_check(str((results["tier"] as Dictionary).get("id", "")) != "smash" or (season.kit.size() == 1 and season.kit[0] == str(results["tool_gift"])), "and a smash puts a new one in it")
 	_finished = true
 
 

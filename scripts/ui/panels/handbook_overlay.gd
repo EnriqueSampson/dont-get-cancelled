@@ -155,6 +155,7 @@ static func pages() -> Array[Dictionary]:
 				"Click a card, then a contestant: their monitor, or their figure on the programme monitor. Right-click puts the card back. A card you can't play says why along its foot.",
 				"Airtime is what you spend in a room: the dots beside AIRTIME. A card costs the dots in its corner, so a room is usually three cards, or fewer dear ones. It comes back in full in the next room.",
 				"Hover a card to see what it would do to each contestant: the damage it could deal, the chance it kills them, and what it is worth in viewers.",
+				"Tools.  A grey card with ⚙ is a production tool: it costs nothing to play and is used once. Tools aren't in your deck; they're in your kit (%d at most), and every tool in it is dealt into the first hand of every episode until you use it. The shop sells one a visit, and A SMASH gives you one. The Stunt Double saves someone from the next hit that would kill them; a Commercial Break ends the room and carries its airtime over; the Rewrite trades your hand for a fresh one; the Applause Sign adds to the buzz." % Content.KIT_SIZE,
 				"A new showrunner's first day goes straight to the desk: three contestants are waiting, and Dot, your producer, talks you through the episode. Once it is over (or you send her away) she doesn't come back.",
 			]},
 			{"heading": "ROOMS", "lines": [
@@ -196,6 +197,7 @@ static func pages() -> Array[Dictionary]:
 				"Defiance is a contestant's grudge against the show. Stars gain 1 for every episode they survive. Everyone gains 1 when they watch someone die. A heal card takes 1 off, and some choices in the corridors move it either way.",
 				"From %d defiance, each point is a %d%% chance per room (%d%% at most) that the contestant does something about it. What they do depends on how far it has gone, and their monitor names it:" % [Content.DEFIANCE_TO_ACT, percent.call(Content.DEFIANCE_ACT_CHANCE), percent.call(Content.MAX_ACT_CHANCE)],
 				"\n".join(Content.DEFIANCE_TIERS.map(func(tier: Dictionary) -> String: return "        %s, from %d: they %s." % [tier["name"], int(tier["from"]), tier["text"]])),
+				"They decide as a room opens, and their monitor says what they're planning for the way into the next one (NEXT ROOM: SABOTAGE A CARD), or QUIET FOR NOW. Bring their defiance below %d before you leave the room and they think better of it." % Content.DEFIANCE_TO_ACT,
 				"Someone who makes a run for it is gone unless a hit lands on them in that room. Nobody runs from the last room.",
 				"Bribes.  At a casting call, a bribe takes 1 off a survivor's defiance. Their first costs $%d and each one after it $%d more, for the rest of the season. The Talent Agency's contracts make it cheaper." % [Content.BRIBE_PRICE, Content.BRIBE_STEP],
 			]},

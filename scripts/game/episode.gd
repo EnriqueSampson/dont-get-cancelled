@@ -162,6 +162,9 @@ var intent := ""
 var panics := 0
 var memories: Array[String] = []
 var memories_gained: Array[String] = []
+## Production tools played tonight (Content.CARDS' "tool"): gone from the
+## season's kit when it ends.
+var tools_used: Array[String] = []
 ## The talk he had with you tonight, if any (an id in Solo.TALKS).
 var talked := ""
 ## His quirks (ids in Solo.QUIRKS), those he picked up tonight, and what
@@ -269,6 +272,7 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 		hand.append(card_id)
 	_enter_room()
 	_pick_closeup()
+	_plan_acts()
 	# A night that opens with wounds: they start to tell in the second room.
 	for contestant in contestants:
 		contestant.bleed += int(twist_sum("bleed"))
@@ -435,7 +439,21 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		var again: String = discard_pile.pop_back()
 		hand.append(again)
 		events.append({"kind": "draw", "who": null, "amount": 1, "text": "%s: %s is back in your hand" % [data["name"], Content.card(again)["name"]]})
-	discard_pile.append(card_id)
+	# A tool is used up; anything else goes to the discards.
+	if data.has("once"):
+		tools_used.append(card_id)
+	else:
+		discard_pile.append(card_id)
+	if data.has("adbreak"):
+		_airtime_shift += airtime
+		events.append({"kind": "bonus", "who": null, "amount": airtime, "text": "%s: %d airtime saved for the next room" % [data["name"], airtime]})
+		airtime = 0
+	if data.has("rewrite"):
+		var redraw := hand.size()
+		discard_pile.append_array(hand)
+		hand.clear()
+		_draw(redraw)
+		events.append({"kind": "draw", "who": null, "amount": redraw, "text": "%s: a fresh hand of %d" % [data["name"], redraw]})
 	if data.has("draw"):
 		_draw(int(data["draw"]))
 		events.append({"kind": "draw", "who": null, "amount": int(data["draw"]), "text": "%s: drew %d" % [data["name"], int(data["draw"])]})
@@ -492,6 +510,9 @@ func play(hand_index: int, target_index := -1) -> Array[Dictionary]:
 		events.append({"kind": "bonus", "who": null, "amount": 0, "text": "%s: deaths pay +%d%% this room" % [data["name"], roundi(float(data["death_bonus"]) * 100.0)]})
 	for index in range(targets.size()):
 		var target := targets[index]
+		if data.has("stunt"):
+			target.lucky_save = true
+			events.append({"kind": "status", "who": target, "amount": 0, "text": "STUNT DOUBLE READY"})
 		if data.has("closeup"):
 			closeup = target
 			events.append({"kind": "closeup", "who": target, "amount": 0, "text": "The cameras close in on %s" % target.display_name})
@@ -737,6 +758,7 @@ func next_room(hold_cut_in := false) -> Array[Dictionary]:
 	events.append_array(_sponsor_segment())
 	events.append_array(_mutiny())
 	events.append_array(_defiant_acts())
+	_plan_acts()
 	# A night the cameras go down: nobody's vitals in the rooms it names.
 	for data in twists():
 		if (data.get("blind_rooms", []) as Array).has(room) and not alive().is_empty():
@@ -1480,16 +1502,32 @@ func _mutiny() -> Array[Dictionary]:
 
 
 ## Each contestant with enough defiance may do one thing against the show.
+## What each defiant contestant means to do on the way into the next room:
+## whether they'll act (act_chance()) and what (from how far it has gone: a
+## sulk, a stolen mic, a run for the door), decided as this room opens and
+## shown on their monitor, so it can be seen coming and headed off. None
+## from the last room: there is no next one.
+func _plan_acts() -> void:
+	for contestant in contestants:
+		contestant.plan = ""
+	if is_last_room() and room > 0:
+		return
+	for rebel in alive():
+		if _rng.randf() >= act_chance(rebel):
+			continue
+		var acts: Array = Content.defiance_tier(rebel.defiance)["acts"]
+		rebel.plan = str(acts[_rng.randi_range(0, acts.size() - 1)])
+
+
 func _defiant_acts() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for rebel in alive():
-		# Someone away on a sponsor's segment isn't here to make trouble.
-		if rebel.on_segment or _rng.randf() >= act_chance(rebel):
+		var act := rebel.plan
+		rebel.plan = ""
+		# Talked down since they planned it, or off on a sponsor's segment:
+		# nothing happens.
+		if act.is_empty() or rebel.on_segment or act_chance(rebel) <= 0.0:
 			continue
-		# What they do depends on how far it has gone: a sulk, a stolen mic, a
-		# run for the door.
-		var acts: Array = Content.defiance_tier(rebel.defiance)["acts"]
-		var act := str(acts[_rng.randi_range(0, acts.size() - 1)])
 		# Nobody runs from the last room: they turn on the others instead.
 		if act == "run" and is_last_room():
 			act = "incite"
