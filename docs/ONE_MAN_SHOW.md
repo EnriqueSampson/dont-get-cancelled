@@ -34,11 +34,18 @@ Darkest Dungeon's heroes become people through quirks: lasting traits, good and 
 | Old Hand | +2 nerve | reaches the finale alive three times |
 | Trusts the Ceiling | trust can't fall below 0 | told the truth in three talks |
 
-**Limits:** three good and three bad at a time, as in Darkest Dungeon's five and five but smaller. A new one past the limit replaces the oldest of its kind, and the file says so.
+**And some bad ones that are funny** (the developer's), because a bad quirk should be a story as well as a cost:
 
-**They outlast clones.** A quirk is in him, the same way a memory is, so they carry across deaths and seasons. That is the point: the man you play in season six is someone the first five made.
+| Quirk | Rule | How he gets it |
+|---|---|---|
+| Mute | he won't speak: no lines on the stage, and no talks | his mic cut three times in one season |
+| Return to Monkey | he goes through the rest of the run hunched over like a gorilla; now and then (1 room in 4) he eats a banana (+3 HP) and you get a **Banana Peel** card (1 damage: he steps on it and falls, and the audience roars) | breaks at 3 HP or less |
 
-**Getting rid of a bad one:** the shop's **Studio Counsellor** takes one away for a price that rises each time; some talks offer to; and a few good quirks cancel a bad one of the same kind (Thick Skin ends Flinches).
+**Limits:** three good and three bad at a time, as in Darkest Dungeon's five and five but smaller. A new one past the limit replaces the oldest of its kind, and the file says so. No locking.
+
+**They outlast seasons, and mostly outlast clones** (decided October 4). Alive at the end of a season, he keeps every quirk. When he dies, at least one leaves with the old body, and the rest may stay: **bad quirks are stickier than good ones** (each good one leaves with a 50% chance, each bad one 25%; if none leaves that way, one does anyway, twice as likely a good one). The man you play in season six is someone the first five made.
+
+**Getting rid of a bad one:** for royalties, between seasons, on the Network screen (a price that rises each time); some talks offer to; and a few good quirks cancel a bad one of the same kind (Thick Skin ends Flinches). The Network screen becomes more of a backstage for this; how far to take that is parked in `research/IDEAS.md` ("The parking lot").
 
 **Data:** `Solo.QUIRKS`, `{id: {name, text, good, trigger, ...effect keys}}`, with the effects in keys the episode already reads where possible (nerve on entering a room, spectacle by card kind, fright and heal amounts, trust gains). `Season.solo_record["quirks"]` holds them, with the line about how each was earned.
 
@@ -48,7 +55,7 @@ Today a panic is one of four bad things at random. Darkest Dungeon's version is 
 
 **When a fright takes the last of his nerve, he breaks or he rises:**
 
-- **The odds:** 25% that he rises, +5% for every point of trust above 0, and quirks move it (Daredevil +10%, Flinches -10%). The preview says it before you play: "AT 0: 35% HE RISES · 65% HE BREAKS".
+- **The odds** (a starting point, to playtest): 25% that he rises, +5% for every point of trust above 0, and quirks move it (Daredevil +10%, Flinches -10%). The preview says it before you play: "AT 0: 35% HE RISES · 65% HE BREAKS".
 - **Breaks** (as now): bolts (the room is over), breaks down (spectacle, trust -1), lashes out (two cards torn up), curls up (nothing reaches him this room). A break has a 1 in 3 chance of leaving a bad quirk that fits it.
 - **Rises** (new): **Stands His Ground** (nerve back to full, and his hits count double this room), **Plays to the Gallery** (buzz +25%), **Gets Lucky** (the next hit that would kill him leaves him at 1 HP instead), **Takes Charge** (+1 airtime this room). A rise has a 1 in 3 chance of leaving a good quirk.
 - **After either,** his nerve comes back to 4 as now, or to full after Stands His Ground.
@@ -119,8 +126,8 @@ Then a playtest build with both games.
 | Data | `Solo.QUIRKS` | `Solo.RISES`, `Solo.BREAKS` |
 | Screen cost | none in an episode; a page in the file | one line on the preview |
 
-## Questions for the developer
+## Answered (October 4)
 
-- Should bad quirks be harder to lose than good ones are to gain (Darkest Dungeon makes them sticky)?
-- Should you be able to lock a quirk you like, so a new one can't replace it?
-- Is 25% plus trust the right size for a rise, or should it be rarer and bigger?
+- Bad quirks are stickier than good ones.
+- No locking. A death takes at least one quirk; surviving a season keeps them all; removing one costs royalties between seasons.
+- 25% plus trust to rise is the starting point; playtesting will tell.

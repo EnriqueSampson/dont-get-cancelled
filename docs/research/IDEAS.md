@@ -36,3 +36,13 @@ All five are in the game as of October 3, 2026: see the roadmap's "Decks that st
 - **Stars get tougher** (`LOOP_REVIEW.md`, B7): +2 maximum health for every episode survived. Built and measured in step 3, and taken out: it helped the careful player far more than the risk-taker (the planner that never risks a kill went from 15 to 27 renewals of 40, the one taking small gambles stayed at 26), because more health is more safe damage on the way to 1 HP. If it comes back, it should come from risk: health for a legend, not for surviving.
 - **Quests** (Slay the Spire 2): a card that pays when a condition is met over the season ("leave three contestants at exactly 1 HP"). Sponsors' demands are close; a quest card would be new.
 - **Intents** (Slay the Spire): seeing what will happen next turn. Our cut-ins are already announced in advance; defiant acts could show intent too ("Priya looks like she's about to sulk").
+
+## The parking lot: the Network as a backstage (October 4, 2026)
+
+The developer: quirks are removed for a price on the skill tree screen, so treat that screen more as a **backstage area**, and think about expanding it so it's more themed and more visually stimulating. Parked here to ideate on; nothing is decided. First thoughts:
+
+- **A place, not a menu.** The Network today is a tree of boxes over a dark panel. As a backstage it could be a corridor behind the control room with rooms off it, one per tree: the Network's boardroom, the Backlot's prop store, the Talent Agency's office with a casting wall, the Writers' Room with index cards pinned up, Your Desk's own cubicle, and the resistance's room behind a door that isn't on the plan. Each room is that tree's nodes, shown as things in the room (a node bought is an object lit up or moved in), the way your corner already fills up.
+- **His side of backstage** (the One-Man Show): the vat room (clone number on the tank), the studio counsellor's office (remove a quirk, for a price that rises), the wardrobe (dress him), and his file on a desk.
+- **People in it.** Wendell and Dana in their offices between seasons; Dot by the coffee machine; the System as a voice from a speaker on the wall. Their lines are already data (`Story`).
+- **Things that move:** reruns playing on a set in the corridor, tapes on the shelf, a ratings board with the other desks, the trophy shelf.
+- **It costs:** a 2D scene or a 3D one (the control room's style, with its CRT sets), a way to keep the tree readable (a node's box still shows when you point at its object), and both games' needs in one place. It would also replace what the flat screen shows today.
