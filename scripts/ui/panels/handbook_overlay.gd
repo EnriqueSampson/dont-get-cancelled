@@ -123,10 +123,6 @@ static func pages() -> Array[Dictionary]:
 				"A contestant's multiplier is on everything they have taken, so a big hit early and a close finish late pay together: 8 damage is eight times the spectacle of 1. The gold number on a monitor is what that contestant would bring in if the episode ended now, and under it is how far down their next multiplier is.",
 				"Point at a card and each monitor says what it would do: the damage it could deal, what it would leave them at, and the chance it kills them. What that's worth is for you to judge.",
 			]},
-			{"heading": "THE AUDIENCE TIRES OF ONE FACE", "lines": [
-				"Each hit on a contestant after their first in a room counts %d%% less than the one before it, down to %d%%. Their monitor says OVEREXPOSED. A new room is a fresh start, so spread the hurt around a room and come back to them in the next. A card that hits everyone is a crowd shot: it neither counts toward this nor is cut by it." % [percent.call(Content.OVEREXPOSURE_PER_HIT), percent.call(Content.OVEREXPOSURE_FLOOR)],
-				"The close-up.  In every room the cameras settle on one contestant, a different one each time: a frame round them on the stage, and CLOSE-UP on their monitor. Their hits count %d%% more in that room." % percent.call(Content.CLOSEUP_BONUS),
-			]},
 			{"heading": "VIEWERS ARE MONEY", "lines": [
 				"The target is what keeps the show on air. Viewers, under it or over it, are also budget for the shop between episodes, and the first ones are worth the most: %s viewers pay $%d, %s pay $%d and %s pay $%d. The ratings monitor shows what tonight pays as it goes." % [LiveBadge.format_count(50000), Content.budget_for(50000), LiveBadge.format_count(200000), Content.budget_for(200000), LiveBadge.format_count(500000), Content.budget_for(500000)],
 				"Beating the target by a lot has a name. %s" % "  ".join(Content.RATINGS_TIERS.map(func(tier: Dictionary) -> String: return "%s is %d%% of the target: %s." % [tier["name"], percent.call(float(tier["at"])), tier["text"]])),
@@ -172,7 +168,7 @@ static func pages() -> Array[Dictionary]:
 		{"title": "THE CAST", "sections": [
 			{"heading": "PERKS", "lines": perks},
 			{"heading": "SURVIVORS AND STARS", "lines": [
-				"Survivors heal %d%% of their health between episodes and come back better known: every episode survived makes their hits count %d%% more. After %d episodes they are a star." % [percent.call(Content.HEAL_BETWEEN_EPISODES), percent.call(Content.FAME_BONUS), Content.STAR_FAME],
+				"Survivors heal %d%% of their health between episodes and come back better known. After %d episodes they are a star, and stars grow defiant." % [percent.call(Content.HEAL_BETWEEN_EPISODES), Content.STAR_FAME],
 				"A new showrunner's group is %d contestants. The Talent Agency adds a fourth chair and a fifth, and the network raises its targets a little for each." % Content.STARTING_GROUP,
 				"Before each episode you pick the newcomers from a casting call. A survivor can be written out, which sends them home alive, or bribed to let some of their defiance go.",
 			]},
@@ -186,10 +182,7 @@ static func pages() -> Array[Dictionary]:
 				"Most props make their carrier count as having a perk on top of their own: a crash helmet makes them Tough, a foam sword Dramatic, a prop shield Stubborn. A padded vest adds %d health." % int(Content.GEAR["padding"]["max_hp"]),
 			]},
 			{"heading": "SPONSOR SEGMENTS", "lines": [
-				"Once you have a sponsor, it may borrow a popular contestant for a segment as the group enters a room (never the last one). They are off the floor for that room, so nothing can be aimed at them, and the sponsor pays $%d for the time. It takes one contestant a room at most. The chance is %d%% for every episode they have survived, with the audience's favourite counting as %d more, up to %d%%." % [Content.SEGMENT_PAY, percent.call(Content.SEGMENT_CHANCE), Content.FAVOURITE_POPULARITY, percent.call(Content.MAX_SEGMENT_CHANCE)],
-			]},
-			{"heading": "THE AUDIENCE'S FAVOURITE", "lines": [
-				"Each episode the audience picks one contestant. Their hits count %d%% more, and if they die the episode loses %d%% of its viewers." % [percent.call(Content.FAVOURITE_BONUS), percent.call(Content.FAVOURITE_PENALTY)],
+				"Once you have a sponsor, it may borrow a popular contestant for a segment as the group enters a room (never the last one). They are off the floor for that room, so nothing can be aimed at them, and the sponsor pays $%d for the time. It takes one contestant a room at most. The chance is %d%% for every episode they have survived, up to %d%%." % [Content.SEGMENT_PAY, percent.call(Content.SEGMENT_CHANCE), percent.call(Content.MAX_SEGMENT_CHANCE)],
 			]},
 		]},
 		{"title": "DEFIANCE", "sections": [

@@ -233,7 +233,7 @@ func _expected_gain(episode: Episode, card_id: String, hit: Array[Contestant], a
 			if hp <= 0:
 				# A death also throws away what they'd have earned later, as a
 				# better-known contestant each time.
-				gain -= float(outcome["chance"]) * _episodes_left * FUTURE_WORTH * (1.0 + Content.FAME_BONUS * (contestant.fame + 1))
+				gain -= float(outcome["chance"]) * _episodes_left * FUTURE_WORTH
 	return gain
 
 

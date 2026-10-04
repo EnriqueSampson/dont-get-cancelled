@@ -1100,7 +1100,7 @@ func _show_casting() -> void:
 	lounge.add_child(inside)
 	var lounge_title := Label.new()
 	lounge_title.text = "IN THE GREEN ROOM  ·  YOUR GROUP FOR EPISODE %d" % (_season.episode_index + 1)
-	lounge_title.tooltip_text = "Survivors come back with less health than a newcomer, but every episode survived makes their hits count %d%% more." % roundi(Content.FAME_BONUS * 100.0)
+	lounge_title.tooltip_text = "Survivors come back with less health than a newcomer, and every episode survived brings them closer to being a star (and to a grudge)."
 	lounge_title.mouse_filter = Control.MOUSE_FILTER_STOP
 	BroadcastTheme.headline(lounge_title, 18, Color("8fe0a0"), Color(0, 0, 0, 0.6))
 	inside.add_child(lounge_title)
@@ -1160,7 +1160,7 @@ func _show_casting() -> void:
 		var sitting: Array[Dictionary] = []
 		for contestant: Contestant in returning:
 			sitting.append({"contestant": contestant, "new": false})
-			var facts := PackedStringArray(["HP %d / %d" % [contestant.hp, contestant.max_hp], contestant.perk_name() if contestant.perk != "plain" else "no perk", "hits x%s" % VitalsPanel.number(1.0 + Content.FAME_BONUS * contestant.fame)])
+			var facts := PackedStringArray(["HP %d / %d" % [contestant.hp, contestant.max_hp], contestant.perk_name() if contestant.perk != "plain" else "no perk", "legend +%d%%" % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0) if contestant.legend > 0 else "episodes survived: %d" % contestant.fame])
 			if contestant.defiance > 0:
 				facts.append("defiance %d" % contestant.defiance)
 			if not contestant.gear.is_empty():
@@ -1168,7 +1168,7 @@ func _show_casting() -> void:
 			var column: VBoxContainer = seat.call("%s%s" % ["★ " if contestant.is_star() else "", contestant.display_name.to_upper()], "  ·  ".join(facts), BroadcastTheme.GOLD if contestant.is_star() else BroadcastTheme.TEXT)
 			# Pointing at someone in the green room says who they are, in the
 			# same line under the stage door as a newcomer.
-			var told := "  ".join(PackedStringArray([contestant.display_name, "%s: %s" % [contestant.perk_name(), Content.PERKS[contestant.perk]["text"]] if contestant.perk != "plain" else "No perk.", contestant.gear_text(), "Survived %d episode%s: their hits count %d%% more." % [contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)] if contestant.fame > 0 else "", "A legend: +%d%% more." % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0) if contestant.legend > 0 else ""])).strip_edges()
+			var told := "  ".join(PackedStringArray([contestant.display_name, "%s: %s" % [contestant.perk_name(), Content.PERKS[contestant.perk]["text"]] if contestant.perk != "plain" else "No perk.", contestant.gear_text(), "Survived %d episode%s." % [contestant.fame, "" if contestant.fame == 1 else "s"] if contestant.fame > 0 else "", "A legend: +%d%% more." % roundi(Content.LEGEND_BONUS * contestant.legend * 100.0) if contestant.legend > 0 else ""])).strip_edges()
 			column.mouse_filter = Control.MOUSE_FILTER_STOP
 			column.mouse_entered.connect(func() -> void:
 				detail.text = told
@@ -1205,7 +1205,7 @@ func _show_casting() -> void:
 		var perk := "%s: %s" % [candidate.perk_name(), Content.PERKS[candidate.perk]["text"]] if candidate.perk != "plain" else "No perk."
 		var tile := _tile(pool, "", CANDIDATE_SIZE)
 		tile.size_flags_horizontal = Control.SIZE_FILL
-		var described := ("%s\n%s" % [perk, "Already known to the audience: their hits count %d%% more from the start." % roundi(Content.FAME_BONUS * candidate.fame * 100.0) if candidate.fame > 0 else ""]).strip_edges()
+		var described := ("%s\n%s" % [perk, "Already known to the audience." if candidate.fame > 0 else ""]).strip_edges()
 		# The tile's own text is left empty: a picture across the top, and the
 		# words under it.
 		var column := VBoxContainer.new()
@@ -1222,7 +1222,7 @@ func _show_casting() -> void:
 		if candidate.seasons > 0:
 			notes.append(["GOT OUT OF %d SEASON%s" % [candidate.seasons, "" if candidate.seasons == 1 else "S"], BroadcastTheme.SAFE])
 		if candidate.fame > 0:
-			notes.append(["KNOWN: HITS +%d%%" % roundi(Content.FAME_BONUS * candidate.fame * 100.0), BroadcastTheme.GOLD])
+			notes.append(["KNOWN TO THE AUDIENCE", BroadcastTheme.GOLD])
 		picture.notes = notes
 		column.add_child(picture)
 		var words := Label.new()

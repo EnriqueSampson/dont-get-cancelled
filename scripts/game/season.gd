@@ -293,7 +293,7 @@ func _init(seed_value := 0, profile: Profile = null, format_id := "standard", de
 	opening_hand += int(kit_rule.get("hand", 0))
 	budget += int(rules.get("budget", 0))
 	# The finale comes from dice of its own, so the season's are left alone.
-	var finales: Array = Content.FINALES.keys()
+	var finales: Array = Content.FINALES.keys().filter(func(finale_id: String) -> bool: return not Content.RETIRED.has(finale_id))
 	finale = str(finales[_dice("finale").randi_range(0, finales.size() - 1)])
 	# The cast is rolled once the season knows which perks it can have.
 	cast = CastGenerator.roll_cast(Content.CAST_SIZE, rng, pool_ids(Content.PERKS), pool_ids(Content.TYPES), int(rng.seed))
@@ -990,7 +990,7 @@ func begin_episode(picks: Array[Contestant] = []) -> Episode:
 	var night: Dictionary = routes()[clampi(route, 0, routes().size() - 1)]
 	route = 0
 	head_start += int(night["head_start"])
-	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards + kit, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": true, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": true, "deck_rule": deck_rule(), "departments": departments}
+	var setup := {"order": _roll_order(), "themes": night["themes"], "encounters": _roll_encounters(), "spares": spares, "deaths_before": 0 if rules.has("no_fatigue") else deaths, "no_fatigue": rules.has("no_fatigue"), "hand": opening_hand, "airtime": int(rules.get("airtime", 0)), "airtime_why": str(rules["name"]).capitalize(), "bonus_cards": bonus_cards + kit, "friendly_acts": friendly_acts, "escape_pay": escape_pay, "favourite": false, "demand": demand, "demand_sponsor": asking, "head_start": head_start, "cut_in": _roll_cut_in(), "showdown": is_finale(), "order_penalty": order_penalty, "cut_in_mercy": cut_in_mercy, "plugs": plugs, "airtime_first": airtime_first, "airtime_last": airtime_last, "draw_bonus": draw_bonus, "brink_pay": brink_pay, "gasp_pay": gasp_pay, "buzz": buzz, "first_hand": first_hand.duplicate(), "closeup": false, "deck_rule": deck_rule(), "departments": departments}
 	first_hand.clear()
 	var rooms: Array[String] = []
 	rooms.assign(night["rooms"])
@@ -1206,7 +1206,7 @@ func _roll_order() -> String:
 		return finale
 	if not Content.ORDER_EPISODES.has(episode_index):
 		return ""
-	var ids: Array = Content.ORDERS.keys()
+	var ids: Array = Content.ORDERS.keys().filter(func(order_id: String) -> bool: return not Content.RETIRED.has(order_id))
 	return str(ids[rng.randi_range(0, ids.size() - 1)])
 
 

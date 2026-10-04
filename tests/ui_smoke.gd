@@ -344,9 +344,7 @@ func _run(path: String) -> void:
 	target.shielded = false
 	target.hp = 20
 	_check(await _play("surgeon", 0) and target.hp == 16, "an exact rare card plays out")
-	_check(await _play("cameratwo", 0) and episode.closeup == target, "moving the close-up plays out")
-	target.hits_here = 3
-	_check(await _play("intermission", -1) and target.hits_here == 0, "a card that clears overexposure plays out")
+	_check(await _play("intermission", -1), "a card that adds airtime plays out")
 	_check(await _play("stuntdouble", 0) and target.hp == 1, "a showstopper that takes someone to 1 HP plays out")
 	target.hp = 4
 	_check(await _play("safetynet", -1) and episode.safety_net and await _play("anvil", 0) and target.hp == 1 and target.is_alive(), "a room where nobody can die plays out")
@@ -859,7 +857,7 @@ func _run_first_day(path: String) -> void:
 	_check(str(day.call("wants")) == "next" and bool(_flow.desk.get("coach_next")) and episode.airtime == 0, "with the room's airtime spent, she asks for the next room")
 	_flow.call("_on_next_pressed")
 	await _walk(episode, 1)
-	_check(episode.room == 1 and coach.visible and str(day.call("wants")) == "ok" and episode.closeup != null and str(coach.call("current_text")).contains(episode.closeup.display_name.to_upper()), "in the second room she explains its rule and the close-up")
+	_check(episode.room == 1 and coach.visible and str(day.call("wants")) == "ok" and str(coach.call("current_text")).contains(str(episode.room_data()["text"])), "in the second room she explains its rule")
 	coach.emit_signal("ok_pressed")
 	_check(str(coach.call("current_text")).contains("PRIYA FENWICK") and str(coach.call("current_text")).contains("SULLEN") and _flow.vitals[2].coached and not _flow.vitals[0].coached, "then defiance, on the one who came in with a grudge")
 	coach.emit_signal("ok_pressed")
@@ -892,7 +890,7 @@ func _run_first_day(path: String) -> void:
 	_check(_flow.overlay.producer_notes.has("routes") and _flow.season.routes().size() == 3 and _flow.season.route == 2, "then tonight's episode is picked from three")
 	_flow.call("_start_episode", false)
 	_check(_flow.episode.themes == night["themes"] and _flow.episode.themes.size() == 2 and _flow.episode.head_start == int(night["head_start"]) and _flow.episode.head_start > 0, "and the dangerous one opens with both its themes and viewers already watching")
-	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3 and (_flow.episode.closeup != null or _flow.episode.twist_has("no_closeup")), "after that she is gone for good, and the season carries on")
+	_check(not coach.visible and _flow.get("_orientation") == null and _flow.overlay.producer_notes.is_empty() and not _flow.call("_first_day_due") and _flow.episode.contestants.size() == 3, "after that she is gone for good, and the season carries on")
 	# Sent away.
 	_flow.profile.seen.erase(ShowFlow.ORIENTATION_SEEN)
 	_flow.call("_begin_first_day")

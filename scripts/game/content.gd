@@ -170,20 +170,15 @@ const BUDGET_RATE := 4.0
 const SPONSOR_SLOTS := 1
 const OPEN_SPONSOR_SLOTS := 3
 const MAX_SPONSOR_SLOTS := 4
-## Each episode survived makes a contestant's hits count this much more: the
-## audience knows them now.
-const FAME_BONUS := 0.2
-## The audience tires of watching the same person: each hit a contestant
-## has already taken in a room takes this much off what their next one there
-## counts for, down to OVEREXPOSURE_FLOOR. A new room is a fresh start.
-const OVEREXPOSURE_PER_HIT := 0.25
-const OVEREXPOSURE_FLOOR := 0.4
-## The close-up: on the way into each room the cameras settle on one
-## contestant at random, and their hits count this much more there.
-const CLOSEUP_BONUS := 0.5
 ## Beating an episode's target by a lot has a name and a reward in the shop
 ## that follows: free rerolls and extra cards on offer. "at" is viewers as
 ## a share of the target; the best tier reached is the one that counts.
+## Retired by the subtraction pass (docs/research/DEPTH_REVIEW.md): the
+## multipliers that just happen, and what only existed for them (the
+## close-up, the audience's favourite, overexposure, fame's bonus, and the
+## perks and sponsors that only multiplied). Kept so old saves load; never
+## offered again.
+const RETIRED: Array[String] = ["cameratwo", "press", "tabloid", "agent", "swimwear", "reboot", "focusgroup", "jaded", "strike", "dramatic", "pleader", "hothead"]
 ## The kit of production tools a season can hold (Season.kit).
 const KIT_SIZE := 3
 const RATINGS_TIERS: Array[Dictionary] = [
@@ -210,9 +205,8 @@ const FIRST_DAY_ROOMS: Array[String] = ["green", "blades", "splash", "lounge", "
 const FIRST_DAY_ENCOUNTERS := {1: "rivals"}
 ## Each death in a season pays this share of what the one before it paid.
 const SHOCK_FATIGUE := 0.8
-## Every episode the audience picks a favourite. Their hits count this much
-## more, and if they die the episode loses this share of its viewers.
-const FAVOURITE_BONUS := 0.3
+## The audience's favourite (retired in the subtraction pass): what their
+## death took off the episode, for old saves' sake.
 const FAVOURITE_PENALTY := 0.25
 ## A casting call shows this many more candidates than there are places.
 const CASTING_EXTRA := 2
@@ -361,7 +355,7 @@ const CARDS := {
 	"cameratwo": {"name": "Camera Two", "cost": 0, "closeup": true, "target": "one", "text": "No damage. The close-up moves to them this room.", "rarity": 1, "price": 30, "tier": 4},
 	"surgeon": {"name": "Keyhole Surgery", "cost": 1, "min": 4, "max": 4, "target": "one", "text": "Exactly 4 damage.", "rarity": 2, "price": 50, "tier": 4},
 	"shave": {"name": "A Close Shave", "cost": 2, "min": 4, "max": 10, "insured": true, "target": "one", "text": "4-10 damage, but never the last point: it can't kill.", "rarity": 2, "price": 55, "tier": 4},
-	"intermission": {"name": "A Word from Our Sponsors", "cost": 0, "airtime": 1, "refresh": true, "target": "none", "text": "+1 airtime. Nobody is overexposed now.", "rarity": 2, "price": 50, "tier": 4},
+	"intermission": {"name": "A Word from Our Sponsors", "cost": 0, "airtime": 1, "target": "none", "text": "+1 airtime, for nothing.", "rarity": 2, "price": 50, "tier": 4},
 	"stuntdouble": {"name": "The Stunt Double", "cost": 3, "finish": 999, "target": "one", "text": "They drop to exactly 1 HP, whatever they had. No roll, no risk.", "rarity": 3, "price": 90, "tier": 4},
 	"safetynet": {"name": "Nothing Can Go Wrong", "cost": 1, "safety_net": true, "target": "none", "text": "Nobody can die this room: a killing hit leaves 1 HP.", "rarity": 3, "price": 85, "tier": 4},
 	"bigredbutton": {"name": "The Big Red Button", "cost": 3, "brink": 0.8, "target": "all", "text": "Everyone: 80% they are left at exactly 1 HP, 20% they die. Whoever lives gets the gasp.", "rarity": 3, "price": 100, "tier": 4},
@@ -523,7 +517,7 @@ const ROOMS := {
 ## keys, and of these: "enter_damage" (everyone takes that much on the way
 ## into every room after the first); "draw" (cards drawn in each new room,
 ## as a change); "single_max" (single-target hits can roll that much
-## higher); "exposure" (added to Content.OVEREXPOSURE_PER_HIT); "no_closeup"
+## higher); "exposure" and "no_closeup" (retired: overexposure and the close-up are gone); "no_closeup"
 ## (the cameras pick nobody); "no_fame" (being known counts for nothing);
 ## "blind_rooms" (rooms, counted from 0, where every camera is covered);
 ## "death_cost" (the share of the episode's viewers each death costs);
@@ -825,7 +819,6 @@ const PERKS := {
 }
 ## What the perks above are worth, where it isn't a whole number in the text.
 const HAM_GASP := 1.5
-const HOTHEAD_SPECTACLE := 1.25
 const HARDY_HEAL := 2.0
 const BRITTLE_FROM := 5
 const BRITTLE_EXTRA := 2
@@ -845,9 +838,7 @@ const PLUG_TRUST := 1
 ## than this share of it.
 const STAY_MARGIN := 0.1
 ## What the Backlot's sponsors are worth.
-const TABLOID_BONUS := 0.3
 const PHARMA_HEAL := 2
-const SWIMWEAR_BONUS := 0.5
 const FAN_CLUB_VIEWERS := 8000
 
 
@@ -1146,7 +1137,7 @@ static func available(pool: Dictionary, unlocks: Array[String], everything: bool
 	for id: String in pool:
 		# The One-Man Show's own content is for its seasons only (Season.pool_ids),
 		# and tools are bought for the kit, not the deck (Season.tool_pool).
-		if pool[id].has("solo") or pool[id].has("tool"):
+		if pool[id].has("solo") or pool[id].has("tool") or RETIRED.has(id):
 			continue
 		if everything or int(pool[id]["tier"]) == 0 or unlocks.has(id):
 			ids.append(id)
@@ -1185,7 +1176,7 @@ static func budget_for(viewers: int) -> int:
 static func themes_of(danger: int) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in THEMES:
-		if int(THEMES[id]["danger"]) == danger:
+		if int(THEMES[id]["danger"]) == danger and not RETIRED.has(id):
 			ids.append(id)
 	return ids
 

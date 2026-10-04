@@ -9,7 +9,7 @@ var _finished := false
 
 
 func _initialize() -> void:
-	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes, _test_crowd_shots]:
+	for test: Callable in [_test_close_call, _test_hits_and_perks, _test_ogre_and_shield, _test_kill_chance, _test_gasp, _test_rooms, _test_statuses, _test_new_cards, _test_nerves, _test_new_sponsors, _test_fame_and_fatigue, _test_orders, _test_star_acts, _test_defiance, _test_encounters, _test_casting_and_desks, _test_network_tree, _test_profile_seasons, _test_reruns, _test_stitching, _test_demands, _test_favourite, _test_season_save, _test_trust_and_resistance, _test_story, _test_episode_flow, _test_season_flow, _test_backstage, _test_cut_in, _test_showdown, _test_daily, _test_defiance_build, _test_segments_and_luck, _test_backlot_cards, _test_new_perks, _test_backlot_sponsors_and_rooms, _test_new_orders_and_demands, _test_trees, _test_save_slots, _test_ranks_and_desk, _test_kill_switch, _test_room_props, _test_channel_13, _test_wardrobe_and_types, _test_coming_back, _test_props, _test_barks, _test_sounds, _test_overexposure_and_worth, _test_rarity, _test_first_season, _test_decks_and_pitch, _test_buzz, _test_departments, _test_cancelled_lines, _test_sweeps_and_history, _test_one_man_show, _test_quirks_and_breaking_point, _test_his_will, _test_his_wardrobe, _test_his_story, _test_tools, _test_early_stakes]:
 		_run(test)
 	print("%s: %d of %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks - _failures, _checks])
 	quit(_failures)
@@ -46,11 +46,11 @@ func _test_hits_and_perks() -> void:
 	episode.play(0, 2)
 	_check(plain.hp == 18 and tough.hp == 19 and fragile.hp == 17, "a laser does exactly 2; tough takes 1 less, fragile 1 more")
 	_check(is_equal_approx(plain.spectacle, 2.0) and episode.airtime == 0, "damage becomes spectacle, cards spend airtime")
-	var dramatic := _contestant("dramatic", 20)
-	var spot := Episode.new([dramatic] as Array[Contestant], ["guilt", "laser"] as Array[String], [], rng)
+	var spotlit := _contestant("plain", 20)
+	var spot := Episode.new([spotlit] as Array[Contestant], ["guilt", "laser"] as Array[String], [], rng)
 	spot.play(spot.hand.find("guilt"), 0)
 	spot.play(spot.hand.find("laser"), 0)
-	_check(is_equal_approx(dramatic.spectacle, 2.0 * 2.0 * 1.5), "Guilt Trip doubles spectacle; dramatic adds half again")
+	_check(is_equal_approx(spotlit.spectacle, 2.0 * 2.0), "Guilt Trip doubles spectacle")
 	var chilled := _contestant("tough", 20)
 	var preview := Episode.new([chilled] as Array[Contestant], ["blade"] as Array[String], ["splat"], rng)
 	chilled.chill = 3
@@ -238,7 +238,7 @@ func _test_nerves() -> void:
 	_check(episode.spectacle_weight(pleader) == 1.0 and not episode.is_terrified(jumpy), "nerves hold while a contestant is healthy")
 	pleader.hp = Content.NERVE_HP
 	jumpy.hp = Content.NERVE_HP
-	_check(episode.spectacle_weight(pleader) == 2.0 and episode.is_terrified(jumpy), "at 5 HP a Pleader's hits count double and a Jumpy contestant panics")
+	_check(episode.is_terrified(jumpy), "at 5 HP a Jumpy contestant panics")
 	fainter.hp = 5
 	var events := _play(episode, "laser", 2)
 	_check(fainter.hp == 3 and fainter.fainted and events.any(func(event: Dictionary) -> bool: return event["kind"] == "faint"), "a hit that leaves a Fainter at 3 HP knocks them out")
@@ -284,8 +284,7 @@ func _test_new_sponsors() -> void:
 	_check(int(packed.results()["bonus"]) == 0, "and nothing once someone has")
 	var star := _contestant("plain", 20)
 	star.fame = Content.STAR_FAME
-	var agency := _episode([star], [], ["agent"], [])
-	_check(is_equal_approx(agency.spectacle_weight(star), 1.5 * (1.0 + Content.FAME_BONUS * Content.STAR_FAME)), "the Talent Agency makes stars' hits count +50%, on top of their fame")
+	_check(is_equal_approx(_episode([star], [], [], []).spectacle_weight(star), 1.0), "fame no longer multiplies a hit (retired in the subtraction pass)")
 	var season := Season.new(11)
 	season.sponsors = ["gym", "obituary"]
 	season.begin_episode()
@@ -314,7 +313,7 @@ func _test_fame_and_fatigue() -> void:
 	var veteran := _contestant("plain", 20)
 	veteran.fame = 1
 	var episode := _episode([veteran], ["laser"], [], [])
-	_check(is_equal_approx(episode.spectacle_weight(veteran), 1.0 + Content.FAME_BONUS), "each episode survived makes a contestant's hits count for more")
+	_check(is_equal_approx(episode.spectacle_weight(veteran), 1.0), "being known no longer makes a hit count for more")
 	var first := _contestant("plain", 2)
 	var second := _contestant("plain", 2)
 	var tired := _episode([first, second], ["laser", "laser"], [], [], 9, {"deaths_before": 2})
@@ -765,17 +764,9 @@ func _test_demands() -> void:
 
 
 func _test_favourite() -> void:
-	var loved := _contestant("plain", 2)
-	var other := _contestant("plain", 20)
-	var episode := _episode([loved, other], ["laser"], [], [], 9, {"favourite": true})
-	var chosen := episode.favourite
-	var ignored := other if chosen == loved else loved
-	_check(chosen != null and is_equal_approx(episode.spectacle_weight(chosen), 1.0 + Content.FAVOURITE_BONUS) and episode.spectacle_weight(ignored) == 1.0 and episode.favourite_factor() == 1.0, "the audience's favourite is worth more to hurt")
-	chosen.spectacle = 10.0
-	chosen.hp = 0
-	_check(is_equal_approx(episode.favourite_factor(), 1.0 - Content.FAVOURITE_PENALTY) and int(episode.results()["total"]) == roundi(10.0 * Content.SHOCK_MULTIPLIER * Content.VIEWERS_PER_SPECTACLE * (1.0 - Content.FAVOURITE_PENALTY)), "and their death costs the episode a share of its viewers")
+	# The audience's favourite was retired in the subtraction pass.
 	var season := Season.new(81)
-	_check(season.begin_episode().favourite != null and _episode([loved], [], [], []).favourite == null, "a season's episodes have a favourite; a bare episode doesn't")
+	_check(season.begin_episode().favourite == null and Content.RETIRED.has("tabloid"), "a season's episodes have no favourite any more")
 	_finished = true
 
 
@@ -1135,7 +1126,7 @@ func _test_daily() -> void:
 		return season.casting_call().map(func(contestant: Contestant) -> String: return contestant.display_name)
 	_check(names.call(first) == names.call(again) and names.call(first) != names.call(tomorrow) and first.daily == "2026-10-01", "a day's broadcast has the same cast every time, and tomorrow's is different")
 	_check(first.begin_episode().rooms == again.begin_episode().rooms and first.shop_offers() == again.shop_offers(), "and the same rooms and shop")
-	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.keys().filter(func(card_id: String) -> bool: return not Content.CARDS[card_id].has("solo") and not Content.CARDS[card_id].has("tool")).size(), "with everything unlocked (but the One-Man Show's own, and tools) and nobody's perks")
+	_check(first.everything and first.budget == 0 and first.pool_ids(Content.CARDS).size() == Content.CARDS.keys().filter(func(card_id: String) -> bool: return not Content.CARDS[card_id].has("solo") and not Content.CARDS[card_id].has("tool") and not Content.RETIRED.has(card_id)).size(), "with everything unlocked (but the One-Man Show's own, and tools) and nobody's perks")
 	var profile := Profile.new()
 	profile.royalties = 300
 	profile.buy("budget1")
@@ -1352,7 +1343,7 @@ func _test_new_perks() -> void:
 	var hothead := _contestant("hothead", 20)
 	var plain := _contestant("plain", 20)
 	var angry := _episode([hothead, plain], ["laser"], [], [])
-	_check(hothead.defiance == 1 and plain.defiance == 0 and is_equal_approx(angry.spectacle_weight(hothead), Content.HOTHEAD_SPECTACLE), "a Hothead arrives with a grudge, and their hits count for more")
+	_check(hothead.defiance == 1 and plain.defiance == 0 and not Season.new(3).pool_ids(Content.PERKS).has("hothead"), "a Hothead (from an old save) still arrives with a grudge; the perk is retired")
 	var stubborn := _contestant("stubborn", 3)
 	var dug := _episode([stubborn], ["blade", "blade"], [], [])
 	_check(is_zero_approx(dug.kill_chance("blade", stubborn)) and stubborn.refuses_death(), "a Stubborn contestant can't be killed by the first hit that should")
@@ -1392,7 +1383,7 @@ func _test_new_perks() -> void:
 	hardy_season.end_episode()
 	_check(hardy_season.group[0].hp == 2 + 12 and hardy_season.group[1].hp == 2 + 6, "a Hardy contestant heals twice as much between episodes")
 	var fresh := Season.new(62, Profile.new())
-	_check(fresh.pool_ids(Content.PERKS).size() == 8 and fresh.cast.all(func(contestant: Contestant) -> bool: return int(Content.PERKS[contestant.perk]["tier"]) == 0), "a new showrunner's cast has only the starting perks")
+	_check(fresh.pool_ids(Content.PERKS).size() == Content.PERKS.keys().filter(func(perk_id: String) -> bool: return int(Content.PERKS[perk_id]["tier"]) == 0 and not Content.RETIRED.has(perk_id)).size() and fresh.cast.all(func(contestant: Contestant) -> bool: return int(Content.PERKS[contestant.perk]["tier"]) == 0), "a new showrunner's cast has only the starting perks")
 	var scouted := Profile.new()
 	scouted.royalties = 200
 	_check(scouted.buy("agency") and scouted.buy("scout1") and Season.new(63, scouted).pool_ids(Content.PERKS).has("ham"), "the Talent Agency's scouts add perks to the cast")
@@ -1406,11 +1397,7 @@ func _test_new_perks() -> void:
 func _test_backlot_sponsors_and_rooms() -> void:
 	var fav := _contestant("plain", 20)
 	var other := _contestant("plain", 20)
-	var gawp := _episode([fav, other], ["laser"], ["tabloid", "swimwear"], [])
-	gawp.favourite = fav
-	_check(is_equal_approx(gawp.spectacle_weight(fav), 1.0 + Content.FAVOURITE_BONUS + Content.TABLOID_BONUS), "The Daily Gawp adds to the favourite's bonus")
-	other.wet = true
-	_check(is_equal_approx(gawp.spectacle_weight(other), 1.0 + Content.SWIMWEAR_BONUS), "Soggy Bottom Swimwear pays for hits on the wet")
+	_check(not Season.new(3).pool_ids(Content.SPONSORS).has("tabloid") and not Season.new(3).pool_ids(Content.SPONSORS).has("swimwear"), "The Daily Gawp and Soggy Bottom Swimwear are retired")
 	var patient := _contestant("plain", 20)
 	patient.hp = 5
 	var clinic := _episode([patient], ["bandage"], ["pharma"], [])
@@ -2051,17 +2038,10 @@ func _test_overexposure_and_worth() -> void:
 	var victim := _contestant("", 30)
 	var other := _contestant("", 30)
 	var episode := _episode([victim, other], ["laser", "laser", "laser", "laser", "laser", "laser"], [], [])
-	_check(is_equal_approx(episode.exposure(victim), 1.0) and is_equal_approx(episode.spectacle_weight(victim), 1.0), "the first hit on someone in a room counts in full")
+	# Overexposure was retired in the subtraction pass: every hit counts in full.
 	episode.play(0, 0)
-	_check(victim.hits_here == 1 and is_equal_approx(victim.spectacle, 2.0) and is_equal_approx(episode.exposure(victim), 1.0 - Content.OVEREXPOSURE_PER_HIT), "the audience tires: the next hit on them there counts for less")
 	episode.play(0, 0)
-	_check(is_equal_approx(victim.spectacle, 2.0 + 2.0 * (1.0 - Content.OVEREXPOSURE_PER_HIT)), "and is paid at that rate")
-	_check(is_equal_approx(episode.exposure(other), 1.0), "someone else is still fresh")
-	for again in range(4):
-		victim.hits_here += 1
-	_check(is_equal_approx(episode.exposure(victim), Content.OVEREXPOSURE_FLOOR), "it never falls below a floor")
-	episode.next_room()
-	_check(victim.hits_here == 0 and is_equal_approx(episode.exposure(victim), 1.0), "a new room is a fresh start")
+	_check(is_equal_approx(victim.spectacle, 4.0) and is_equal_approx(episode.exposure(victim), 1.0) and is_equal_approx(episode.exposure(other), 1.0), "a second hit on the same contestant counts in full")
 	# What a hit is worth: the change in what they would pay.
 	var near := _contestant("", 20)
 	near.hp = 3
@@ -2094,18 +2074,9 @@ func _test_overexposure_and_worth() -> void:
 	_check(holds and dealt.hand.size() == Content.OPENING_HAND and dealt.hand.size() + dealt.draw_pile.size() == Content.STARTING_DECK.size(), "an episode can be dealt a hand named in advance")
 	var season := Season.new(3)
 	_check(season.budget_from(40000) == roundi(Content.BUDGET_RATE * sqrt(40.0)) and season.budget_from(100000) == 40 and season.budget_from(400000) == 80, "viewers are budget for the shop, and every extra thousand is worth a little less")
-	# The close-up: the cameras pick someone each room.
+	# The close-up was retired in the subtraction pass.
 	var trio: Array = [_contestant("", 20), _contestant("", 20), _contestant("", 20)]
-	var filmed := _episode(trio, ["laser", "laser"], [], [], 9, {"closeup": true})
-	var star: Contestant = filmed.closeup
-	_check(star != null and is_equal_approx(filmed.spectacle_weight(star), 1.0 + Content.CLOSEUP_BONUS) and trio.filter(func(other: Contestant) -> bool: return is_equal_approx(filmed.spectacle_weight(other), 1.0)).size() == 2, "the cameras pick one contestant a room for a close-up, and their hits count for more")
-	var moved := true
-	for step in range(Content.ROOMS_PER_EPISODE - 1):
-		var before_room: Contestant = filmed.closeup
-		var entered := filmed.next_room()
-		moved = moved and filmed.closeup != null and filmed.closeup != before_room and entered.any(func(event: Dictionary) -> bool: return str(event["kind"]) == "closeup" and event["who"] == filmed.closeup)
-	_check(moved, "and it is someone else in every room")
-	_check(_episode([_contestant("", 20)], [], [], []).closeup == null and _episode(trio, [], [], [], 9, {"closeup": true, "closeup_from": 1}).closeup == null, "an episode can do without, or start them late")
+	_check(_episode(trio, ["laser"], [], [], 9, {"closeup": true}).closeup == null, "the cameras pick nobody for a close-up any more")
 	# A dodge that can be counted on.
 	var lucky := _contestant("lucky", 20)
 	var rigged := _episode([lucky], ["laser", "laser"], [], [], 9, {"rigged_dodge": true})
@@ -2141,7 +2112,7 @@ func _test_overexposure_and_worth() -> void:
 	_check(day.first_day and first.contestants.size() == 3 and first.contestants[1].display_name == "Gus Pennywhistle" and first.contestants[1].perk == "lucky" and not first.contestants[0].look.is_empty() and hand_ok, "a first day has its three contestants waiting, one of them Lucky, and its hand")
 	_check(first.rooms == Content.FIRST_DAY_ROOMS and first.order.is_empty() and first.encounters == Content.FIRST_DAY_ENCOUNTERS and first.cut_in.is_empty() and first.favourite == null and first.closeup == null, "its first episode is laid out in advance, with nothing to distract")
 	first.play(first.hand.find("pit"), 1)
-	_check(first.contestants[1].hp == first.contestants[1].max_hp and first.next_room().size() > 0 and first.closeup != null, "the Lucky one dodges on cue, and the close-ups start in the second room")
+	_check(first.contestants[1].hp == first.contestants[1].max_hp and first.next_room().size() > 0, "the Lucky one dodges on cue")
 	# The season finale has a rule of its own.
 	var run := Season.new(31, Profile.new())
 	_check(Content.FINALES.has(run.finale) and Season.new(31, Profile.new()).finale == run.finale and Content.FINALES.size() == 8 and Season.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())), Profile.new()).finale == run.finale, "a season knows its finale from the start, and keeps it through a save")
@@ -2165,25 +2136,21 @@ func _test_overexposure_and_worth() -> void:
 	cheap.airtime = 0
 	cheap.next_room()
 	_check(cheap.airtime == Content.AIRTIME_PER_ROOM - 2 and cheap.airtime_notes.size() == 2, "The Accountant and a skeleton crew each take an airtime, and the desk says why")
-	var known := _contestant("", 20)
-	known.fame = 3
-	var forgotten := _episode([known], [], [], [], 9, {"order": "reboot"})
-	_check(is_equal_approx(forgotten.spectacle_weight(known), 1.0) and _episode([known], [], [], []).spectacle_weight(known) > 1.5, "The Reboot makes being known count for nothing")
-	var jaded := _episode(pair, [], [], [], 9, {"theme": "jaded", "closeup": true, "order": "focusgroup"})
-	pair[0].hits_here = 1
-	_check(jaded.closeup == null and is_equal_approx(jaded.exposure(pair[0]), Content.OVEREXPOSURE_FLOOR) and jaded.is_finale_rule(), "The Focus Group has no close-ups, and with a jaded crowd on top the audience tires at once")
-	pair[0].hits_here = 0
+	var season_rolls := {}
+	for seed_value in range(1, 60):
+		season_rolls[Season.new(seed_value).finale] = true
+	_check(not season_rolls.has("focusgroup") and not Content.themes_of(2).has("jaded") and not Content.themes_of(1).has("strike"), "The Reboot, The Focus Group, a jaded crowd and the camera strike are retired")
 	var insured := _episode([_contestant("", 3), _contestant("", 20)], ["wrecking"], [], [], 9, {"order": "insurers"})
 	insured.contestants[0].hp = 0
 	insured.deaths_here = 1
 	_check(is_equal_approx(insured.order_factor(), 0.75), "The Insurers take a quarter of the viewers for a death")
-	var dark := _episode(pair, [], [], [], 9, {"order": "blackout", "closeup": true})
+	var dark := _episode(pair, [], [], [], 9, {"order": "blackout"})
 	var lit: bool = not pair[0].hidden
 	dark.next_room()
-	var down: bool = pair[0].hidden and pair[1].hidden and dark.closeup == null
+	var down: bool = pair[0].hidden and pair[1].hidden
 	dark.next_room()
 	dark.next_room()
-	_check(lit and down and not pair[0].hidden and dark.closeup != null, "The Blackout covers every camera in the second and third rooms, and they come back for the last")
+	_check(lit and down and not pair[0].hidden, "The Blackout covers every camera in the second and third rooms, and they come back for the last")
 	var razor := _episode([_contestant("", 30)], ["laser", "bandage"], [], [], 9, {"theme": "razor"})
 	_check(razor.damage_range("laser", razor.contestants[0]) == Vector2i(2, 4), "Razor's Edge lets single-target hits roll 2 higher")
 	var nonet := _episode(pair, ["bandage"], [], [], 9, {"theme": "nonet"})
@@ -2252,7 +2219,7 @@ func _test_rarity() -> void:
 	for node_id: String in ["writers", "draft1", "draft2", "stopper1", "stopper2", "stopper3", "pitch1", "pitch1", "pitch2", "pitch3"]:
 		_check(writer.buy(node_id), "buying %s" % node_id)
 	var staffed := Season.new(4, writer)
-	_check(Network.tree_of("stopper3") == "writers" and staffed.pool_ids(Content.CARDS).has("revive") and staffed.pool_ids(Content.CARDS).has("cameratwo") and is_equal_approx(staffed.rarity_odds, 1.0) and staffed.shop_floor == 1 and staffed.smash_showstopper, "the Writers' Room unlocks rarer cards and shifts the shop's odds")
+	_check(Network.tree_of("stopper3") == "writers" and staffed.pool_ids(Content.CARDS).has("revive") and not staffed.pool_ids(Content.CARDS).has("cameratwo") and is_equal_approx(staffed.rarity_odds, 1.0) and staffed.shop_floor == 1 and staffed.smash_showstopper, "the Writers' Room unlocks rarer cards and shifts the shop's odds")
 	var firsts_ok := true
 	for visit in range(60):
 		firsts_ok = firsts_ok and Content.rarity(str(staffed.shop_offers()["cards"][0])) >= 1
@@ -2265,19 +2232,15 @@ func _test_rarity() -> void:
 	# What the new cards do.
 	var one := _contestant("", 20)
 	var two := _contestant("", 20)
-	var exact := _episode([one, two], ["surgeon", "shave", "cameratwo", "intermission"], [], [], 9, {"closeup": true})
+	var exact := _episode([one, two], ["surgeon", "shave", "intermission"], [], [], 9)
 	_check(exact.damage_range("surgeon", one) == Vector2i(4, 4), "Keyhole Surgery is exactly 4")
 	one.hp = 3
 	_check(exact.damage_range("shave", one) == Vector2i(2, 2) and exact.kill_chance("shave", one) == 0.0, "A Close Shave never takes the last point")
 	_play(exact, "shave", 0)
 	_check(one.hp == 1 and one.is_alive(), "and it lands them on 1")
 	exact.airtime = 0
-	one.hits_here = 2
-	var other: Contestant = two if exact.closeup == one else one
-	_play(exact, "cameratwo", exact.contestants.find(other))
-	_check(exact.closeup == other, "Camera Two moves the close-up")
 	_play(exact, "intermission", -1)
-	_check(exact.airtime == 1 and one.hits_here == 0 and is_equal_approx(exact.exposure(one), 1.0), "A Word from Our Sponsors adds an airtime and clears the overexposure")
+	_check(exact.airtime == 1, "A Word from Our Sponsors adds an airtime")
 	var tall := _contestant("", 30)
 	var double := _episode([tall], ["stuntdouble"], [], [])
 	_check(double.damage_range("stuntdouble", tall) == Vector2i(29, 29) and double.kill_chance("stuntdouble", tall) == 0.0, "The Stunt Double takes anyone to exactly 1 HP")
@@ -2345,8 +2308,6 @@ func _test_first_season() -> void:
 	var strong := _contestant("", 30)
 	var gantry := _episode([weak, strong], ["laser"], [], ["gantry"])
 	_check(is_equal_approx(gantry.spectacle_weight(strong), 2.0) and is_equal_approx(gantry.spectacle_weight(weak), 1.0), "the Lighting Gantry spotlights the healthiest")
-	var press := _episode([weak, strong], ["laser"], [], ["press"], 9, {"closeup": true})
-	_check(is_equal_approx(press.spectacle_weight(press.closeup), 3.0), "the Press Room makes the close-up triple")
 	var kitchen := _episode([weak], ["buzzer"], [], ["kitchen"])
 	_check(weak.wet and weak.chill == 1 and kitchen.damage_range("buzzer", weak) == Vector2i(6, 8), "the Studio Kitchen sends everyone in wet and chilled")
 	# And the cards the first trees unlock now.
@@ -2989,23 +2950,6 @@ func _test_his_story() -> void:
 	_check(finale.him().escaped and finale.is_last_room(), "left unhurt, he cuts it, and he's gone")
 	free.end_episode()
 	_check(str(free.solo_record.get("ending", "")) == "free", "and that is the end of his story")
-	_finished = true
-
-
-func _test_crowd_shots() -> void:
-	var first := _contestant("plain", 30)
-	var second := _contestant("plain", 30)
-	var crowd := _episode([first, second], ["flame"], [], [], 4)
-	crowd.hand.assign(["flame", "laser"])
-	crowd.play(0, -1)
-	_check(first.hits_here == 0 and second.hits_here == 0 and is_equal_approx(crowd.exposure(first), 1.0), "a hit on everyone is a crowd shot: nobody is overexposed by it")
-	first.hits_here = 2
-	var before := first.spectacle
-	crowd.hand.assign(["flame"])
-	crowd.airtime = 5
-	var hp := first.hp
-	crowd.play(0, -1)
-	_check(is_equal_approx(first.spectacle - before, (hp - first.hp) * 1.0), "and it isn't cut by overexposure either")
 	_finished = true
 
 

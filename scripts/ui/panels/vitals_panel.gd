@@ -276,10 +276,6 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("⚠ DESK %02d'S CUT-IN COULD KILL" % int(episode.cut_in["desk"]))
 	if contestant.protected:
 		status.append("MUST SURVIVE")
-	if contestant == episode.closeup:
-		status.append("◉ CLOSE-UP")
-	if contestant == episode.favourite:
-		status.append("♥ AUDIENCE FAVOURITE")
 	if contestant.is_star():
 		status.append("★ STAR")
 	if contestant.legend > 0:
@@ -300,8 +296,6 @@ func show_contestant(contestant: Contestant, episode: Episode, animate := false)
 		status.append("TERRIFIED")
 	if contestant.chill > 0:
 		status.append("CHILLED +%d" % contestant.chill)
-	if contestant.hits_here > 0:
-		status.append("OVEREXPOSED")
 	if not is_equal_approx(episode.spectacle_weight(contestant), 1.0):
 		status.append("HITS COUNT x%s" % number(snappedf(episode.spectacle_weight(contestant), 0.01)))
 	_status.text = "  ·  ".join(status) if contestant.is_alive() else ""
@@ -357,8 +351,6 @@ func _show_solo(contestant: Contestant, episode: Episode) -> void:
 	var will := episode.intent_view()
 	_will.text = "▶ %s: %s" % [will["name"], will["text"]] if not will.is_empty() else ""
 	_will.add_theme_color_override("font_color", BroadcastTheme.CYAN if int(will.get("trust_at_most", 0)) >= 0 else BroadcastTheme.MAGENTA.lightened(0.3))
-	# The others' marks that mean nothing with one man.
-	_status.text = _status.text.replace("OVEREXPOSED  ·  ", "").replace("  ·  OVEREXPOSED", "").replace("OVEREXPOSED", "")
 
 
 ## His trust in a word.
@@ -390,18 +382,12 @@ static func about(contestant: Contestant, episode: Episode) -> String:
 	if contestant.legend > 0:
 		lines.append("LEGEND.  Survived %d hit%s that could well have killed them, so their hits count %d%% more for the rest of the season." % [contestant.legend, "" if contestant.legend == 1 else "s", roundi(Content.LEGEND_BONUS * contestant.legend * 100.0)])
 	if contestant.fame > 0:
-		lines.append("%s.  Survived %d episode%s, so their hits count %d%% more." % ["STAR" if contestant.is_star() else "KNOWN TO THE AUDIENCE", contestant.fame, "" if contestant.fame == 1 else "s", roundi(Content.FAME_BONUS * contestant.fame * 100.0)])
-	if contestant == episode.closeup:
-		lines.append("CLOSE-UP.  The cameras have picked them for this room: their hits count %d%% more here. It is someone else in the next." % roundi(Content.CLOSEUP_BONUS * 100.0))
-	if contestant == episode.favourite:
-		lines.append("AUDIENCE FAVOURITE.  Their hits count %d%% more, and their death costs the episode %d%% of its viewers." % [roundi(Content.FAVOURITE_BONUS * 100.0), roundi(Content.FAVOURITE_PENALTY * 100.0)])
+		lines.append("%s.  Survived %d episode%s." % ["STAR" if contestant.is_star() else "KNOWN TO THE AUDIENCE", contestant.fame, "" if contestant.fame == 1 else "s"])
 	if contestant.defiance > 0:
 		var tier := Content.defiance_tier(contestant.defiance)
 		lines.append("%s (DEFIANCE %d).  A %d%% chance on entering each room that they %s." % [tier["name"], contestant.defiance, roundi(episode.act_chance(contestant) * 100.0), tier["text"]])
 		if not contestant.plan.is_empty():
 			lines.append("PLANNING TO %s on the way into the next room. Bring their defiance down below %d first and they'll think better of it." % [Content.ACT_WORDS[contestant.plan], Content.DEFIANCE_TO_ACT])
-	if contestant.hits_here > 0:
-		lines.append("OVEREXPOSED.  Hit %d time%s in this room: the audience has seen it, so their next hit here counts x%s. Hit someone else, or wait for the next room." % [contestant.hits_here, "" if contestant.hits_here == 1 else "s", number(snappedf(episode.exposure(contestant), 0.01))])
 	if contestant.on_segment:
 		lines.append("ON A SPONSOR SEGMENT.  A sponsor has borrowed them: nothing can be aimed at them in this room.")
 	elif episode.segment_chance(contestant) > 0.0 and not episode.is_last_room():
@@ -478,8 +464,6 @@ func show_preview(episode: Episode, card_id: String, selectable: bool) -> void:
 			effects.append("GETS WET")
 		if data.has("fear"):
 			effects.append("TERRIFIED THIS ROOM")
-		if data.has("closeup"):
-			effects.append("THE CLOSE-UP MOVES HERE" if episode.closeup != _contestant else "ALREADY IN CLOSE-UP")
 		# Or a card that needs something they haven't got.
 		var nothing := "NO EFFECT"
 		if data.has("finish"):

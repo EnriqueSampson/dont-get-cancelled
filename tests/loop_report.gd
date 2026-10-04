@@ -322,7 +322,7 @@ func _score(state: Episode, before: Episode) -> float:
 
 ## What a contestant would have earned in the episodes after this one.
 func _later(contestant: Contestant) -> float:
-	return _episodes_left * FUTURE_WORTH * (1.0 + Content.FAME_BONUS * (contestant.fame + 1))
+	return _episodes_left * FUTURE_WORTH
 
 
 ## Damage `contestant` can't avoid in the rooms still ahead: bleeding, what

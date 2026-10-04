@@ -77,7 +77,7 @@ var buzz_moments := {}
 ## costly to kill.
 var favourite: Contestant
 ## The contestant the cameras have picked for this room's close-up: their
-## hits count Content.CLOSEUP_BONUS more here. Null if there is none.
+## hits counted more there. Retired in the subtraction pass: always null.
 var closeup: Contestant
 ## The night's themes (ids in Content.THEMES): none on a regular night, one
 ## on a risky one, two on a dangerous one.
@@ -181,10 +181,6 @@ var hunch: Array[String] = []
 ## A card set his mind this room (it won't change by itself), and a deal
 ## he offered has been struck.
 var _will_by_card := false
-## The hit landing now is one card's hit on everyone: the audience sees a
-## crowd, not one face, so it neither counts toward nor is cut by
-## overexposure.
-var _crowd_hit := false
 var _bargain_struck := false
 ## What this room has seen, for his intent: whether he was hurt, whether
 ## something that could kill him was played, whether he was settled.
@@ -248,7 +244,8 @@ func _init(group: Array[Contestant], deck: Array[String], sponsor_ids: Array, rn
 	departments.assign(setup.get("departments", []))
 	buzz_start = buzz
 	plugs_left = int(setup.get("plugs", 0))
-	_closeups = bool(setup.get("closeup", false))
+	# The close-up was retired in the subtraction pass.
+	_closeups = false
 	_closeup_from = int(setup.get("closeup_from", 0))
 	_rigged_dodge = bool(setup.get("rigged_dodge", false))
 	deck_rule = setup.get("deck_rule", {})
@@ -657,11 +654,9 @@ func gasp_chance(card_id: String, target: Contestant) -> float:
 
 ## What the audience's patience does to `target`'s next hit: 1 for someone
 ## not yet hit in this room, less for each hit they have taken here.
-func exposure(target: Contestant) -> float:
-	# One man can't be overexposed: he's the show.
-	if solo:
-		return 1.0
-	return maxf(Content.OVEREXPOSURE_FLOOR, 1.0 - (Content.OVEREXPOSURE_PER_HIT + twist_sum("exposure")) * target.hits_here)
+## Overexposure was retired in the subtraction pass: always 1.
+func exposure(_target: Contestant) -> float:
+	return 1.0
 
 
 ## What playing `card_id` on `target` now would add to the episode's
@@ -670,7 +665,7 @@ func exposure(target: Contestant) -> float:
 ## in there too, and can make the least a loss.
 func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 	var now := payout(target)
-	var weight := spectacle_weight(target) / (exposure(target) if str(_card(card_id)["target"]) == "all" else 1.0)
+	var weight := spectacle_weight(target)
 	var least := 0
 	var most := 0
 	var first := true
@@ -697,22 +692,11 @@ func hit_worth(card_id: String, target: Contestant) -> Vector2i:
 
 ## Spectacle `target` earns per point of damage right now.
 func spectacle_weight(target: Contestant) -> float:
-	var weight := (target.spotlight + room_bonus) * (1.0 if twist_has("no_fame") else 1.0 + Content.FAME_BONUS * target.fame) * (1.0 + Content.LEGEND_BONUS * target.legend) * exposure(target)
-	if target == closeup:
-		weight *= 1.0 + float(room_data().get("closeup_bonus", Content.CLOSEUP_BONUS))
-	if target.has_trait("dramatic"):
-		weight *= 1.5
-	if target.has_trait("pleader") and target.hp <= Content.NERVE_HP:
-		weight *= 2.0
-	if sponsors.has("agent") and target.is_star():
-		weight *= 1.5
-	if target == favourite:
-		weight *= 1.0 + Content.FAVOURITE_BONUS + (Content.TABLOID_BONUS if sponsors.has("tabloid") else 0.0)
-	if target.has_trait("hothead"):
-		weight *= Content.HOTHEAD_SPECTACLE
-	if target.wet and sponsors.has("swimwear"):
-		weight *= 1.0 + Content.SWIMWEAR_BONUS
-	return weight
+	# Only what the player builds: a spotlight from a card or the room, and a
+	# legend from a risk survived. The multipliers that just happened (fame,
+	# the close-up, the favourite, overexposure, perks and sponsors that only
+	# multiplied) were retired in the subtraction pass.
+	return (target.spotlight + room_bonus) * (1.0 + Content.LEGEND_BONUS * target.legend)
 
 
 ## Share a gasp adds to a contestant's payout per point of kill chance.
@@ -1311,9 +1295,7 @@ func _hit(target: Contestant, rolled: int, data: Dictionary) -> Array[Dictionary
 	# Hi-Lo Bookmakers pay out on a card's top roll, if it has more than one.
 	var rolls := _rolls(data, target)
 	var top_roll := sponsors.has("bookies") and rolls.size() > 1 and rolled == int(rolls.max())
-	_crowd_hit = str(data["target"]) == "all"
 	var events := _wound(target, damage, "hit", 2.0 if top_roll else 1.0)
-	_crowd_hit = false
 	# The crowd cheers a set-up paid off, not a body.
 	if not payoff.is_empty() and target.is_alive():
 		target.primed.erase(payoff)
@@ -1380,14 +1362,13 @@ func _wound(target: Contestant, damage: int, kind: String, weight := 1.0) -> Arr
 		return events
 	# What this hit changes, in case the plug is pulled on it.
 	var undo := {"target": target, "damage": damage, "last_hit": target.last_hit, "hurt": _hurt.has(target), "biggest": _biggest_hit, "witnesses": [], "events": []}
-	var earned := damage * spectacle_weight(target) * weight / (exposure(target) if _crowd_hit else 1.0)
+	var earned := damage * spectacle_weight(target) * weight
 	undo["earned"] = earned
 	undo["hits_here"] = target.hits_here
 	target.spectacle += earned
 	if kind == "hit":
 		target.last_hit = earned
-		if not _crowd_hit:
-			target.hits_here += 1
+		target.hits_here += 1
 	target.hp -= damage
 	_hurt[target] = true
 	_hurt_here = true
